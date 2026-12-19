@@ -1,0 +1,17 @@
+{
+  "name": "oprotinadovitor",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Painel pessoal do Vitor: metas, hábitos, estudo e rotina, com login e uso offline.",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute painel-vitor --local --file=schema.sql",
+    "db:remoto": "wrangler d1 execute painel-vitor --remote --file=schema.sql",
+    "senha": "node scripts/hash-password.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.2.0",
+    "wrangler": "^4.0.0"
+  }
+}

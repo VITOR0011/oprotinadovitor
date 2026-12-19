@@ -1,0 +1,71 @@
+import { h, mount, chip, empty } from '../ui.js';
+import * as store from '../store.js';
+import { CATS } from '../cats.js';
+import { DIAS, DIAS_LONGOS, dow, fmtH, toMin, sum } from '../util.js';
+import { blocoForm } from '../forms.js';
+
+const duration = (b) => {
+  const s = toMin(b.inicio);
+  const e = toMin(b.fim);
+  return s == null || e == null ? 0 : (e - s + 1440) % 1440;
+};
+
+export function render(root) {
+  const blocos = store.list('bloco');
+  const today = dow(new Date());
+
+  // Choques de horário em cada dia
+  const clash = new Set();
+  const perDay = DIAS.map((_, d) => {
+    const list = blocos.filter((b) => (b.days ?? []).includes(d)).sort((a, b) => (toMin(a.inicio) ?? 0) - (toMin(b.inicio) ?? 0));
+    let maxEnd = -1;
+    for (const b of list) {
+      const s = toMin(b.inicio) ?? 0;
+      if (s < maxEnd) clash.add(`${d}:${b.id}`);
+      maxEnd = Math.max(maxEnd, s + duration(b));
+    }
+    return list;
+  });
+
+  const columns = perDay.map((list, d) =>
+    h(
+      'section',
+      { class: 'daycol' + (d === today ? ' today' : '') },
+      h('h3', {}, h('span', { class: 'long' }, DIAS_LONGOS[d]), h('span', { class: 'short' }, DIAS[d])),
+      list.length
+        ? list.map((b) =>
+            h(
+              'button',
+              { class: 'block-card' + (clash.has(`${d}:${b.id}`) ? ' clash' : ''), vars: { '--tint': `var(--c-${b.cat})` }, onclick: () => blocoForm(b), 'aria-label': `Editar ${b.nome}, ${b.inicio} a ${b.fim}` },
+              h('b', {}, `${b.inicio} a ${b.fim}`),
+              h('span', {}, b.nome),
+              clash.has(`${d}:${b.id}`) ? h('small', { class: 'late' }, 'Choca com outro bloco') : null,
+            ),
+          )
+        : h('p', { class: 'muted small-text' }, 'Livre'),
+    ),
+  );
+
+  // Total planejado por categoria na semana
+  const totals = CATS.map((c) => [c, sum(blocos.filter((b) => b.cat === c.id).map((b) => duration(b) * (b.days ?? []).length))]).filter(([, m]) => m > 0);
+
+  mount(
+    root,
+    h(
+      'header',
+      { class: 'page-head row-head' },
+      h('div', {}, h('h1', {}, 'Semana'), h('p', { class: 'muted' }, 'Monte seus horários em blocos. O painel avisa quando dois blocos se chocam.')),
+      h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Novo bloco'),
+    ),
+    blocos.length ? null : empty('Nenhum bloco ainda. Comece pelos horários fixos da vida espiritual e do sono, depois encaixe o estudo.', h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Criar o primeiro bloco')),
+    h('div', { class: 'week-grid' }, columns),
+    totals.length
+      ? h(
+          'section',
+          { class: 'block' },
+          h('h2', {}, 'Total planejado na semana'),
+          h('div', { class: 'chips' }, totals.map(([c, m]) => h('span', { class: 'chip-line' }, chip(c.id), ` ${fmtH(m)}`))),
+        )
+      : null,
+  );
+}
