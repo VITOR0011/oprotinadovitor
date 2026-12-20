@@ -10,6 +10,7 @@ const QUESTIONS = [
   ['obstacles', 'O que mais me atrapalhou ou ficou para trás?'],
   ['lesson', 'O que aprendi sobre minha rotina?'],
   ['priorities', 'Quais são as prioridades reais da próxima semana?'],
+  ['action', 'Qual ajuste concreto vou testar na próxima semana?'],
 ];
 
 export function render(root) {
@@ -29,7 +30,7 @@ export function render(root) {
   const stat = (label, value, hint) => h('div', { class: 'stat' }, h('small', { class: 'muted' }, label), h('strong', {}, value), hint ? h('small', { class: 'muted' }, hint) : null);
   mount(root,
     h('header', { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Revisão semanal'), h('p', { class: 'muted' }, fmtDate(dates[0]) + ' a ' + fmtDate(dates[6]) + '. Um balanço para aprender e ajustar, não para se punir.')),
+      h('div', {}, h('h1', {}, 'Balanço semanal'), h('p', { class: 'muted' }, fmtDate(dates[0]) + ' a ' + fmtDate(dates[6]) + '. Observe o que aconteceu, aprenda e escolha um ajuste possível — sem transformar a revisão em punição.')),
       h('div', { class: 'head-actions' },
         h('button', { class: 'btn', onclick: () => ((offset -= 1), render(root)) }, 'Anterior'),
         offset ? h('button', { class: 'btn', onclick: () => ((offset = 0), render(root)) }, 'Esta semana') : null,
