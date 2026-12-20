@@ -50,6 +50,8 @@ self.addEventListener('push', (event) => {
     badge: '/icon-192.png',
     tag: payload.tag || undefined,
     renotify: false,
+    requireInteraction: true,
+    vibrate: [200, 100, 200],
     data: { url: payload.url || '/#/inicio' },
   }));
 });
