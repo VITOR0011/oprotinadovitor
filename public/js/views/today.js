@@ -124,7 +124,7 @@ export function render(root) {
     .sort((a, b) => {
       const ah = toMin(a.hora), bh = toMin(b.hora);
       if (ah != null || bh != null) return (ah ?? 1440) - (bh ?? 1440);
-      return Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999);
+      return Number(a.ordemDia ?? a.ordem ?? 9999) - Number(b.ordemDia ?? b.ordem ?? 9999);
     });
 
   const habitRows = habits.map((x) => {
@@ -149,7 +149,7 @@ export function render(root) {
     const next = [...untimedTasks], index = next.findIndex((x) => x.id === item.id), target = index + delta;
     if (target < 0 || target >= next.length) return;
     [next[index], next[target]] = [next[target], next[index]];
-    next.forEach((x, i) => store.save('task', { ...x, ordem: i + 1 }, x.id));
+    next.forEach((x, i) => store.save('task', { ...x, ordemDia: i + 1 }, x.id));
   };
   const taskRows = tasks.map((t) =>
     h(
