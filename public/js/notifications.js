@@ -3,6 +3,7 @@ import { ymd, dow } from './util.js';
 import { habitsOn, isDone } from './stats.js';
 
 let timer = null;
+let pushPreparation = null;
 const sentKey = 'rotinas:reminders:sent';
 
 function decodeKey(value) {
@@ -48,6 +49,25 @@ function reminders(now = new Date()) {
   return items;
 }
 
+function preparePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return Promise.reject(new Error('Push não disponível neste navegador.'));
+  if (!pushPreparation) {
+    pushPreparation = Promise.all([
+      navigator.serviceWorker.ready,
+      fetch('/api/push/key', { credentials: 'same-origin' }),
+    ]).then(async ([registration, response]) => {
+      if (!response.ok) throw new Error('O servidor não disponibilizou a chave de notificações.');
+      const data = await response.json();
+      if (!data.key) throw new Error('Chave de notificações ausente.');
+      return { registration, applicationServerKey: decodeKey(data.key) };
+    }).catch((error) => {
+      pushPreparation = null;
+      throw error;
+    });
+  }
+  return pushPreparation;
+}
+
 async function hasPushSubscription() {
   if (!('serviceWorker' in navigator)) return false;
   try {
@@ -80,6 +100,7 @@ async function checkLocal() {
 export function start() {
   if (timer) return;
   checkLocal().catch(() => {});
+  preparePush().catch(() => {});
   timer = setInterval(() => checkLocal().catch(() => {}), 15000);
 }
 
@@ -89,20 +110,14 @@ export async function enable() {
   if (permission !== 'granted') throw new Error('A permissão de notificações não foi concedida.');
   if (!('serviceWorker' in navigator)) throw new Error('Este navegador não oferece suporte ao aplicativo instalado.');
 
-  const registration = await navigator.serviceWorker.ready;
-  if (!registration.pushManager) {
+  if (!('PushManager' in window)) {
     start();
     return 'local';
   }
 
-  const keyResponse = await fetch('/api/push/key', { credentials: 'same-origin' });
-  if (!keyResponse.ok) {
-    start();
-    throw new Error('Não foi possível preparar as notificações em segundo plano. O modo com o site aberto continuará disponível.');
-  }
-  const { key } = await keyResponse.json();
-  if (!key) throw new Error('O servidor não forneceu a chave de notificações.');
-  const applicationServerKey = decodeKey(key);
+  const prepared = await preparePush();
+  const registration = prepared.registration;
+  const applicationServerKey = prepared.applicationServerKey;
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) {
     subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
