@@ -1,6 +1,6 @@
-# Painel do Vitor
+# Rotinas
 
-Painel pessoal de metas, hábitos, estudo (OBMEP/OBM e outras olimpíadas), semana e revisão.
+Aplicativo pessoal de metas, hábitos, estudo (OBMEP/OBM e outras olimpíadas), agenda e revisão.
 
 - **Funciona sem internet:** todos os dados ficam copiados no navegador (IndexedDB) e o site abre offline (PWA).
 - **Sincroniza** com o servidor (Cloudflare Worker + D1) quando houver internet.
@@ -58,11 +58,11 @@ Em **Ajustes** há exportar e importar tudo em JSON. Faça um backup de vez em q
 
 | Item | Situação |
 |---|---|
-| Google Calendar | Fase 2: leitura por link iCal secreto; depois OAuth |
+| Google Calendar | Feed privado .ics disponível; integração OAuth ainda não implementada |
 | Notion | Fase 2: token de integração guardado só no servidor |
 | Drive | Por enquanto, links nas notas |
 | Anki | Só via AnkiConnect, com o Anki aberto no PC |
-| HabitNow | Não encontrei API oficial; não há como enviar dados por ela |
+| HabitNow | Sem API pública documentada confirmada; o calendário .ics é uma alternativa parcial |
 | Cronômetro no celular | Pronto: o próprio site instalado como app |
 
 ## Estrutura
