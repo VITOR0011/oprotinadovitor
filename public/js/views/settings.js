@@ -75,7 +75,10 @@ export function render(root) {
     }
   } }, 'Ativar neste aparelho');
   const test = h('button', { class: 'btn', disabled: true, onclick: async () => {
-    const response = await apiPost('/api/push/test');
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) return msg('Ative as notificações primeiro.');
+    const response = await apiPost('/api/push/test', { endpoint: subscription.endpoint });
     if (response.ok) msg('Notificação de teste enviada.');
     else msg('Não foi possível enviar o teste. Verifique se as notificações estão ativadas.');
   } }, 'Enviar teste');
