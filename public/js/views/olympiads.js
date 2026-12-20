@@ -15,6 +15,12 @@ function when(s, label) {
 export function render(root) {
   const list = store.list('olimp').sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99) || a.nome.localeCompare(b.nome, 'pt-BR'));
   const estudando = list.filter((o) => o.estudo === 'andamento');
+  const moveOlympiad = (item, delta) => {
+    const index = list.findIndex((x) => x.id === item.id); const target = index + delta;
+    if (target < 0 || target >= list.length) return;
+    const next = [...list]; [next[index], next[target]] = [next[target], next[index]];
+    next.forEach((x, i) => store.save('olimp', { ...x, ordem: i + 1 }, x.id));
+  };
 
   mount(
     root,
@@ -51,7 +57,7 @@ export function render(root) {
                 },
                 ESTUDO.map(([v, t]) => h('option', { value: v }, t)),
               ),
-              h('button', { class: 'btn ghost small', onclick: () => olimpForm(o), 'aria-label': `Editar ${o.nome}` }, 'Editar'),
+              h('div', { class: 'olimp-actions' }, h('button', { class: 'btn ghost small', disabled: list.indexOf(o) === 0, title: 'Mover para cima', onclick: () => moveOlympiad(o, -1) }, '↑'), h('button', { class: 'btn ghost small', disabled: list.indexOf(o) === list.length - 1, title: 'Mover para baixo', onclick: () => moveOlympiad(o, 1) }, '↓'), h('button', { class: 'btn ghost small', onclick: () => olimpForm(o), 'aria-label': `Editar ${o.nome}` }, 'Editar')),
             ),
           ),
         )

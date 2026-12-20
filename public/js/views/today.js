@@ -1,9 +1,9 @@
 import { h, mount, bubble, chip, empty, toast } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catOptions } from '../cats.js';
-import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, sleepMinutes, dow, toMin, sum } from '../util.js';
+import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, dow, toMin, sum } from '../util.js';
 import { parseQuick } from '../parse.js';
-import { settings, timer, effectiveMinutes, habitsOn, habitLogId, isDone, dayRec, EFETIVA } from '../stats.js';
+import { settings, timer, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
 import { taskForm, eventoForm } from '../forms.js';
 
 let viewDay = ymd();
@@ -145,7 +145,7 @@ export function render(root) {
       'li',
       { class: 'row' },
       bubble({ id: t.id, checked: !!t.done, label: t.titulo, cat: t.cat, onToggle: (v) => store.patch(t.id, { done: v }) }),
-      h('span', { class: 'grow' }, t.titulo),
+      h('button', { class: 'grow linklike', onclick: () => taskForm(t) }, t.titulo),
       t.hora ? h('span', { class: 'time' }, t.hora) : null,
       chip(t.cat),
     ),
@@ -227,32 +227,7 @@ export function render(root) {
   );
   paintAgenda();
 
-  // ---------- sono e tela ----------
-  const d = dayRec(day);
-  const sleepNote = h('p', { class: 'muted' });
-  const showSleep = (rec) => {
-    const m = sleepMinutes(rec.bed, rec.wake);
-    const parts = [];
-    if (m != null) parts.push(m < 420 ? `${fmtH(m)} de sono. Menos de 7h custa foco.` : `${fmtH(m)} de sono.`);
-    if (rec.tela != null && rec.tela > S.tela) parts.push(`Tela acima do limite de ${S.tela}h.`);
-    sleepNote.textContent = parts.join(' ');
-  };
-  showSleep(d);
-  const saveDay = (name, value) => store.save('day', { ...dayRec(day), [name]: value }, `day:${day}`);
-  const sleep = h(
-    'section',
-    { class: 'block' },
-    h('h2', {}, 'Sono e tela'),
-    h(
-      'div',
-      { class: 'inline-fields' },
-      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Dormi às'), h('input', { type: 'time', value: d.bed ?? '', onchange: (e) => saveDay('bed', e.target.value) })),
-      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Acordei às'), h('input', { type: 'time', value: d.wake ?? '', onchange: (e) => saveDay('wake', e.target.value) })),
-      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Tela hoje (h)'), h('input', { type: 'number', min: 0, max: 24, step: 0.5, value: d.tela ?? '', onchange: (e) => saveDay('tela', e.target.value === '' ? null : Number(e.target.value)) })),
-    ),
-    sleepNote,
-  );
-
+  // ---------- princípios pessoais ----------
   const rules = S.regras?.length
     ? h('details', { class: 'rules' }, h('summary', {}, 'Minhas regras'), h('ol', {}, S.regras.map((r) => h('li', {}, r))))
     : null;
@@ -265,7 +240,7 @@ export function render(root) {
     ),
     hero,
     sessionList ? h('section', { class: 'block' }, h('h2', {}, 'Sessões de estudo'), sessionList) : null,
-    h('div', { class: 'cols' }, sheet, h('div', { class: 'stack' }, agenda, sleep)),
+    h('div', { class: 'cols' }, sheet, h('div', { class: 'stack' }, agenda)),
     rules,
   );
 

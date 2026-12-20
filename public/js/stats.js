@@ -1,11 +1,10 @@
-// Cálculos em cima dos registros: horas efetivas, sono, hábitos.
+// Cálculos em cima dos registros: horas efetivas e hábitos.
 import * as store from './store.js';
-import { ymd, parseYmd, addDays, dow, sleepMinutes, sum } from './util.js';
+import { ymd, parseYmd, addDays, dow, sum } from './util.js';
 
 export const DEFAULTS = {
   meta: 5,
   teto: 6,
-  tela: 2,
   regras: [],
 };
 
@@ -39,13 +38,6 @@ export function effectiveMinutes(date, now = Date.now()) {
 
 export function weekDays(start) {
   return Array.from({ length: 7 }, (_, i) => addDays(start, i));
-}
-
-export const dayRec = (date) => store.get(`day:${date}`) || {};
-
-export function sleepOn(date) {
-  const d = dayRec(date);
-  return sleepMinutes(d.bed, d.wake);
 }
 
 export const habitLogId = (habitId, date) => `log:${habitId}:${date}`;

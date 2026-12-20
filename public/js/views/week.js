@@ -60,10 +60,10 @@ export function render(root) {
     h(
       'header',
       { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Semana'), h('p', { class: 'muted' }, 'Monte seus horários em blocos. O painel avisa quando dois blocos se chocam.')),
+      h('div', {}, h('h1', {}, 'Semana'), h('p', { class: 'muted' }, 'Organize seus horários recorrentes em blocos. O Rotinas avisa quando dois blocos se chocam.')),
       h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Novo bloco'),
     ),
-    blocos.length ? null : empty('Nenhum bloco ainda. Comece pelos horários fixos da vida espiritual e do sono, depois encaixe o estudo.', h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Criar o primeiro bloco')),
+    blocos.length ? null : empty('Nenhum bloco ainda. Comece pelos compromissos fixos e depois encaixe as demais atividades.', h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Criar o primeiro bloco')),
     h('div', { class: 'week-grid' }, columns),
     totals.length
       ? h(

@@ -12,7 +12,7 @@ const edit = (type, item, fields, extra = {}) => {
     values: item || extra.defaults || {},
     submit: isNew ? 'Criar' : 'Salvar',
     onSubmit: (v) => store.save(type, { ...(extra.keep ? extra.keep(item) : {}), ...v }, item?.id),
-    onDelete: isNew ? null : () => store.remove(item.id),
+    onDelete: isNew ? null : () => (extra.onDelete ? extra.onDelete(item) : store.remove(item.id)),
   });
 };
 
@@ -35,7 +35,7 @@ export function goalForm(item) {
       },
       { name: 'notas', label: 'Notas', type: 'textarea' },
     ],
-    { title: item ? 'Editar meta' : 'Nova meta', defaults: { cat: 'obmep', progresso: 0 } },
+    { title: item ? 'Editar meta' : 'Nova meta', defaults: { cat: 'obmep', progresso: 0 }, keep: (it) => ({ ordem: it?.ordem }) },
   );
 }
 
@@ -50,7 +50,7 @@ export function taskForm(item, defaults = {}) {
       { name: 'hora', label: 'Começa (opcional)', type: 'time' },
       { name: 'fim', label: 'Termina (opcional)', type: 'time' },
     ],
-    { title: item ? 'Editar tarefa' : 'Nova tarefa', defaults: { cat: 'obmep', ...defaults }, keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '' }) },
+    { title: item ? 'Editar tarefa' : 'Nova tarefa', defaults: { cat: 'obmep', ...defaults }, keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '', ordem: it?.ordem }) },
   );
 }
 
@@ -64,7 +64,7 @@ export function habitForm(item) {
       { name: 'hora', label: 'Horário (opcional)', type: 'time' },
       { name: 'days', label: 'Dias da semana', type: 'days' },
     ],
-    { title: item ? 'Editar hábito' : 'Novo hábito', defaults: { cat: 'pessoal' } },
+    { title: item ? 'Editar hábito' : 'Novo hábito', defaults: { cat: 'pessoal' }, keep: (it) => ({ ordem: it?.ordem }), onDelete: (it) => { store.list('log').filter((log) => log.habitId === it.id).forEach((log) => store.remove(log.id)); store.remove(it.id); } },
   );
 }
 
