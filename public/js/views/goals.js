@@ -14,9 +14,27 @@ function deadline(prazo) {
   return h('span', { class: days < 0 ? 'late' : 'muted' }, `Prazo ${fmtDate(prazo)}, ${when}`);
 }
 
-function goalCard(g) {
+function move(type, list, index, delta) {
+  const next = list.map((item) => item.id);
+  const target = index + delta;
+  if (target < 0 || target >= next.length) return;
+  [next[index], next[target]] = [next[target], next[index]];
+  store.reorder(type, next);
+}
+
+function orderControls(type, list, index, label) {
+  return h('div', { class: 'order-actions' },
+    h('button', { class: 'btn ghost small', disabled: index === 0, title: 'Mover para cima', 'aria-label': 'Mover ' + label + ' para cima', onclick: () => move(type, list, index, -1) }, '↑'),
+    h('button', { class: 'btn ghost small', disabled: index === list.length - 1, title: 'Mover para baixo', 'aria-label': 'Mover ' + label + ' para baixo', onclick: () => move(type, list, index, 1) }, '↓'),
+  );
+}
+
+function goalCard(g, groupGoals, goalIndex) {
   const p = taskProgress(g);
-  const tasks = store.list('task').filter((t) => t.goalId === g.id).sort((a, b) => Number(a.done) - Number(b.done) || (a.prazo || '9').localeCompare(b.prazo || '9'));
+  const tasks = store.list('task').filter((t) => t.goalId === g.id).sort((a, b) => {
+    if (Number.isFinite(a.ordem) || Number.isFinite(b.ordem)) return (a.ordem ?? 1e9) - (b.ordem ?? 1e9);
+    return Number(a.done) - Number(b.done) || (a.prazo || '9').localeCompare(b.prazo || '9');
+  });
   return h(
     'article',
     { class: 'goal' },
@@ -24,6 +42,7 @@ function goalCard(g) {
       'div',
       { class: 'goal-head' },
       h('h3', {}, g.titulo),
+      orderControls('goal', groupGoals, goalIndex, g.titulo),
       h('button', { class: 'btn ghost small', onclick: () => goalForm(g), 'aria-label': `Editar meta ${g.titulo}` }, 'Editar'),
     ),
     g.medida ? h('p', { class: 'muted' }, `Medida: ${g.medida}`) : null,
@@ -40,6 +59,7 @@ function goalCard(g) {
               bubble({ id: t.id, checked: t.done, label: t.titulo, cat: g.cat, onToggle: (v) => store.patch(t.id, { done: v }) }),
               h('span', { class: 'grow' }, t.titulo),
               t.prazo ? h('span', { class: !t.done && t.prazo < ymd() ? 'late' : 'time' }, fmtDate(t.prazo)) : null,
+              orderControls('task', tasks, tasks.indexOf(t), t.titulo),
               h('button', { class: 'btn ghost small', onclick: () => taskForm(t), 'aria-label': `Editar tarefa ${t.titulo}` }, 'Editar'),
             ),
           ),
@@ -51,7 +71,10 @@ function goalCard(g) {
 
 export function render(root) {
   const goals = store.list('goal');
-  const loose = store.list('task').filter((t) => !t.goalId || !goals.some((g) => g.id === t.goalId));
+  const loose = store.list('task').filter((t) => !t.goalId || !goals.some((g) => g.id === t.goalId)).sort((a, b) => {
+    if (Number.isFinite(a.ordem) || Number.isFinite(b.ordem)) return (a.ordem ?? 1e9) - (b.ordem ?? 1e9);
+    return (a.prazo || '9999').localeCompare(b.prazo || '9999') || (a.hora || '99').localeCompare(b.hora || '99');
+  });
 
   const filters = h(
     'div',
@@ -65,9 +88,12 @@ export function render(root) {
     .map((c) => {
       const gs = goals
         .filter((g) => g.cat === c.id)
-        .sort((a, b) => (a.prazo || '9999').localeCompare(b.prazo || '9999') || a.titulo.localeCompare(b.titulo, 'pt-BR'));
+        .sort((a, b) => {
+          if (Number.isFinite(a.ordem) || Number.isFinite(b.ordem)) return (a.ordem ?? 1e9) - (b.ordem ?? 1e9);
+          return (a.prazo || '9999').localeCompare(b.prazo || '9999') || a.titulo.localeCompare(b.titulo, 'pt-BR');
+        });
       if (!gs.length) return null;
-      return h('section', { class: 'cat-block', vars: { '--tint': `var(--c-${c.id})` } }, h('h2', {}, c.nome), h('div', { class: 'goal-list' }, gs.map(goalCard)));
+      return h('section', { class: 'cat-block', vars: { '--tint': `var(--c-${c.id})` } }, h('h2', {}, c.nome), h('div', { class: 'goal-list' }, gs.map((g, i) => goalCard(g, gs, i))));
     })
     .filter(Boolean);
 
@@ -88,6 +114,7 @@ export function render(root) {
                 h('span', { class: 'grow' }, t.titulo),
                 chip(t.cat),
                 t.prazo ? h('span', { class: 'time' }, fmtDate(t.prazo)) : null,
+                orderControls('task', loose, loose.indexOf(t), t.titulo),
                 h('button', { class: 'btn ghost small', onclick: () => taskForm(t) }, 'Editar'),
               ),
             ),
