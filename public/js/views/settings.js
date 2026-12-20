@@ -49,14 +49,6 @@ export function render(root) {
   );
 
   const permission = notifications.status();
-  const permissionLabel = permission === 'granted'
-    ? 'Permissão de notificações concedida neste aparelho.'
-    : permission === 'denied'
-      ? 'Permissão bloqueada. Altere nas configurações do navegador ou do aparelho.'
-      : permission === 'unsupported'
-        ? 'Este navegador não oferece notificações.'
-        : 'Ainda não foi solicitada permissão neste aparelho.';
-
   const pushState = h('p', { class: 'hint', role: 'status' }, 'Verificando este aparelho…');
   const enablePush = h('button', { class: 'btn primary', onclick: async () => {
     enablePush.disabled = true;
