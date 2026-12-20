@@ -21,7 +21,7 @@ function reminders(now = new Date()) {
   const minute = now.getHours() * 60 + now.getMinutes();
   const items = [];
   const add = (id, title, time, url, detail = '') => {
-    if (!/^\\d{2}:\\d{2}$/.test(time || '')) return;
+    if (!/^\d{2}:\d{2}$/.test(time || '')) return;
     const [h, m] = time.split(':').map(Number);
     if (h * 60 + m !== minute) return;
     items.push({ id: `${date}:${id}`, title, body: detail || 'Está na hora.', url });
