@@ -53,6 +53,6 @@ self.addEventListener('notificationclick', (event) => {
         return;
       }
     }
-    if (self.clients.openWindow) await self.clients.openWindow(url);
+    if (self.clients.openWindow) await self.clients.openWindow(new URL(url, self.location.origin).href);
   })());
 });
