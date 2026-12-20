@@ -14,6 +14,7 @@ import * as calendar from './views/calendar.js';
 import * as caderno from './views/caderno.js';
 import * as review from './views/review.js';
 import * as settings from './views/settings.js';
+import * as tutorial from './views/tutorial.js';
 
 const ROUTES = [
   ['inicio', 'Visão geral', dashboard, true],
@@ -26,7 +27,8 @@ const ROUTES = [
   ['calendario', 'Calendário', calendar],
   ['caderno', 'Caderno', caderno],
   ['revisao', 'Revisão', review],
-  ['ajustes', 'Ajustes', settings],
+  ['ajustes', 'Configurações', settings],
+  ['tutorial', 'Tutorial', tutorial],
 ];
 
 const app = document.getElementById('app');
@@ -54,7 +56,7 @@ function showLogin(error = '') {
     h(
       'main',
       { class: 'gate' },
-      h('h1', {}, 'Painel do Vitor'),
+      h('h1', {}, 'Rotinas'),
       h('p', { class: 'muted' }, 'Acesso só para você.'),
       h(
         'form',
@@ -111,7 +113,7 @@ function showApp() {
     h(
       'div',
       { class: 'shell' },
-      h('nav', { class: 'side', 'aria-label': 'Principal' }, h('div', { class: 'brand' }, 'Painel do Vitor'), links(ROUTES), statusEl),
+      h('nav', { class: 'side', 'aria-label': 'Principal' }, h('div', { class: 'brand' }, 'Rotinas'), links(ROUTES), statusEl),
       main,
       h('nav', { class: 'bottom', 'aria-label': 'Principal' }, links(ROUTES.filter((r) => r[3])), more),
     ),
@@ -162,7 +164,7 @@ function rerender() {
 
 function show(navigated) {
   const [id, nome] = currentRoute();
-  document.title = `${nome} | Painel do Vitor`;
+  document.title = `${nome} | Rotinas`;
   document.querySelectorAll('[data-route]').forEach((a) => (id === a.dataset.route ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   rerender();
   if (navigated && routeId !== id) {
