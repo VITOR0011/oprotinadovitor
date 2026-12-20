@@ -246,12 +246,18 @@ async function sendDueReminders(env) {
   const subscriptions = (await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions').all()).results || [];
   if (!subscriptions.length) return;
   const clock = localClock(new Date());
-  const rows = (await env.DB.prepare("SELECT id, type, data FROM records WHERE deleted = 0 AND type IN ('habit','task','evento','bloco')").all()).results || [];
+  const rows = (await env.DB.prepare("SELECT id, type, data FROM records WHERE deleted = 0 AND type IN ('habit','task','evento','bloco','log')").all()).results || [];
   const due = [];
+  const completedHabits = new Set();
   for (const row of rows) {
     let d;
     try { d = JSON.parse(row.data); } catch { continue; }
-    if (row.type === 'habit' && d.hora && (d.days ?? [0,1,2,3,4,5,6]).includes(clock.weekday) && dueNow(d.hora, clock.minute)) {
+    if (row.type === 'log' && d.date === clock.date && d.done && d.habitId) completedHabits.add(d.habitId);
+  }
+  for (const row of rows) {
+    let d;
+    try { d = JSON.parse(row.data); } catch { continue; }
+    if (row.type === 'habit' && !completedHabits.has(row.id) && d.hora && (d.days ?? [0,1,2,3,4,5,6]).includes(clock.weekday) && dueNow(d.hora, clock.minute)) {
       due.push({ id: row.id, time: d.hora, title: d.nome || 'Hábito', body: 'Está na hora do seu hábito.', url: '/#/hoje' });
     } else if (row.type === 'task' && !d.done && d.prazo === clock.date && d.hora && dueNow(d.hora, clock.minute)) {
       due.push({ id: row.id, time: d.hora, title: d.titulo || 'Tarefa', body: 'Sua tarefa está agendada para agora.', url: '/#/hoje' });
