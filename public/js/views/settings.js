@@ -64,6 +64,12 @@ export function render(root) {
     } finally { enablePush.disabled = false; }
   } }, 'Ativar neste aparelho');
 
+  const testPush = h('button', { class: 'btn', hidden: true, onclick: async () => {
+    testPush.disabled = true;
+    try { await notifications.test(); msg('Notificação de teste enviada. Confira o aparelho.'); }
+    catch (error) { msg(error.message || 'Falha no teste de notificação.'); }
+    finally { testPush.disabled = false; }
+  } }, 'Enviar teste');
   const disablePush = h('button', { class: 'btn ghost danger-text', hidden: true, onclick: async () => {
     disablePush.disabled = true;
     try {
@@ -82,6 +88,7 @@ export function render(root) {
       ? 'Este aparelho está inscrito. O servidor pode enviar lembretes mesmo quando o Rotinas estiver fechado.'
       : currentLabel + ' Para receber avisos com o Rotinas fechado, ative as notificações em segundo plano.';
     disablePush.hidden = !subscribed;
+    testPush.hidden = !subscribed;
   }
   updatePushState();
 
@@ -90,7 +97,7 @@ export function render(root) {
     h('p', { class: 'muted' }, 'O Rotinas pode lembrar você sobre hábitos, tarefas, compromissos e blocos semanais que tenham horário definido.'),
     pushState,
     h('p', { class: 'hint' }, 'No Android e no computador, permita as notificações no navegador. No iPhone/iPad, o Rotinas precisa estar instalado na Tela de Início (iOS/iPadOS 16.4 ou superior) e a permissão deve ser concedida dentro do aplicativo instalado. Se o navegador não oferecer push, os avisos locais só funcionam enquanto o Rotinas estiver aberto.'),
-    h('div', { class: 'head-actions' }, enablePush, disablePush),
+    h('div', { class: 'head-actions' }, enablePush, testPush, disablePush),
   );
 
   const syncStatus = {
