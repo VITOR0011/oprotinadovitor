@@ -13,7 +13,7 @@ export function render(root) {
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const requestedDay = params.get('data');
   if (requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && ymd(parseYmd(requestedDay)) === requestedDay) viewDay = requestedDay;
-  else if (!requestedDay) viewDay = today;
+  else viewDay = today;
   let day = viewDay;
   const isToday = day === today;
   const S = settings();
