@@ -1,5 +1,6 @@
 import { h, mount, bubble, empty, toast } from '../ui.js';
 import * as store from '../store.js';
+import { CATS } from '../cats.js';
 import { ymd, addDays, weekStart, DIAS, fmtDate } from '../util.js';
 import { habitLogId, isDone, streak, weekDays } from '../stats.js';
 import { habitForm } from '../forms.js';
@@ -7,7 +8,8 @@ import { habitForm } from '../forms.js';
 let offset = 0;
 
 function baseSort(a, b) {
-  return (a.cat || '').localeCompare(b.cat || '') || (a.hora || '99').localeCompare(b.hora || '99') || a.nome.localeCompare(b.nome, 'pt-BR');
+  const categoryOrder = (id) => { const index = CATS.findIndex((cat) => cat.id === id); return index < 0 ? 999 : index; };
+  return categoryOrder(a.cat) - categoryOrder(b.cat) || (a.hora || '99').localeCompare(b.hora || '99') || a.nome.localeCompare(b.nome, 'pt-BR');
 }
 function orderHabits(list) {
   return [...list].sort((a, b) => {
