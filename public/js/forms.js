@@ -49,8 +49,10 @@ export function taskForm(item, defaults = {}) {
       { name: 'prazo', label: 'Dia', type: 'date' },
       { name: 'hora', label: 'Começa (opcional)', type: 'time' },
       { name: 'fim', label: 'Termina (opcional)', type: 'time' },
+      { name: 'notificar', label: 'Enviar lembrete', type: 'check' },
+      { name: 'aviso', label: 'Avisar antes', type: 'select', options: [['0','No horário'],['5','5 minutos'],['10','10 minutos'],['15','15 minutos'],['30','30 minutos']] },
     ],
-    { title: item ? 'Editar tarefa' : 'Nova tarefa', defaults: { cat: 'obmep', ...defaults }, keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '' }) },
+    { title: item ? 'Editar tarefa' : 'Nova tarefa', defaults: { cat: 'obmep', aviso: '10', ...defaults }, keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '' }) },
   );
 }
 
@@ -63,6 +65,8 @@ export function habitForm(item) {
       { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
       { name: 'hora', label: 'Horário (opcional)', type: 'time' },
       { name: 'days', label: 'Dias da semana', type: 'days' },
+      { name: 'notificar', label: 'Enviar lembrete neste horário', type: 'check', hint: 'Exige horário definido e notificações ativadas no aparelho.' },
+      { name: 'aviso', label: 'Avisar antes', type: 'select', options: [['0','No horário'],['5','5 minutos'],['10','10 minutos'],['15','15 minutos'],['30','30 minutos']] },
     ],
     { title: item ? 'Editar hábito' : 'Novo hábito', defaults: { cat: 'pessoal' } },
   );
@@ -78,8 +82,10 @@ export function blocoForm(item, defaults = {}) {
       { name: 'inicio', label: 'Começa', type: 'time', required: true },
       { name: 'fim', label: 'Termina', type: 'time', required: true },
       { name: 'days', label: 'Dias', type: 'days' },
+      { name: 'notificar', label: 'Enviar lembrete antes do bloco', type: 'check' },
+      { name: 'aviso', label: 'Avisar antes', type: 'select', options: [['0','No horário'],['5','5 minutos'],['10','10 minutos'],['15','15 minutos'],['30','30 minutos']] },
     ],
-    { title: item ? 'Editar bloco' : 'Novo bloco', defaults: { cat: 'obmep', days: [0, 1, 2, 3, 4], ...defaults } },
+    { title: item ? 'Editar bloco' : 'Novo bloco', defaults: { cat: 'obmep', days: [0, 1, 2, 3, 4], aviso: '10', ...defaults } },
   );
 }
 
@@ -92,8 +98,10 @@ export function eventoForm(item, defaults = {}) {
       { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
       { name: 'data', label: 'Data', type: 'date', required: true },
       { name: 'hora', label: 'Horário (opcional)', type: 'time' },
+      { name: 'notificar', label: 'Enviar lembrete', type: 'check' },
+      { name: 'aviso', label: 'Avisar antes', type: 'select', options: [['0','No horário'],['5','5 minutos'],['10','10 minutos'],['15','15 minutos'],['30','30 minutos']] },
     ],
-    { title: item ? 'Editar evento' : 'Novo evento', defaults: { cat: 'pessoal', data: ymd(), ...defaults } },
+    { title: item ? 'Editar evento' : 'Novo evento', defaults: { cat: 'pessoal', data: ymd(), aviso: '10', ...defaults } },
   );
 }
 
