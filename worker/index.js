@@ -432,6 +432,22 @@ async function handleApi(request, env, url) {
     await env.DB.prepare('INSERT INTO push_subscriptions (endpoint, p256dh, auth, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT(endpoint) DO UPDATE SET p256dh = ?2, auth = ?3, updated_at = ?4').bind(endpoint, p256dh, auth, now).run();
     return json({ ok: true });
   }
+  if (path === '/api/push/test' && isPost) {
+    let body;
+    try { body = await request.json(); } catch { return json({ error: 'Pedido inválido.' }, 400); }
+    const endpoint = String(body?.endpoint || '');
+    if (!endpoint) return json({ error: 'Aparelho não identificado.' }, 400);
+    await ensurePushTables(env);
+    const sub = await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE endpoint = ?1').bind(endpoint).first();
+    if (!sub) return json({ error: 'Este aparelho ainda não está inscrito.' }, 404);
+    const keys = await vapidKeys(env);
+    const response = await sendWebPush(env, sub, { title: 'Rotinas', body: 'As notificações estão funcionando neste aparelho.', url: '/#/ajustes' }, keys);
+    if (!response.ok) {
+      if (response.status === 404 || response.status === 410) await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(endpoint).run();
+      return json({ error: 'O serviço de notificações recusou o envio.', status: response.status }, 502);
+    }
+    return json({ ok: true });
+  }
   if (path === '/api/push/unsubscribe' && isPost) {
     let body;
     try { body = await request.json(); } catch { return json({ error: 'Pedido inválido.' }, 400); }
