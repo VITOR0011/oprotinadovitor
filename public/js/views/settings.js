@@ -84,9 +84,11 @@ export function render(root) {
 
   async function updatePushState() {
     const subscribed = await notifications.isSubscribed();
+    const currentPermission = notifications.status();
+    const currentLabel = currentPermission === 'granted' ? 'Permissão de notificações concedida neste aparelho.' : currentPermission === 'denied' ? 'Permissão bloqueada nas configurações do aparelho.' : currentPermission === 'unsupported' ? 'Este navegador não oferece notificações.' : 'Ainda não foi solicitada permissão neste aparelho.';
     pushState.textContent = subscribed
       ? 'Este aparelho está inscrito. O servidor pode enviar lembretes mesmo quando o Rotinas estiver fechado.'
-      : permissionLabel + ' Para receber avisos com o Rotinas fechado, ative as notificações em segundo plano.';
+      : currentLabel + ' Para receber avisos com o Rotinas fechado, ative as notificações em segundo plano.';
     disablePush.hidden = !subscribed;
   }
   updatePushState();
