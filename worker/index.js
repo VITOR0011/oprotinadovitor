@@ -149,20 +149,20 @@ async function ics(env) {
   const { results } = await env.DB.prepare("SELECT id, type, data FROM records WHERE deleted = 0 AND type IN ('task','bloco','habit','evento')").all();
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rotinas//PT', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Rotinas', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H'];
-  const ev = (id, title, lines, alarm) => {
+  const ev = (id, title, lines, alarmMinutes) => {
     out.push('BEGIN:VEVENT', `UID:${id}@rotinas.site`, `DTSTAMP:${stamp}`, `SUMMARY:${icsEsc(title)}`, ...lines);
-    if (alarm) out.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(title)}`, 'TRIGGER:-PT10M', 'END:VALARM');
+    if (alarmMinutes !== null && alarmMinutes !== undefined) out.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(title)}`, `TRIGGER:${Number(alarmMinutes) ? '-PT' + Number(alarmMinutes) + 'M' : 'PT0M'}`, 'END:VALARM');
     out.push('END:VEVENT');
   };
   for (const r of results) {
     let d;
     try { d = JSON.parse(r.data); } catch { continue; }
     if (r.type === 'task' && d.prazo && !d.done) {
-      if (d.hora) ev(r.id, d.titulo, [`DTSTART:${dt(d.prazo, d.hora)}`, `DTEND:${dt(d.prazo, d.fim && d.fim > d.hora ? d.fim : addMin(d.hora, 30))}`], true);
-      else ev(r.id, d.titulo, [`DTSTART;VALUE=DATE:${d.prazo.replace(/-/g, '')}`]);
+      if (d.hora) ev(r.id, d.titulo, [`DTSTART:${dt(d.prazo, d.hora)}`, `DTEND:${dt(d.prazo, d.fim && d.fim > d.hora ? d.fim : addMin(d.hora, 30))}`], d.notificar ? Number(d.aviso ?? 10) : null);
+      else ev(r.id, d.titulo, [`DTSTART;VALUE=DATE:${d.prazo.replace(/-/g, '')}`], null);
     } else if (r.type === 'evento' && d.data) {
-      if (d.hora) ev(r.id, d.titulo, [`DTSTART:${dt(d.data, d.hora)}`, `DTEND:${dt(d.data, addMin(d.hora, 60))}`], true);
-      else ev(r.id, d.titulo, [`DTSTART;VALUE=DATE:${d.data.replace(/-/g, '')}`]);
+      if (d.hora) ev(r.id, d.titulo, [`DTSTART:${dt(d.data, d.hora)}`, `DTEND:${dt(d.data, addMin(d.hora, 60))}`], d.notificar ? Number(d.aviso ?? 10) : null);
+      else ev(r.id, d.titulo, [`DTSTART;VALUE=DATE:${d.data.replace(/-/g, '')}`], null);
     } else if (r.type === 'bloco' && d.inicio && d.fim && Array.isArray(d.days) && d.days.length) {
       // 2026-01-05 é uma segunda-feira; a regra semanal cuida do resto.
       const first = d.days.slice().sort()[0];
@@ -170,7 +170,7 @@ async function ics(env) {
       ev(r.id, d.nome, [`DTSTART:${dt('2026-01-' + day, d.inicio)}`, `DTEND:${dt('2026-01-' + day, d.fim)}`, `RRULE:FREQ=WEEKLY;BYDAY=${d.days.map((x) => BYDAY[x]).filter(Boolean).join(',')}`]);
     } else if (r.type === 'habit' && d.hora) {
       const days = Array.isArray(d.days) && d.days.length && d.days.length < 7 ? `;BYDAY=${d.days.map((x) => BYDAY[x]).join(',')}` : '';
-      ev(r.id, d.nome, [`DTSTART:${dt('2026-01-05', d.hora)}`, `DTEND:${dt('2026-01-05', addMin(d.hora, 15))}`, `RRULE:FREQ=DAILY${days}`], true);
+      ev(r.id, d.nome, [`DTSTART:${dt('2026-01-05', d.hora)}`, `DTEND:${dt('2026-01-05', addMin(d.hora, 15))}`, `RRULE:FREQ=DAILY${days}`], d.notificar ? Number(d.aviso ?? 10) : null);
     }
   }
   out.push('END:VCALENDAR');
