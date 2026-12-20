@@ -12,8 +12,12 @@ export function render(root) {
   const days = weekDays(start);
   const todayStr = ymd();
   const catOrder = (id) => CATS.findIndex((c) => c.id === id);
-  const habits = store.list('habit').sort((a, b) => catOrder(a.cat) - catOrder(b.cat) || (a.hora || '99').localeCompare(b.hora || '99') || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const habits = store.list('habit').sort((a, b) => {
+    if (Number.isFinite(a.ordem) || Number.isFinite(b.ordem)) return (a.ordem ?? 1e9) - (b.ordem ?? 1e9);
+    return catOrder(a.cat) - catOrder(b.cat) || (a.hora || '99').localeCompare(b.hora || '99') || a.nome.localeCompare(b.nome, 'pt-BR');
+  });
 
+  const rowsOrder = habits.slice();
   let planned = 0;
   let done = 0;
 
@@ -22,10 +26,10 @@ export function render(root) {
     { class: 'sheet-grid head' },
     h('span', {}),
     days.map((d, i) => h('span', { class: 'dayhead' + (ymd(d) === todayStr ? ' today' : '') }, h('b', {}, DIAS[i]), h('small', {}, String(d.getDate())))),
-    h('span', { class: 'dayhead' }, h('b', {}, 'Seq.')),
+    h('span', { class: 'dayhead' }, h('b', {}, 'Streak')),
   );
 
-  const rows = habits.map((x) => {
+  const rows = habits.map((x, i) => {
     const sched = x.days ?? [0, 1, 2, 3, 4, 5, 6];
     const cells = days.map((d, i) => {
       const ds = ymd(d);
@@ -39,10 +43,24 @@ export function render(root) {
       return h('span', { class: 'cell' }, bubble({ id: habitLogId(x.id, ds), checked: isOn, label: `${x.nome}, ${DIAS[i]} ${d.getDate()}`, cat: x.cat, disabled: future, onToggle: (v) => store.save('log', { habitId: x.id, date: ds, done: v }, habitLogId(x.id, ds)) }));
     });
     const s = streak(x);
+    const move = (delta) => {
+      const next = rowsOrder.slice();
+      const target = i + delta;
+      if (target < 0 || target >= next.length) return;
+      [next[i], next[target]] = [next[target], next[i]];
+      store.reorder('habit', next.map((habit) => habit.id));
+    };
     return h(
       'div',
       { class: 'sheet-grid' },
-      h('button', { class: 'habit-name', vars: { '--tint': `var(--c-${x.cat})` }, onclick: () => habitForm(x), 'aria-label': `Editar hábito ${x.nome}` }, x.nome, x.hora ? h('small', {}, x.hora) : null),
+      h('div', { class: 'habit-label', vars: { '--tint': `var(--c-${x.cat})` } },
+        h('button', { class: 'habit-name', onclick: () => habitForm(x), 'aria-label': `Editar hábito ${x.nome}` }, x.nome, x.hora ? h('small', {}, x.hora) : null),
+        h('div', { class: 'habit-tools' },
+          h('button', { class: 'btn ghost small', disabled: i === 0, title: 'Mover para cima', 'aria-label': `Mover ${x.nome} para cima`, onclick: () => move(-1) }, '↑'),
+          h('button', { class: 'btn ghost small', disabled: i === rowsOrder.length - 1, title: 'Mover para baixo', 'aria-label': `Mover ${x.nome} para baixo`, onclick: () => move(1) }, '↓'),
+          h('button', { class: 'btn ghost small', onclick: () => habitForm(x) }, 'Editar'),
+        ),
+      ),
       cells,
       h('span', { class: 'cell streak' }, s ? `${s}` : '0'),
     );
@@ -67,6 +85,6 @@ export function render(root) {
       ),
     ),
     habits.length ? h('div', { class: 'sheet-wrap' }, head, rows) : empty('Nenhum hábito ainda.', h('button', { class: 'btn primary', onclick: () => habitForm() }, 'Criar hábito')),
-    h('p', { class: 'muted note' }, 'Seq. é a sequência de dias seguidos, contando só os dias em que o hábito está marcado.'),
+    h('p', { class: 'muted note' }, 'Streak é a sequência de dias seguidos, contando só os dias em que o hábito está marcado.'),
   );
 }
