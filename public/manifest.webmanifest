@@ -1,8 +1,8 @@
 {
-  "name": "Painel do Vitor",
-  "short_name": "Painel",
-  "description": "Metas, hábitos, estudo e rotina.",
-  "start_url": "/#/hoje",
+  "name": "Rotinas",
+  "short_name": "Rotinas",
+  "description": "Organize seus dias, hábitos, metas e estudos.",
+  "start_url": "/#/inicio",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f0f2ec",
