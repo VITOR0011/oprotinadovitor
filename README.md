@@ -71,3 +71,9 @@ Em **Ajustes** há exportar e importar tudo em JSON. Faça um backup de vez em q
 - `schema.sql`: tabelas do D1
 - `public/`: o site (HTML, CSS, JS, service worker, manifest)
 - `scripts/hash-password.mjs`: gera o hash da senha
+
+## Novidades
+
+- **Agenda por dia**: tarefas com dia e horário; a tela Hoje navega entre dias e aceita linhas como `amanhã 14h-15h30 Ler CIC`.
+- **Caderno**: foto da página lida com Workers AI (`@cf/meta/llama-4-scout-17b-16e-instruct`, binding `AI`), com revisão obrigatória antes de salvar. Também aceita texto colado, sem internet. Limite de 40 leituras por 24 h.
+- **Feed `.ics`**: link secreto em Ajustes para assinar no Google Calendar ou em outro app de calendário. Não há integração conhecida com o HabitNow.
