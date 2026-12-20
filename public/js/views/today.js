@@ -4,13 +4,18 @@ import { CATS, catOptions } from '../cats.js';
 import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, sleepMinutes, dow, toMin, sum } from '../util.js';
 import { parseQuick } from '../parse.js';
 import { settings, timer, effectiveMinutes, habitsOn, habitLogId, isDone, dayRec, EFETIVA } from '../stats.js';
-import { taskForm } from '../forms.js';
+import { taskForm, eventoForm } from '../forms.js';
 
 let viewDay = ymd();
 
 export function render(root) {
-  if (viewDay < ymd()) viewDay = ymd();
   const today = ymd();
+  const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  const requestedDay = params.get('data');
+  if (requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && ymd(parseYmd(requestedDay)) === requestedDay) viewDay = requestedDay;
+  else if (!requestedDay) viewDay = today;
+  let day = viewDay;
+  const isToday = day === today;
   const S = settings();
   const T = timer();
   const scale = Math.max(8, Math.ceil(S.teto) + 2);
@@ -50,7 +55,7 @@ export function render(root) {
     toast(`Salvo: ${fmtH(min)}`);
   };
 
-  const controls = T.running
+  const controls = !isToday ? h('p', { class: 'muted' }, 'O cronômetro só pode ser iniciado ou encerrado no dia atual.') : T.running
     ? h(
         'div',
         { class: 'timer-row running' },
@@ -62,7 +67,7 @@ export function render(root) {
   const hero = h(
     'section',
     { class: 'hero' },
-    h('h2', { class: 'hero-title' }, 'Horas efetivas hoje'),
+    h('h2', { class: 'hero-title' }, 'Horas efetivas do dia'),
     big,
     h('div', { class: 'ruler-wrap' }, rulerLabels, ruler),
     note,
@@ -71,7 +76,7 @@ export function render(root) {
 
   const paint = () => {
     const now = Date.now();
-    const min = effectiveMinutes(today, now);
+    const min = effectiveMinutes(day, now);
     const hrs = min / 60;
     big.textContent = fmtH(min);
     fill.style.setProperty('--w', `${Math.min(100, (hrs / scale) * 100)}%`);
@@ -83,13 +88,13 @@ export function render(root) {
         : state === 'done'
           ? `Meta de ${S.meta}h batida. Pode parar ou seguir até o teto de ${S.teto}h.`
           : `Faltam ${fmtH(S.meta * 60 - min)} para a meta de ${S.meta}h.`;
-    if (T.running) clock.textContent = fmtClock(now - T.start);
+    if (T.running && ymd(new Date(T.start)) === day) clock.textContent = fmtClock(now - T.start);
   };
   paint();
   const tick = setInterval(paint, 1000);
 
   // ---------- sessões de hoje ----------
-  const sessions = store.list('session').filter((s) => s.date === today).sort((a, b) => a.start - b.start);
+  const sessions = store.list('session').filter((s) => s.date === day).sort((a, b) => a.start - b.start);
   const sessionList = sessions.length
     ? h(
         'ul',
@@ -111,12 +116,12 @@ export function render(root) {
   // ---------- folha do dia ----------
   // Sem horário primeiro (na ordem das categorias), depois os que têm horário marcado.
   const catIdx = (id) => CATS.findIndex((c) => c.id === id);
-  const habits = habitsOn(today).sort((a, b) => Number(!!a.hora) - Number(!!b.hora) || (a.hora && b.hora ? a.hora.localeCompare(b.hora) : catIdx(a.cat) - catIdx(b.cat)) || a.nome.localeCompare(b.nome, 'pt-BR'));
-  const doneCount = habits.filter((x) => isDone(x.id, today)).length;
+  const habits = habitsOn(day).sort((a, b) => Number(!!a.hora) - Number(!!b.hora) || (a.hora && b.hora ? a.hora.localeCompare(b.hora) : catIdx(a.cat) - catIdx(b.cat)) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const doneCount = habits.filter((x) => isDone(x.id, day)).length;
   const tasks = store
     .list('task')
-    .filter((t) => !t.done && t.prazo && t.prazo < today)
-    .sort((a, b) => a.prazo.localeCompare(b.prazo));
+    .filter((t) => t.prazo === day)
+    .sort((a, b) => (toMin(a.hora) ?? 1440) - (toMin(b.hora) ?? 1440));
 
   const habitRows = habits.map((x) => {
     const done = isDone(x.id, today);
@@ -124,11 +129,11 @@ export function render(root) {
       'li',
       { class: 'row' + (done ? ' is-done' : '') },
       bubble({
-        id: habitLogId(x.id, today),
+        id: habitLogId(x.id, day),
         checked: done,
         label: x.nome,
         cat: x.cat,
-        onToggle: (v) => store.save('log', { habitId: x.id, date: today, done: v }, habitLogId(x.id, today)),
+        onToggle: (v) => store.save('log', { habitId: x.id, date: day, done: v }, habitLogId(x.id, today)),
       }),
       h('span', { class: 'grow' }, x.nome),
       x.hora ? h('span', { class: 'time' }, x.hora) : null,
@@ -138,9 +143,9 @@ export function render(root) {
     h(
       'li',
       { class: 'row' },
-      bubble({ id: t.id, checked: false, label: t.titulo, cat: t.cat, onToggle: () => store.patch(t.id, { done: true }) }),
+      bubble({ id: t.id, checked: !!t.done, label: t.titulo, cat: t.cat, onToggle: (v) => store.patch(t.id, { done: v }) }),
       h('span', { class: 'grow' }, t.titulo),
-      t.prazo < today ? h('span', { class: 'late' }, 'atrasada') : null,
+      t.hora ? h('span', { class: 'time' }, t.hora) : null,
       chip(t.cat),
     ),
   );
@@ -148,13 +153,12 @@ export function render(root) {
   const sheet = h(
     'section',
     { class: 'block' },
-    h('div', { class: 'block-head' }, h('h2', {}, 'Folha do dia'), h('span', { class: 'muted' }, habits.length ? `${doneCount} de ${habits.length}` : '')),
+    h('div', { class: 'block-head' }, h('h2', {}, 'Hábitos e tarefas'), h('span', { class: 'muted' }, habits.length ? `${doneCount} de ${habits.length}` : '')),
     habits.length ? h('ul', { class: 'rows' }, habitRows) : empty('Nenhum hábito para hoje.', h('a', { class: 'btn', href: '#/habitos' }, 'Criar hábitos')),
-    taskRows.length ? [h('h3', {}, 'Atrasadas'), h('ul', { class: 'rows' }, taskRows)] : null,
+    taskRows.length ? [h('h3', {}, 'Tarefas do dia'), h('ul', { class: 'rows' }, taskRows)] : null,
   );
 
   // ---------- agenda do dia (com navegação) ----------
-  let day = viewDay;
   const agendaList = h('div', {});
   const dayLabel = h('strong', { class: 'grow' });
   const paintAgenda = () => {
@@ -164,6 +168,7 @@ export function render(root) {
     const items = [
       ...store.list('bloco').filter((b) => (b.days ?? []).includes(wd)).map((b) => ({ kind: 'bloco', ini: b.inicio, fim: b.fim, nome: b.nome, cat: b.cat })),
       ...store.list('task').filter((t) => t.prazo === day).map((t) => ({ kind: 'task', t, ini: t.hora, fim: t.fim, nome: t.titulo, cat: t.cat })),
+      ...store.list('evento').filter((e) => e.data === day).map((e) => ({ kind: 'evento', e, ini: e.hora, fim: '', nome: e.titulo, cat: e.cat })),
     ].sort((a, b) => (toMin(a.ini) ?? 1e4) - (toMin(b.ini) ?? 1e4));
     const rows = items.map((it) =>
       h(
@@ -173,7 +178,9 @@ export function render(root) {
         h('span', { class: 'time' }, it.ini ? (it.fim ? `${it.ini} a ${it.fim}` : it.ini) : 'dia todo'),
         it.kind === 'task'
           ? h('button', { class: 'grow linklike', onclick: () => taskForm(it.t) }, it.nome)
-          : h('span', { class: 'grow' }, it.nome),
+          : it.kind === 'evento'
+            ? h('button', { class: 'grow linklike', onclick: () => eventoForm(it.e) }, it.nome)
+            : h('span', { class: 'grow' }, it.nome),
         chip(it.cat),
       ),
     );
@@ -182,9 +189,8 @@ export function render(root) {
     );
   };
   const go = (n) => {
-    day = n === 0 ? today : ymd(addDays(parseYmd(day), n));
-    viewDay = day;
-    paintAgenda();
+    const nextDay = n === 0 ? today : ymd(addDays(parseYmd(day), n));
+    location.hash = '#/hoje?data=' + nextDay;
   };
   const quick = h('input', { type: 'text', placeholder: 'Ex.: amanhã 14h-15h30 Ler CIC', 'aria-label': 'Adicionar tarefa em uma linha', maxlength: 160 });
   const quickForm = h(
@@ -200,7 +206,7 @@ export function render(root) {
         quick.value = '';
         day = q.prazo;
         viewDay = day;
-        paintAgenda();
+        location.hash = '#/hoje?data=' + day;
       },
     },
     quick,
@@ -217,7 +223,7 @@ export function render(root) {
   paintAgenda();
 
   // ---------- sono e tela ----------
-  const d = dayRec(today);
+  const d = dayRec(day);
   const sleepNote = h('p', { class: 'muted' });
   const showSleep = (rec) => {
     const m = sleepMinutes(rec.bed, rec.wake);
@@ -227,7 +233,7 @@ export function render(root) {
     sleepNote.textContent = parts.join(' ');
   };
   showSleep(d);
-  const saveDay = (name, value) => store.save('day', { ...dayRec(today), [name]: value }, `day:${today}`);
+  const saveDay = (name, value) => store.save('day', { ...dayRec(day), [name]: value }, `day:${day}`);
   const sleep = h(
     'section',
     { class: 'block' },
@@ -248,7 +254,10 @@ export function render(root) {
 
   mount(
     root,
-    h('header', { class: 'page-head' }, h('h1', {}, 'Hoje'), h('p', { class: 'muted' }, fmtLong(new Date()))),
+    h('header', { class: 'page-head row-head' },
+      h('div', {}, h('h1', {}, 'Folha do dia'), h('p', { class: 'muted' }, fmtLong(parseYmd(day)))),
+      h('div', { class: 'head-actions' }, h('a', { class: 'btn small', href: '#/inicio' }, 'Visão geral'), h('a', { class: 'btn small', href: '#/calendario' }, 'Calendário')),
+    ),
     hero,
     sessionList ? h('section', { class: 'block' }, h('h2', {}, 'Sessões de hoje'), sessionList) : null,
     h('div', { class: 'cols' }, sheet, h('div', { class: 'stack' }, agenda, sleep)),
