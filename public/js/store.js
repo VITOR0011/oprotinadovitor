@@ -55,6 +55,28 @@ export function patch(id, partial) {
   save(cache.get(id).type, { ...data, ...partial }, id);
 }
 
+export function reorder(type, ids) {
+  const now = Date.now();
+  const changed = [];
+  ids.forEach((id, index) => {
+    const current = cache.get(id);
+    if (!current || current.type !== type || current.deleted) return;
+    const rec = {
+      ...current,
+      data: { ...current.data, ordem: (index + 1) * 10 },
+      updatedAt: now + index,
+      deleted: false,
+      dirty: true,
+    };
+    cache.set(id, rec);
+    changed.push(rec);
+  });
+  if (!changed.length) return;
+  db.putMany(changed);
+  emit();
+  scheduleSync(300);
+}
+
 export function remove(id) {
   const r = cache.get(id);
   if (!r) return;
