@@ -14,6 +14,8 @@ import * as calendar from './views/calendar.js';
 import * as caderno from './views/caderno.js';
 import * as review from './views/review.js';
 import * as settings from './views/settings.js';
+import * as tutorial from './views/tutorial.js';
+import * as notifications from './notifications.js';
 
 const ROUTES = [
   ['inicio', 'Visão geral', dashboard, true],
@@ -27,6 +29,7 @@ const ROUTES = [
   ['caderno', 'Caderno', caderno],
   ['revisao', 'Revisão', review],
   ['ajustes', 'Ajustes', settings],
+  ['tutorial', 'Tutorial', tutorial],
 ];
 
 const app = document.getElementById('app');
@@ -54,7 +57,7 @@ function showLogin(error = '') {
     h(
       'main',
       { class: 'gate' },
-      h('h1', {}, 'Painel do Vitor'),
+      h('h1', {}, 'Rotinas'),
       h('p', { class: 'muted' }, 'Acesso só para você.'),
       h(
         'form',
@@ -98,11 +101,12 @@ function showApp() {
   paintStatus();
 
   main = h('main', { id: 'main', tabindex: '-1' });
+  const bottomIds = new Set(['inicio', 'hoje', 'habitos', 'estudo']);
   const more = h(
     'details',
     { class: 'more' },
     h('summary', {}, 'Mais'),
-    h('div', { class: 'more-menu' }, links(ROUTES.filter((r) => !r[3])), h('div', { class: 'sync' }, statusLabel())),
+    h('div', { class: 'more-menu' }, links(ROUTES.filter((r) => !bottomIds.has(r[0]))), h('div', { class: 'sync' }, statusLabel())),
   );
   more.addEventListener('click', (e) => e.target.closest('a') && more.removeAttribute('open'));
 
@@ -111,9 +115,9 @@ function showApp() {
     h(
       'div',
       { class: 'shell' },
-      h('nav', { class: 'side', 'aria-label': 'Principal' }, h('div', { class: 'brand' }, 'Painel do Vitor'), links(ROUTES), statusEl),
+      h('nav', { class: 'side', 'aria-label': 'Principal' }, h('div', { class: 'brand' }, 'Rotinas'), h('a', { class: 'tutorial-shortcut', href: '#/tutorial', 'data-route': 'tutorial' }, 'Como usar o Rotinas'), links(ROUTES.filter((r) => r[0] !== 'tutorial')), statusEl),
       main,
-      h('nav', { class: 'bottom', 'aria-label': 'Principal' }, links(ROUTES.filter((r) => r[3])), more),
+      h('nav', { class: 'bottom', 'aria-label': 'Principal' }, links(ROUTES.filter((r) => bottomIds.has(r[0]))), more),
     ),
   );
 
@@ -162,7 +166,7 @@ function rerender() {
 
 function show(navigated) {
   const [id, nome] = currentRoute();
-  document.title = `${nome} | Painel do Vitor`;
+  document.title = `${nome} | Rotinas`;
   document.querySelectorAll('[data-route]').forEach((a) => (id === a.dataset.route ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   rerender();
   if (navigated && routeId !== id) {
@@ -187,6 +191,7 @@ async function boot() {
   }
   if (!offline) localStorage.setItem('hadSession', '1');
   showApp();
+  notifications.start();
   if (offline) store.markOffline();
   if (!offline) {
     const result = await store.syncNow();
