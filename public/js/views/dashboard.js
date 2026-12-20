@@ -58,7 +58,7 @@ export function render(root) {
 
   const greeting = new Date().getHours() < 12 ? 'Bom dia' : new Date().getHours() < 18 ? 'Boa tarde' : 'Boa noite';
   const header = h('header', { class: 'overview-hero' },
-    h('div', { class: 'overview-kicker' }, 'SEU PAINEL PESSOAL'),
+    h('div', { class: 'overview-kicker' }, 'ROTINAS'),
     h('p', { class: 'overview-greeting' }, greeting + '.'),
     h('h1', {}, 'Uma vida bem organizada começa pelo dia de hoje.'),
     h('p', { class: 'muted' }, dateLabel(today)),
@@ -66,6 +66,7 @@ export function render(root) {
       h('a', { class: 'btn primary big', href: '#/hoje' }, 'Abrir folha diária'),
       h('a', { class: 'btn', href: '#/calendario' }, 'Ver calendário'),
       h('a', { class: 'btn ghost', href: '#/caderno' }, 'Importar caderno'),
+      h('a', { class: 'btn ghost', href: '#/tutorial' }, 'Tutorial'),
     ),
   );
 
