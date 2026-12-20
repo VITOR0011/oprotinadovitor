@@ -1,6 +1,6 @@
 // Deixa o painel abrir sem internet: guarda os arquivos do site.
 // Os dados em si ficam no IndexedDB (veja js/db.js); a API nunca passa por aqui.
-const CACHE = 'painel-v6';
+const CACHE = 'painel-v7';
 const SHELL = ['/', '/index.html', '/styles.css', '/manifest.webmanifest', '/icon.svg', '/fonts/bricolage.woff2'];
 
 self.addEventListener('install', (event) => {
