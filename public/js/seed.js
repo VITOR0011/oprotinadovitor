@@ -15,7 +15,6 @@ const goals = [
   ['cic', 'espiritual', 'Ler o Catecismo da Igreja Católica (CIC)', 'Todos os dias', ''],
   ['km', 'corpo', 'Correr mais de 30 km nas férias', 'Quilômetros somados', PRAZO],
   ['dez-km', 'corpo', 'Correr 10 km', '', ''],
-  ['sono-meta', 'sono', 'Dormir às 21h30 de forma estável', 'Horário registrado no painel', PRAZO],
   ['livros', 'pessoal', 'Ler 2 ou 3 livros nas férias', 'Livros terminados', PRAZO],
   ['ctc-2027', 'ctc', 'Preparar o CTC para 2027', 'Regimento, cargos, olimpíadas e inscrições', ''],
   ['site-ctc', 'ctc', 'Melhorar o site do CTC antes do fim das férias', '', PRAZO],
@@ -33,8 +32,6 @@ const habits = [
   ['corrida', 'corpo', 'Corrida de 5 km', '', [1, 3]],
   ['banho-gelado', 'pessoal', 'Banho gelado de manhã', '', ALL],
   ['livro', 'pessoal', 'Leitura do livro', '', ALL],
-  ['sem-tela', 'sono', 'Celular fora às 19h30', '19:30', ALL],
-  ['dormir', 'sono', 'Dormir às 21h30', '21:30', ALL],
 ].map(([key, cat, nome, hora, days]) => [`habit:${key}`, 'habit', { nome, cat, hora, days }]);
 
 const olimpiadas = [
@@ -58,13 +55,11 @@ const settings = [
     {
       meta: 5,
       teto: 6,
-      tela: 2,
       regras: [
         'Vida espiritual vem antes de tudo. Os horários dela são fixos e o estudo se encaixa ao redor.',
         'Horas efetivas na OBMEP e OBM: meta de 5h por dia, teto de 6h. Só conta o tempo cronometrado.',
         'Se faltar tempo, corte primeiro as olimpíadas paralelas, depois o CTC, por fim o conteúdo do 3º ano.',
         'Uma olimpíada paralela por vez.',
-        'Sem telas depois das 19h30. No máximo 2h de lazer no celular.',
         'Domingo sem olimpíada: Bíblia, descanso e revisão da semana.',
       ],
     },
