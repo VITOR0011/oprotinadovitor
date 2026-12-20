@@ -1409,3 +1409,6 @@ form.block {
   .olimp-actions { width: 100%; margin-left: 0; }
   .tutorial-item { grid-template-columns: 30px minmax(0,1fr); padding: 14px; gap: 10px; }
 }
+
+.task-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+@media (max-width: 820px) { .task-actions { width: 100%; } .task-actions .btn { min-height: 38px; } }
