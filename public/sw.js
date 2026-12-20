@@ -1,6 +1,6 @@
 // Mantém o Rotinas disponível offline e recebe cliques nas notificações.
 // Os dados em si ficam no IndexedDB (veja js/db.js); a API nunca passa por aqui.
-const CACHE = 'rotinas-v8';
+const CACHE = 'rotinas-v9';
 const SHELL = ['/', '/index.html', '/styles.css', '/manifest.webmanifest', '/icon.svg', '/fonts/bricolage.woff2'];
 
 self.addEventListener('install', (event) => {
@@ -40,6 +40,19 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch { payload = { body: event.data?.text() || '' }; }
+  event.waitUntil(self.registration.showNotification(payload.title || 'Rotinas', {
+    body: payload.body || 'Você tem um lembrete.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: payload.tag || undefined,
+    renotify: false,
+    data: { url: payload.url || '/#/inicio' },
+  }));
+});
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
