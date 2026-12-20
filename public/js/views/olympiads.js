@@ -15,6 +15,13 @@ function when(s, label) {
 export function render(root) {
   const list = store.list('olimp').sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99) || a.nome.localeCompare(b.nome, 'pt-BR'));
   const estudando = list.filter((o) => o.estudo === 'andamento');
+  const move = (index, delta) => {
+    const next = list.map((o, i) => o.id);
+    const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    store.reorder('olimp', next);
+  };
 
   mount(
     root,
@@ -50,6 +57,10 @@ export function render(root) {
                   onchange: (e) => store.patch(o.id, { estudo: e.target.value }),
                 },
                 ESTUDO.map(([v, t]) => h('option', { value: v }, t)),
+              ),
+              h('div', { class: 'ordem-tools' },
+                h('button', { class: 'btn ghost small', disabled: i === 0, 'aria-label': 'Mover ' + o.nome + ' para cima', onclick: () => move(i, -1) }, '↑'),
+                h('button', { class: 'btn ghost small', disabled: i === list.length - 1, 'aria-label': 'Mover ' + o.nome + ' para baixo', onclick: () => move(i, 1) }, '↓'),
               ),
               h('button', { class: 'btn ghost small', onclick: () => olimpForm(o), 'aria-label': `Editar ${o.nome}` }, 'Editar'),
             ),
