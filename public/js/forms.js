@@ -68,7 +68,7 @@ export function habitForm(item) {
       { name: 'notificar', label: 'Enviar lembrete neste horário', type: 'check', hint: 'Exige horário definido e notificações ativadas no aparelho.' },
       { name: 'aviso', label: 'Avisar antes', type: 'select', options: [['0','No horário'],['5','5 minutos'],['10','10 minutos'],['15','15 minutos'],['30','30 minutos']] },
     ],
-    { title: item ? 'Editar hábito' : 'Novo hábito', defaults: { cat: 'pessoal' } },
+    { title: item ? 'Editar hábito' : 'Novo hábito', defaults: { cat: 'pessoal', aviso: '10' } },
   );
 }
 
