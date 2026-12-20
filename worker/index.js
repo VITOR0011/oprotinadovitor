@@ -474,15 +474,22 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) {
-      const response = await env.ASSETS.fetch(request);
+      // A raiz deve entregar o documento HTML explicitamente, nunca um asset binário.
+      const assetRequest = url.pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')
+        ? new Request(new URL('/index.html', url), request)
+        : request;
+      const response = await env.ASSETS.fetch(assetRequest);
       const headers = new Headers(response.headers);
+      // Alguns fallbacks de assets podem sinalizar download; o painel é sempre conteúdo inline.
+      headers.delete('Content-Disposition');
       headers.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
       headers.set('Referrer-Policy', 'no-referrer');
       headers.set('X-Content-Type-Options', 'nosniff');
       headers.set('X-Frame-Options', 'DENY');
       if (url.pathname === '/' || url.pathname === '/index.html') {
         headers.set('Content-Type', 'text/html; charset=utf-8');
-        headers.set('Cache-Control', 'no-cache');
+        headers.set('Content-Disposition', 'inline; filename="index.html"');
+        headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
       }
       else if (url.pathname.startsWith('/js/')) {
         headers.set('Content-Type', 'application/javascript; charset=utf-8');
