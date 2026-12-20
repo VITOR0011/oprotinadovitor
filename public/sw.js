@@ -1,6 +1,6 @@
-// Deixa o painel abrir sem internet: guarda os arquivos do site.
+// Mantém o Rotinas disponível offline e recebe cliques nas notificações.
 // Os dados em si ficam no IndexedDB (veja js/db.js); a API nunca passa por aqui.
-const CACHE = 'painel-v7';
+const CACHE = 'rotinas-v8';
 const SHELL = ['/', '/index.html', '/styles.css', '/manifest.webmanifest', '/icon.svg', '/fonts/bricolage.woff2'];
 
 self.addEventListener('install', (event) => {
@@ -38,4 +38,21 @@ self.addEventListener('fetch', (event) => {
       return (await network) || (req.mode === 'navigate' ? cache.match('/index.html') : Response.error());
     }),
   );
+});
+
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || '/#/inicio';
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if ('focus' in client) {
+        await client.focus();
+        if ('navigate' in client) await client.navigate(url);
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(url);
+  })());
 });
