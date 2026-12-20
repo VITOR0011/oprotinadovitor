@@ -35,7 +35,7 @@ export function goalForm(item) {
       },
       { name: 'notas', label: 'Notas', type: 'textarea' },
     ],
-    { title: item ? 'Editar meta' : 'Nova meta', defaults: { cat: 'obmep', progresso: 0 } },
+    { title: item ? 'Editar meta' : 'Nova meta', defaults: { cat: 'obmep', progresso: 0 }, keep: (it) => ({ ordem: it?.ordem }) },
   );
 }
 
@@ -64,7 +64,7 @@ export function habitForm(item) {
       { name: 'hora', label: 'Horário (opcional)', type: 'time' },
       { name: 'days', label: 'Dias da semana', type: 'days' },
     ],
-    { title: item ? 'Editar hábito' : 'Novo hábito', defaults: { cat: 'pessoal' } },
+    { title: item ? 'Editar hábito' : 'Novo hábito', defaults: { cat: 'pessoal' }, keep: (it) => ({ ordem: it?.ordem }) },
   );
 }
 
