@@ -102,6 +102,7 @@ function showApp() {
 
   main = h('main', { id: 'main', tabindex: '-1' });
   const bottomIds = new Set(['inicio', 'hoje', 'habitos', 'estudo']);
+  const bottomLinks = [['inicio', 'Início'], ['hoje', 'Hoje'], ['habitos', 'Hábitos'], ['estudo', 'Estudo']].map(([id, label]) => h('a', { href: `#/${id}`, 'data-route': id }, label));
   const more = h(
     'details',
     { class: 'more' },
@@ -117,7 +118,7 @@ function showApp() {
       { class: 'shell' },
       h('nav', { class: 'side', 'aria-label': 'Principal' }, h('div', { class: 'brand' }, 'Rotinas'), h('a', { class: 'tutorial-shortcut', href: '#/tutorial', 'data-route': 'tutorial' }, 'Como usar o Rotinas'), links(ROUTES.filter((r) => r[0] !== 'tutorial')), statusEl),
       main,
-      h('nav', { class: 'bottom', 'aria-label': 'Principal' }, links(ROUTES.filter((r) => bottomIds.has(r[0]))), more),
+      h('nav', { class: 'bottom', 'aria-label': 'Principal' }, bottomLinks, more),
     ),
   );
 
