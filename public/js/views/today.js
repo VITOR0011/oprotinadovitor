@@ -148,7 +148,7 @@ export function render(root) {
       'li',
       { class: 'row' },
       bubble({ id: t.id, checked: !!t.done, label: t.titulo, cat: t.cat, onToggle: (v) => store.patch(t.id, { done: v }) }),
-      h('span', { class: 'grow' }, t.titulo),
+      h('button', { class: 'grow linklike', onclick: () => taskForm(t) }, t.titulo),
       t.hora ? h('span', { class: 'time' }, t.hora) : null,
       chip(t.cat),
     ),
