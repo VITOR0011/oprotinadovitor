@@ -148,9 +148,9 @@ const addMin = (time, n) => { const [h, m] = time.split(':').map(Number); const 
 async function ics(env) {
   const { results } = await env.DB.prepare("SELECT id, type, data FROM records WHERE deleted = 0 AND type IN ('task','bloco','habit','evento')").all();
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
-  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Painel do Vitor//PT', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Painel do Vitor', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H'];
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rotinas//PT', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Rotinas', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H'];
   const ev = (id, title, lines, alarm) => {
-    out.push('BEGIN:VEVENT', `UID:${id}@painel-vitor`, `DTSTAMP:${stamp}`, `SUMMARY:${icsEsc(title)}`, ...lines);
+    out.push('BEGIN:VEVENT', `UID:${id}@rotinas.site`, `DTSTAMP:${stamp}`, `SUMMARY:${icsEsc(title)}`, ...lines);
     if (alarm) out.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(title)}`, 'TRIGGER:-PT10M', 'END:VALARM');
     out.push('END:VEVENT');
   };
