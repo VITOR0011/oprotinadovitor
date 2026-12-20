@@ -1351,3 +1351,8 @@ form.block {
 .day-add:hover{opacity:1;border-color:var(--ink)}
 .day-num{cursor:pointer}
 .day-num:hover{text-decoration:underline}
+
+.daycol h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.day-date{font-size:.78rem;font-weight:500;color:var(--ink-2)}
+.day-open{margin-left:auto;font-size:.75rem;font-weight:650;color:var(--ink-2);text-decoration:none}
+.day-open:hover{color:var(--ink);text-decoration:underline}
