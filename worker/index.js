@@ -325,7 +325,7 @@ async function ics(env) {
 // ---------- leitura da foto do caderno ----------
 const OCR_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 const OCR_LIMIT = 40;
-const CATS = 'espiritual, obmep, olimp, escola, ctc, corpo, sono, pessoal';
+const CATS = 'espiritual, obmep, olimp, escola, ctc, corpo, pessoal';
 const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
 async function ocr(request, env) {
