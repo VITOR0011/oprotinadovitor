@@ -28,7 +28,7 @@ const ROUTES = [
   ['calendario', 'Calendário', calendar],
   ['caderno', 'Caderno', caderno],
   ['revisao', 'Revisão', review],
-  ['ajustes', 'Ajustes', settings],
+  ['ajustes', 'Configurações', settings],
   ['tutorial', 'Tutorial', tutorial],
 ];
 
