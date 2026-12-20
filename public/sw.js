@@ -1,6 +1,6 @@
 // Mantém o Rotinas disponível offline e recebe cliques nas notificações.
 // Os dados em si ficam no IndexedDB (veja js/db.js); a API nunca passa por aqui.
-const CACHE = 'rotinas-v9';
+const CACHE = 'rotinas-v10';
 const SHELL = ['/', '/index.html', '/styles.css', '/manifest.webmanifest', '/icon.svg', '/fonts/bricolage.woff2'];
 
 self.addEventListener('install', (event) => {
@@ -21,21 +21,34 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
 
-  // Abre o que está guardado e atualiza em segundo plano (a versão nova vale na próxima abertura).
+  // Navegações sempre tentam a rede primeiro: evita servir uma página inicial antiga
+  // que possa ter sido armazenada com cabeçalhos incorretos. O cache é fallback offline.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      caches.open(CACHE).then(async (cache) => {
+        try {
+          const res = await fetch(req, { cache: 'no-store' });
+          const type = res.headers.get('content-type') || '';
+          const disposition = res.headers.get('content-disposition') || '';
+          if (res.ok && type.includes('text/html') && !disposition.toLowerCase().includes('attachment')) {
+            await cache.put('/index.html', res.clone());
+          }
+          return res;
+        } catch {
+          return (await cache.match('/index.html')) || Response.error();
+        }
+      }),
+    );
+    return;
+  }
+
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req)
-        .then((res) => {
-          if (res.ok) cache.put(req, res.clone());
-          return res;
-        })
-        .catch(() => null);
-      if (cached) {
-        event.waitUntil(network);
-        return cached;
-      }
-      return (await network) || (req.mode === 'navigate' ? cache.match('/index.html') : Response.error());
+      if (cached) return cached;
+      const res = await fetch(req);
+      if (res.ok) await cache.put(req, res.clone());
+      return res;
     }),
   );
 });
