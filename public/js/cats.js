@@ -6,7 +6,6 @@ export const CATS = [
   { id: 'escola', nome: 'Escola e vestibular' },
   { id: 'ctc', nome: 'CTC e site' },
   { id: 'corpo', nome: 'Corpo' },
-  { id: 'sono', nome: 'Sono' },
   { id: 'pessoal', nome: 'Pessoal' },
 ];
 export const catById = (id) => CATS.find((c) => c.id === id) || CATS[CATS.length - 1];
