@@ -480,9 +480,18 @@ export default {
       headers.set('Referrer-Policy', 'no-referrer');
       headers.set('X-Content-Type-Options', 'nosniff');
       headers.set('X-Frame-Options', 'DENY');
-      if (url.pathname === '/' || url.pathname === '/index.html') headers.set('Content-Type', 'text/html; charset=utf-8');
-      else if (url.pathname.startsWith('/js/')) headers.set('Content-Type', 'application/javascript; charset=utf-8');
-      else if (url.pathname === '/styles.css') headers.set('Content-Type', 'text/css; charset=utf-8');
+      if (url.pathname === '/' || url.pathname === '/index.html') {
+        headers.set('Content-Type', 'text/html; charset=utf-8');
+        headers.set('Cache-Control', 'no-cache');
+      }
+      else if (url.pathname.startsWith('/js/')) {
+        headers.set('Content-Type', 'application/javascript; charset=utf-8');
+        headers.set('Cache-Control', 'no-cache');
+      }
+      else if (url.pathname === '/styles.css') {
+        headers.set('Content-Type', 'text/css; charset=utf-8');
+        headers.set('Cache-Control', 'no-cache');
+      }
       else if (url.pathname === '/manifest.webmanifest') {
         headers.set('Content-Type', 'application/manifest+json; charset=utf-8');
         headers.set('Cache-Control', 'no-cache');
