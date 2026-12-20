@@ -63,7 +63,7 @@ export function render(root) {
     [next[index], next[target]] = [next[target], next[index]];
     next.forEach((item, i) => store.save('goal', { ...item, ordem: i + 1 }, item.id));
   };
-  const loose = store.list('task').filter((t) => !t.goalId || !goals.some((g) => g.id === t.goalId));
+  const loose = store.list('task').filter((t) => !t.goalId || !goals.some((g) => g.id === t.goalId)).sort((a, b) => Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999) || Number(a.done) - Number(b.done) || (a.prazo || '9').localeCompare(b.prazo || '9'));
 
   const filters = h(
     'div',
@@ -92,7 +92,7 @@ export function render(root) {
           h(
             'ul',
             { class: 'rows' },
-            loose.map((t) =>
+            loose.map((t, index) =>
               h(
                 'li',
                 { class: 'row' + (t.done ? ' is-done' : '') },
@@ -100,7 +100,7 @@ export function render(root) {
                 h('span', { class: 'grow' }, t.titulo),
                 chip(t.cat),
                 t.prazo ? h('span', { class: 'time' }, fmtDate(t.prazo)) : null,
-                h('button', { class: 'btn ghost small', onclick: () => taskForm(t) }, 'Editar'),
+                h('div', { class: 'task-actions' }, h('button', { class: 'btn ghost small', disabled: index === 0, title: 'Mover para cima', onclick: () => moveTask(loose, index, -1) }, '↑'), h('button', { class: 'btn ghost small', disabled: index === loose.length - 1, title: 'Mover para baixo', onclick: () => moveTask(loose, index, 1) }, '↓'), h('button', { class: 'btn ghost small', onclick: () => taskForm(t) }, 'Editar')),
               ),
             ),
           ),
