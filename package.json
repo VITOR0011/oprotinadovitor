@@ -2,7 +2,7 @@
   "name": "oprotinadovitor",
   "private": true,
   "version": "1.0.0",
-  "description": "Painel pessoal do Vitor: metas, hábitos, estudo e rotina, com login e uso offline.",
+  "description": "Rotinas: organização pessoal, hábitos, estudos e objetivos, com login e uso offline.",
   "scripts": {
     "dev": "wrangler dev --local",
     "deploy": "wrangler deploy",

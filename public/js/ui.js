@@ -119,7 +119,8 @@ export function form({ title, fields, values = {}, submit = 'Salvar', onSubmit, 
       method: 'dialog',
       onsubmit: (e) => {
         e.preventDefault();
-        onSubmit(read());
+        const result = onSubmit(read());
+        if (result === false) return;
         dlg.close();
       },
     },

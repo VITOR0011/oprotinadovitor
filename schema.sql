@@ -19,3 +19,19 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 CREATE INDEX IF NOT EXISTS idx_attempts ON login_attempts (ip, ts);
 
 CREATE TABLE IF NOT EXISTS ocr_log (ts INTEGER);
+
+
+-- Inscrições dos aparelhos para receber lembretes mesmo com o site fechado.
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint   TEXT PRIMARY KEY,
+  p256dh     TEXT NOT NULL,
+  auth       TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+-- Impede que o mesmo lembrete seja enviado mais de uma vez.
+CREATE TABLE IF NOT EXISTS push_sent (
+  reminder_key TEXT PRIMARY KEY,
+  sent_at      INTEGER NOT NULL
+);

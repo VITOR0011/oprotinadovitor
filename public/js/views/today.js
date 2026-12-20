@@ -4,7 +4,7 @@ import { CATS, catOptions } from '../cats.js';
 import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, dow, toMin, sum } from '../util.js';
 import { parseQuick } from '../parse.js';
 import { settings, timer, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
-import { taskForm, eventoForm } from '../forms.js';
+import { taskForm, eventoForm, sessionForm } from '../forms.js';
 
 let viewDay = ymd();
 
@@ -104,10 +104,10 @@ export function render(root) {
             'li',
             { class: 'row session' },
             h('span', { class: 'time' }, `${fmtTime(s.start)} a ${fmtTime(s.end)}`),
-            h('span', { class: 'grow' }, s.label || ''),
+            h('button', { class: 'grow linklike', onclick: () => sessionForm(s) }, s.label || 'Sessão de estudo'),
             chip(s.cat),
             h('strong', {}, fmtH(s.min)),
-            h('button', { class: 'btn ghost small', 'aria-label': 'Apagar sessão', onclick: () => confirm('Apagar esta sessão?') && store.remove(s.id) }, 'Apagar'),
+            h('button', { class: 'btn ghost small danger-text', 'aria-label': 'Apagar sessão', onclick: () => confirm('Apagar esta sessão?') && store.remove(s.id) }, 'Apagar'),
           ),
         ),
       )
@@ -121,7 +121,11 @@ export function render(root) {
   const tasks = store
     .list('task')
     .filter((t) => t.prazo === day)
-    .sort((a, b) => (toMin(a.hora) ?? 1440) - (toMin(b.hora) ?? 1440));
+    .sort((a, b) => {
+      const ah = toMin(a.hora), bh = toMin(b.hora);
+      if (ah != null || bh != null) return (ah ?? 1440) - (bh ?? 1440);
+      return Number(a.ordemDia ?? a.ordem ?? 9999) - Number(b.ordemDia ?? b.ordem ?? 9999);
+    });
 
   const habitRows = habits.map((x) => {
     const done = isDone(x.id, day);
@@ -140,6 +144,13 @@ export function render(root) {
       x.hora ? h('span', { class: 'time' }, x.hora) : null,
     );
   });
+  const untimedTasks = tasks.filter((t) => !t.hora);
+  const moveUntimedTask = (item, delta) => {
+    const next = [...untimedTasks], index = next.findIndex((x) => x.id === item.id), target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    next.forEach((x, i) => store.save('task', { ...x, ordemDia: i + 1 }, x.id));
+  };
   const taskRows = tasks.map((t) =>
     h(
       'li',
@@ -148,6 +159,7 @@ export function render(root) {
       h('button', { class: 'grow linklike', onclick: () => taskForm(t) }, t.titulo),
       t.hora ? h('span', { class: 'time' }, t.hora) : null,
       chip(t.cat),
+      !t.hora && untimedTasks.length > 1 ? h('div', { class: 'task-actions' }, h('button', { class: 'btn ghost small', disabled: untimedTasks.findIndex((x) => x.id === t.id) === 0, title: 'Mover para cima', onclick: () => moveUntimedTask(t, -1) }, '↑'), h('button', { class: 'btn ghost small', disabled: untimedTasks.findIndex((x) => x.id === t.id) === untimedTasks.length - 1, title: 'Mover para baixo', onclick: () => moveUntimedTask(t, 1) }, '↓')) : null,
     ),
   );
 

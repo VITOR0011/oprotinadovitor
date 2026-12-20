@@ -5,7 +5,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/*"]
   },
   "ai": { "binding": "AI" },
   "d1_databases": [
@@ -14,5 +14,6 @@
       "database_name": "painel-vitor",
       "database_id": "271eda05-1877-439a-8a41-28a76dbb920e"
     }
-  ]
+  ],
+  "triggers": { "crons": ["* * * * *"] }
 }
