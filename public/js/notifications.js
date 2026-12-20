@@ -5,6 +5,11 @@ import { habitsOn, isDone } from './stats.js';
 let timer = null;
 const sentKey = 'rotinas:reminders:sent';
 
+function decodeKey(value) {
+  const raw = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(raw + '='.repeat((4 - raw.length % 4) % 4)), (c) => c.charCodeAt(0));
+}
+
 function sentToday() {
   try {
     const saved = JSON.parse(localStorage.getItem(sentKey) || '{}');
@@ -24,27 +29,36 @@ function reminders(now = new Date()) {
     if (!/^\d{2}:\d{2}$/.test(time || '')) return;
     const [h, m] = time.split(':').map(Number);
     if (h * 60 + m !== minute) return;
-    items.push({ id: `${date}:${id}`, title, body: detail || 'Está na hora.', url });
+    items.push({ id: date + ':' + id, title, body: detail || 'Está na hora.', url });
   };
 
   habitsOn(date).filter((x) => !isDone(x.id, date) && x.hora).forEach((x) =>
-    add(x.id, x.nome, x.hora, '#/hoje', 'Hábito previsto para agora.'),
+    add(x.id, x.nome, x.hora, '/#/hoje', 'Hábito previsto para agora.'),
   );
   store.list('task').filter((x) => x.prazo === date && !x.done && x.hora).forEach((x) =>
-    add(x.id, x.titulo, x.hora, '#/hoje', 'Tarefa agendada para agora.'),
+    add(x.id, x.titulo, x.hora, '/#/hoje', 'Tarefa agendada para agora.'),
   );
   store.list('evento').filter((x) => x.data === date && x.hora).forEach((x) =>
-    add(x.id, x.titulo, x.hora, '#/calendario', 'Compromisso agendado para agora.'),
+    add(x.id, x.titulo, x.hora, '/#/calendario', 'Compromisso agendado para agora.'),
   );
   const weekday = dow(now);
   store.list('bloco').filter((x) => (x.days || []).includes(weekday) && x.inicio).forEach((x) =>
-    add(x.id, x.nome, x.inicio, '#/semana', 'Bloco da sua rotina semanal.'),
+    add(x.id, x.nome, x.inicio, '/#/semana', 'Bloco da sua rotina semanal.'),
   );
   return items;
 }
 
-async function check() {
+async function hasPushSubscription() {
+  if (!('serviceWorker' in navigator)) return false;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    return !!(await registration.pushManager?.getSubscription());
+  } catch { return false; }
+}
+
+async function checkLocal() {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (await hasPushSubscription()) return; // O servidor cuida dos lembretes em segundo plano.
   const registration = await navigator.serviceWorker?.ready;
   if (!registration?.showNotification) return;
   const sent = sentToday();
@@ -65,8 +79,8 @@ async function check() {
 
 export function start() {
   if (timer) return;
-  check().catch(() => {});
-  timer = setInterval(() => check().catch(() => {}), 15000);
+  checkLocal().catch(() => {});
+  timer = setInterval(() => checkLocal().catch(() => {}), 15000);
 }
 
 export async function enable() {
@@ -74,9 +88,53 @@ export async function enable() {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error('A permissão de notificações não foi concedida.');
   if (!('serviceWorker' in navigator)) throw new Error('Este navegador não oferece suporte ao aplicativo instalado.');
-  await navigator.serviceWorker.ready;
+
+  const registration = await navigator.serviceWorker.ready;
+  if (!registration.pushManager) {
+    start();
+    return 'local';
+  }
+
+  const keyResponse = await fetch('/api/push/key', { credentials: 'same-origin' });
+  if (!keyResponse.ok) {
+    start();
+    throw new Error('Não foi possível preparar as notificações em segundo plano. O modo com o site aberto continuará disponível.');
+  }
+  const { key } = await keyResponse.json();
+  if (!key) throw new Error('O servidor não forneceu a chave de notificações.');
+  const applicationServerKey = decodeKey(key);
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+  }
+
+  const response = await fetch('/api/push/subscribe', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'painel' },
+    body: JSON.stringify(subscription.toJSON()),
+  });
+  if (!response.ok) {
+    start();
+    throw new Error('A inscrição foi criada no aparelho, mas não pôde ser salva no servidor.');
+  }
   start();
-  return permission;
+  return 'push';
+}
+
+export async function disable() {
+  if (!('serviceWorker' in navigator)) return false;
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager?.getSubscription();
+  if (!subscription) return false;
+  await fetch('/api/push/unsubscribe', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'painel' },
+    body: JSON.stringify({ endpoint: subscription.endpoint }),
+  });
+  await subscription.unsubscribe();
+  return true;
 }
 
 export function status() {
