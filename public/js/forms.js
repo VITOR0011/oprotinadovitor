@@ -49,7 +49,7 @@ export function taskForm(item, defaults = {}) {
       { name: 'prazo', label: 'Dia', type: 'date' },
       { name: 'hora', label: 'Começa (opcional)', type: 'time' },
       { name: 'fim', label: 'Termina (opcional)', type: 'time' },
-      { name: 'notificar', label: 'Enviar lembrete', type: 'check' },
+      { name: 'notificar', label: 'Enviar lembrete', type: 'check', hint: 'Sem horário definido, o lembrete será às 09:00.' },
       { name: 'aviso', label: 'Avisar antes', type: 'select', options: [['0','No horário'],['5','5 minutos'],['10','10 minutos'],['15','15 minutos'],['30','30 minutos']] },
     ],
     { title: item ? 'Editar tarefa' : 'Nova tarefa', defaults: { cat: 'obmep', aviso: '10', ...defaults }, keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '' }) },
