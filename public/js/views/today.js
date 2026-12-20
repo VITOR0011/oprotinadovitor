@@ -219,7 +219,11 @@ export function render(root) {
     h('div', { class: 'block-head' }, h('h2', {}, 'Agenda'), h('div', { class: 'head-actions' }, h('button', { class: 'btn small', 'aria-label': 'Dia anterior', onclick: () => go(-1) }, '‹'), dayLabel, h('button', { class: 'btn small', 'aria-label': 'Próximo dia', onclick: () => go(1) }, '›'), h('button', { class: 'btn small', onclick: () => go(0) }, 'Hoje'))),
     quickForm,
     agendaList,
-    h('div', { class: 'head-actions' }, h('button', { class: 'btn small', onclick: () => taskForm(null, { prazo: day }) }, 'Nova tarefa'), h('a', { class: 'btn small', href: '#/caderno' }, 'Importar do caderno')),
+    h('div', { class: 'head-actions' },
+      h('button', { class: 'btn small', onclick: () => taskForm(null, { prazo: day }) }, 'Nova tarefa'),
+      h('button', { class: 'btn small', onclick: () => eventoForm(null, { data: day }) }, 'Novo compromisso'),
+      h('a', { class: 'btn small', href: '#/caderno' }, 'Importar do caderno'),
+    ),
   );
   paintAgenda();
 
