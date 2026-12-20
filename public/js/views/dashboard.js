@@ -49,7 +49,12 @@ export function render(root) {
   const nextItems = [
     ...tasks.filter((t) => !t.done && t.prazo > today).map((t) => ({ date: t.prazo, time: t.hora || '23:59', title: t.titulo, kind: 'Tarefa' })),
     ...store.list('evento').filter((e) => e.data > today).map((e) => ({ date: e.data, time: e.hora || '23:59', title: e.titulo, kind: 'Compromisso' })),
-  ].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)).slice(0, 5);
+    ...goals.filter((g) => g.prazo && g.prazo > today).map((g) => ({ date: g.prazo, time: '23:59', title: g.titulo, kind: 'Prazo de meta' })),
+    ...store.list('olimp').flatMap((o) => [
+      o.inscricao > today ? { date: o.inscricao, time: '23:59', title: 'Inscrições: ' + o.nome, kind: 'Olimpíada' } : null,
+      o.prova > today ? { date: o.prova, time: '23:59', title: 'Prova: ' + o.nome, kind: 'Olimpíada' } : null,
+    ].filter(Boolean)),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)).slice(0, 7);
 
   const greeting = new Date().getHours() < 12 ? 'Bom dia' : new Date().getHours() < 18 ? 'Boa tarde' : 'Boa noite';
   const header = h('header', { class: 'overview-hero' },
