@@ -150,7 +150,7 @@ const editing = () => {
 };
 
 function currentRoute() {
-  const id = location.hash.replace(/^#\//, '') || 'inicio';
+  const id = location.hash.replace(/^#\//, '').split('?')[0] || 'inicio';
   return ROUTES.find((r) => r[0] === id) || ROUTES[0];
 }
 
