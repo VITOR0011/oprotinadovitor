@@ -473,7 +473,27 @@ export default {
   },
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!url.pathname.startsWith('/api/')) {
+      const response = await env.ASSETS.fetch(request);
+      const headers = new Headers(response.headers);
+      headers.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+      headers.set('Referrer-Policy', 'no-referrer');
+      headers.set('X-Content-Type-Options', 'nosniff');
+      headers.set('X-Frame-Options', 'DENY');
+      if (url.pathname === '/' || url.pathname === '/index.html') headers.set('Content-Type', 'text/html; charset=utf-8');
+      else if (url.pathname.startsWith('/js/')) headers.set('Content-Type', 'application/javascript; charset=utf-8');
+      else if (url.pathname === '/styles.css') headers.set('Content-Type', 'text/css; charset=utf-8');
+      else if (url.pathname === '/manifest.webmanifest') {
+        headers.set('Content-Type', 'application/manifest+json; charset=utf-8');
+        headers.set('Cache-Control', 'no-cache');
+      } else if (url.pathname === '/sw.js') {
+        headers.set('Content-Type', 'application/javascript; charset=utf-8');
+        headers.set('Cache-Control', 'no-cache');
+      } else if (url.pathname === '/icon.svg') headers.set('Content-Type', 'image/svg+xml');
+      else if (url.pathname.endsWith('.png')) headers.set('Content-Type', 'image/png');
+      else if (url.pathname.startsWith('/fonts/')) headers.set('Content-Type', 'font/woff2');
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    }
     try {
       return await handleApi(request, env, url);
     } catch (err) {
