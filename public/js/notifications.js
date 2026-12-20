@@ -90,6 +90,8 @@ async function checkLocal() {
       badge: '/icon-192.png',
       tag: item.id,
       renotify: false,
+      requireInteraction: true,
+      vibrate: [200, 100, 200],
       data: { url: item.url },
     });
     sent.add(item.id);
