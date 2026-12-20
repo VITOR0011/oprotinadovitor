@@ -1,6 +1,6 @@
-# Painel do Vitor
+# Rotinas
 
-Painel pessoal de metas, hábitos, estudo (OBMEP/OBM e outras olimpíadas), semana e revisão.
+Aplicativo pessoal para organizar metas, hábitos, estudo (OBMEP/OBM e outras olimpíadas), semana e revisão.
 
 - **Funciona sem internet:** todos os dados ficam copiados no navegador (IndexedDB) e o site abre offline (PWA).
 - **Sincroniza** com o servidor (Cloudflare Worker + D1) quando houver internet.
@@ -16,7 +16,7 @@ Pré-requisito: Node 20+ e conta gratuita na Cloudflare.
 ```bash
 npm install
 npx wrangler login
-npx wrangler d1 create painel-vitor
+npx wrangler d1 create Rotinas-vitor
 ```
 
 Copie o `database_id` mostrado e cole em `wrangler.jsonc` no lugar de `COLE_AQUI_O_ID_DO_D1`.
@@ -48,7 +48,7 @@ npm run dev                # http://localhost:8787
 ## Usar no celular
 
 Abra o site no navegador do celular e escolha "Instalar app" / "Adicionar à tela inicial".
-O cronômetro de estudo do painel funciona no celular e sincroniza com o PC.
+O cronômetro de estudo do Rotinas funciona no celular e sincroniza com o PC.
 
 ## Backup
 
