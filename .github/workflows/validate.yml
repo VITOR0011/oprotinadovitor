@@ -1,0 +1,27 @@
+name: Validate Rotinas
+
+on:
+  push:
+    branches: ["main", "refinamento-rotinas-20261220"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          set -e
+          while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            node --input-type=module --check < "$file"
+          done < <(find public/js worker -name '*.js' -print0)
+      - name: Check JSON configuration
+        run: |
+          node -e "const fs=require('node:fs'); for (const f of ['package.json','wrangler.jsonc','public/manifest.webmanifest']) JSON.parse(fs.readFileSync(f,'utf8'));"
