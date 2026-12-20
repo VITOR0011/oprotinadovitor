@@ -145,3 +145,23 @@ export function status() {
   if (!('Notification' in window)) return 'unsupported';
   return Notification.permission;
 }
+
+
+export async function test() {
+  if (!('serviceWorker' in navigator)) throw new Error('Service Worker indisponível neste navegador.');
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager?.getSubscription();
+  if (!subscription) throw new Error('Ative as notificações em segundo plano primeiro.');
+  const response = await fetch('/api/push/test', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'painel' },
+    body: JSON.stringify({ endpoint: subscription.endpoint }),
+  });
+  if (!response.ok) {
+    let message = 'Não foi possível enviar a notificação de teste.';
+    try { message = (await response.json()).error || message; } catch {}
+    throw new Error(message);
+  }
+  return true;
+}
