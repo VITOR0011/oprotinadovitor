@@ -5,6 +5,7 @@ Aplicativo pessoal de metas, hábitos, estudo (OBMEP/OBM e outras olimpíadas), 
 - **Funciona sem internet:** todos os dados ficam copiados no navegador (IndexedDB) e o site abre offline (PWA).
 - **Sincroniza** com o servidor (Cloudflare Worker + D1) quando houver internet.
 - **Login** por senha única. Sessão assinada, limite de tentativas, proteção CSRF e CSP.
+- **Notificações push**: lembretes de hábitos, tarefas, compromissos e blocos com horário, inclusive com o Rotinas fechado, nos navegadores compatíveis. Requer inscrição e permissão em cada aparelho; iPhone/iPad exige instalação na Tela de Início (iOS/iPadOS 16.4+).
 - Sem build: JavaScript puro (módulos ES).
 
 > O repositório é **público**. Nunca coloque senhas ou dados pessoais aqui. A senha fica em *secrets* da Cloudflare.
@@ -48,7 +49,7 @@ npm run dev                # http://localhost:8787
 ## Usar no celular
 
 Abra o site no navegador do celular e escolha "Instalar app" / "Adicionar à tela inicial".
-O cronômetro de estudo do painel funciona no celular e sincroniza com o PC.
+O cronômetro de estudo funciona no celular e sincroniza com o PC. Ative as notificações em Configurações em cada aparelho.
 
 ## Backup
 
@@ -67,8 +68,8 @@ Em **Ajustes** há exportar e importar tudo em JSON. Faça um backup de vez em q
 
 ## Estrutura
 
-- `worker/index.js`: API (login, sessão, sync) e entrega do site
-- `schema.sql`: tabelas do D1
+- `worker/index.js`: API (login, sessão, sync, notificações push) e entrega do site
+- `schema.sql`: tabelas do D1, incluindo inscrições de notificações
 - `public/`: o site (HTML, CSS, JS, service worker, manifest)
 - `scripts/hash-password.mjs`: gera o hash da senha
 
