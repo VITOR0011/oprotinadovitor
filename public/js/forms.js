@@ -50,7 +50,7 @@ export function taskForm(item, defaults = {}) {
       { name: 'hora', label: 'Começa (opcional)', type: 'time' },
       { name: 'fim', label: 'Termina (opcional)', type: 'time' },
     ],
-    { title: item ? 'Editar tarefa' : 'Nova tarefa', defaults: { cat: 'obmep', ...defaults }, keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '' }) },
+    { title: item ? 'Editar tarefa' : 'Nova tarefa', defaults: { cat: 'obmep', ...defaults }, keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '', ordem: it?.ordem }) },
   );
 }
 
