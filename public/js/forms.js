@@ -134,3 +134,34 @@ export function erroForm(item) {
     { title: item ? 'Editar erro' : 'Registrar erro', defaults: { tema: 'Lógica', tipo: 'nao-sabia' }, keep: (it) => ({ refeito: !!it?.refeito, at: it?.at ?? Date.now() }) },
   );
 }
+
+
+export function sessionForm(item) {
+  return form({
+    title: 'Editar sessão de estudo',
+    fields: [
+      { name: 'data', label: 'Data', type: 'date', required: true },
+      { name: 'inicio', label: 'Início', type: 'time', required: true },
+      { name: 'fim', label: 'Fim', type: 'time', required: true },
+      { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
+      { name: 'label', label: 'O que estudou', placeholder: 'Assunto ou atividade' },
+    ],
+    values: {
+      data: item.date,
+      inicio: fmtTime(item.start),
+      fim: fmtTime(item.end),
+      cat: item.cat,
+      label: item.label || '',
+    },
+    onSubmit: (v) => {
+      const start = new Date(v.data + 'T' + v.inicio + ':00').getTime();
+      const end = new Date(v.data + 'T' + v.fim + ':00').getTime();
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+        toast('O horário final precisa ser posterior ao inicial.');
+        return false;
+      }
+      store.save('session', { ...item, date: v.data, start, end, min: (end - start) / 60000, cat: v.cat, label: v.label }, item.id);
+    },
+    onDelete: () => store.remove(item.id),
+  });
+}
