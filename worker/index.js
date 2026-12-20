@@ -270,22 +270,24 @@ async function sendDueReminders(env) {
   if (!due.length) return;
   const keys = await vapidKeys(env);
   for (const item of due) {
-    const reminderKey = item.id + '|' + clock.date + '|' + item.time;
-    const claim = await env.DB.prepare('INSERT OR IGNORE INTO push_sent (reminder_key, sent_at) VALUES (?1, ?2)').bind(reminderKey, Date.now()).run();
-    if (!(claim.meta?.changes > 0)) continue;
-    let delivered = false;
     for (const sub of subscriptions) {
+      const reminderKey = item.id + '|' + clock.date + '|' + item.time + '|' + sub.endpoint;
+      const claim = await env.DB.prepare('INSERT OR IGNORE INTO push_sent (reminder_key, sent_at) VALUES (?1, ?2)').bind(reminderKey, Date.now()).run();
+      if (!(claim.meta?.changes > 0)) continue;
       try {
         const response = await sendWebPush(env, sub, { title: item.title, body: item.body, url: item.url }, keys);
-        if (response.ok) delivered = true;
-        else if (response.status === 404 || response.status === 410) {
-          await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(sub.endpoint).run();
+        if (!response.ok) {
+          if (response.status === 404 || response.status === 410) {
+            await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(sub.endpoint).run();
+          } else {
+            await env.DB.prepare('DELETE FROM push_sent WHERE reminder_key = ?1').bind(reminderKey).run();
+          }
         }
       } catch (error) {
+        await env.DB.prepare('DELETE FROM push_sent WHERE reminder_key = ?1').bind(reminderKey).run();
         console.error('Falha ao enviar notificação push:', error);
       }
     }
-    if (!delivered) await env.DB.prepare('DELETE FROM push_sent WHERE reminder_key = ?1').bind(reminderKey).run();
   }
 }
 
