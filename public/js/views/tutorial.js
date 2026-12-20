@@ -4,7 +4,7 @@ const sections = [
   ['Comece pela Visão geral', 'A página inicial resume o dia: tarefas, hábitos, estudo e próximos compromissos. Use “Abrir folha diária” para planejar ou executar um dia específico.'],
   ['Folha diária', 'É o centro da execução. Navegue entre datas, registre tarefas, compromissos, hábitos e sessões de estudo. O cronômetro registra o tempo real e sincroniza entre aparelhos.'],
   ['Agenda e semana', 'A Agenda mostra os itens de uma data; Semana mostra os blocos recorrentes. O Calendário oferece a visão mensal. São visualizações dos mesmos registros, não listas separadas.'],
-  ['Hábitos', 'Marque os hábitos nos dias previstos. Toque no nome para editar. Use as setas para mudar a ordem; o botão de apagar fica dentro da edição.'],
+  ['Hábitos', 'Marque os hábitos nos dias previstos. Use Editar para alterar nome, categoria, horário e dias. As setas mudam a ordem e Apagar remove o hábito e seus registros.'],
   ['Metas e tarefas', 'Crie objetivos, defina prazo e medida, e divida-os em tarefas. Edite qualquer item pelo botão “Editar”; a opção “Apagar” fica no formulário.'],
   ['Estudo e Olimpíadas', 'Use o cronômetro para registrar sessões. Na área Olimpíadas, ajuste prioridades, datas e estágio de preparação.'],
   ['Caderno', 'Fotografe ou cole sua programação para transformar o conteúdo em tarefas. Confira cada item antes de salvar: a leitura automática pode interpretar algo errado.'],
