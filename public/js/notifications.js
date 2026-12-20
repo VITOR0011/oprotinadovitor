@@ -137,6 +137,10 @@ export async function disable() {
   return true;
 }
 
+export async function isSubscribed() {
+  return hasPushSubscription();
+}
+
 export function status() {
   if (!('Notification' in window)) return 'unsupported';
   return Notification.permission;
