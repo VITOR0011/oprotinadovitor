@@ -107,7 +107,7 @@ export function render(root) {
             h('button', { class: 'grow linklike', onclick: () => sessionForm(s) }, s.label || 'Sessão de estudo'),
             chip(s.cat),
             h('strong', {}, fmtH(s.min)),
-            h('button', { class: 'btn ghost small', 'aria-label': 'Editar sessão', onclick: () => sessionForm(s) }, 'Editar'),
+            h('button', { class: 'btn ghost small danger-text', 'aria-label': 'Apagar sessão', onclick: () => confirm('Apagar esta sessão?') && store.remove(s.id) }, 'Apagar'),
           ),
         ),
       )
