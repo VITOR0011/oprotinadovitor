@@ -120,7 +120,7 @@ export function render(root) {
       h('a', { href: '#/metas' }, 'Objetivos e metas'),
       h('a', { href: '#/semana' }, 'Planejamento semanal'),
       h('a', { href: '#/olimpiadas' }, 'Olimpíadas'),
-      h('a', { href: '#/revisao' }, 'Revisão e estatísticas'),
+      h('a', { href: '#/revisao' }, 'Balanço semanal'),
     ),
   );
 
