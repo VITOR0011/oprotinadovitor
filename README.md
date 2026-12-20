@@ -16,7 +16,7 @@ Pré-requisito: Node 20+ e conta gratuita na Cloudflare.
 ```bash
 npm install
 npx wrangler login
-npx wrangler d1 create Rotinas-vitor
+npx wrangler d1 create painel-vitor
 ```
 
 Copie o `database_id` mostrado e cole em `wrangler.jsonc` no lugar de `COLE_AQUI_O_ID_DO_D1`.
@@ -52,18 +52,11 @@ O cronômetro de estudo do Rotinas funciona no celular e sincroniza com o PC.
 
 ## Backup
 
-Em **Ajustes** há exportar e importar tudo em JSON. Faça um backup de vez em quando.
+Em **Configurações** há exportar e importar tudo em JSON. Faça um backup de vez em quando.
 
-## Integrações (próximas fases)
+## Integrações
 
-| Item | Situação |
-|---|---|
-| Google Calendar | Fase 2: leitura por link iCal secreto; depois OAuth |
-| Notion | Fase 2: token de integração guardado só no servidor |
-| Drive | Por enquanto, links nas notas |
-| Anki | Só via AnkiConnect, com o Anki aberto no PC |
-| HabitNow | Não encontrei API oficial; não há como enviar dados por ela |
-| Cronômetro no celular | Pronto: o próprio site instalado como app |
+O calendário pode ser assinado por meio do feed iCal. Não há integração direta confirmada com o HabitNow; o projeto oferece lembretes próprios por Web Push.
 
 ## Estrutura
 
