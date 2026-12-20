@@ -4,6 +4,7 @@ import { habitsOn, isDone } from './stats.js';
 
 let timer = null;
 let pushPreparation = null;
+let serverPushReady = false;
 const sentKey = 'rotinas:reminders:sent';
 
 function decodeKey(value) {
@@ -59,7 +60,18 @@ function preparePush() {
       if (!response.ok) throw new Error('O servidor não disponibilizou a chave de notificações.');
       const data = await response.json();
       if (!data.key) throw new Error('Chave de notificações ausente.');
-      return { registration, applicationServerKey: decodeKey(data.key) };
+      const prepared = { registration, applicationServerKey: decodeKey(data.key) };
+      const existing = await registration.pushManager.getSubscription();
+      if (existing) {
+        const saved = await fetch('/api/push/subscribe', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'painel' },
+          body: JSON.stringify(existing.toJSON()),
+        });
+        if (!saved.ok) throw new Error('Não foi possível sincronizar a inscrição de notificações deste aparelho.');
+        serverPushReady = true;
+      }
+      return prepared;
     }).catch((error) => {
       pushPreparation = null;
       throw error;
@@ -69,16 +81,12 @@ function preparePush() {
 }
 
 async function hasPushSubscription() {
-  if (!('serviceWorker' in navigator)) return false;
-  try {
-    const registration = await navigator.serviceWorker.ready;
-    return !!(await registration.pushManager?.getSubscription());
-  } catch { return false; }
+  return serverPushReady;
 }
 
 async function checkLocal() {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  if (await hasPushSubscription()) return; // O servidor cuida dos lembretes em segundo plano.
+  if (serverPushReady) return; // O servidor cuida dos lembretes em segundo plano.
   const registration = await navigator.serviceWorker?.ready;
   if (!registration?.showNotification) return;
   const sent = sentToday();
@@ -101,9 +109,11 @@ async function checkLocal() {
 
 export function start() {
   if (timer) return;
-  checkLocal().catch(() => {});
-  preparePush().catch(() => {});
-  timer = setInterval(() => checkLocal().catch(() => {}), 15000);
+  preparePush().catch(() => {}).finally(() => checkLocal().catch(() => {}));
+  timer = setInterval(() => {
+    if (!serverPushReady) preparePush().catch(() => {});
+    checkLocal().catch(() => {});
+  }, 15000);
 }
 
 export async function enable() {
@@ -132,9 +142,11 @@ export async function enable() {
     body: JSON.stringify(subscription.toJSON()),
   });
   if (!response.ok) {
+    serverPushReady = false;
     start();
     throw new Error('A inscrição foi criada no aparelho, mas não pôde ser salva no servidor.');
   }
+  serverPushReady = true;
   start();
   return 'push';
 }
@@ -151,10 +163,13 @@ export async function disable() {
     body: JSON.stringify({ endpoint: subscription.endpoint }),
   });
   await subscription.unsubscribe();
+  serverPushReady = false;
+  pushPreparation = null;
   return true;
 }
 
 export async function isSubscribed() {
+  try { await preparePush(); } catch {}
   return hasPushSubscription();
 }
 
@@ -165,6 +180,7 @@ export function status() {
 
 
 export async function test() {
+  await preparePush();
   if (!('serviceWorker' in navigator)) throw new Error('Service Worker indisponível neste navegador.');
   const registration = await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager?.getSubscription();
