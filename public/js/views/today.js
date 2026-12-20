@@ -1,9 +1,9 @@
 import { h, mount, bubble, chip, empty, toast } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catOptions } from '../cats.js';
-import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, sleepMinutes, dow, toMin, sum } from '../util.js';
+import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, dow, toMin, sum } from '../util.js';
 import { parseQuick } from '../parse.js';
-import { settings, timer, effectiveMinutes, habitsOn, habitLogId, isDone, dayRec, EFETIVA } from '../stats.js';
+import { settings, timer, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
 import { taskForm, eventoForm } from '../forms.js';
 
 let viewDay = ymd();
@@ -116,7 +116,10 @@ export function render(root) {
   // ---------- folha do dia ----------
   // Sem horário primeiro (na ordem das categorias), depois os que têm horário marcado.
   const catIdx = (id) => CATS.findIndex((c) => c.id === id);
-  const habits = habitsOn(day).sort((a, b) => Number(!!a.hora) - Number(!!b.hora) || (a.hora && b.hora ? a.hora.localeCompare(b.hora) : catIdx(a.cat) - catIdx(b.cat)) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const habits = habitsOn(day).sort((a, b) => {
+    if (Number.isFinite(a.ordem) || Number.isFinite(b.ordem)) return (a.ordem ?? 1e9) - (b.ordem ?? 1e9);
+    return Number(!!a.hora) - Number(!!b.hora) || (a.hora && b.hora ? a.hora.localeCompare(b.hora) : catIdx(a.cat) - catIdx(b.cat)) || a.nome.localeCompare(b.nome, 'pt-BR');
+  });
   const doneCount = habits.filter((x) => isDone(x.id, day)).length;
   const tasks = store
     .list('task')
@@ -227,31 +230,6 @@ export function render(root) {
   );
   paintAgenda();
 
-  // ---------- sono e tela ----------
-  const d = dayRec(day);
-  const sleepNote = h('p', { class: 'muted' });
-  const showSleep = (rec) => {
-    const m = sleepMinutes(rec.bed, rec.wake);
-    const parts = [];
-    if (m != null) parts.push(m < 420 ? `${fmtH(m)} de sono. Menos de 7h custa foco.` : `${fmtH(m)} de sono.`);
-    if (rec.tela != null && rec.tela > S.tela) parts.push(`Tela acima do limite de ${S.tela}h.`);
-    sleepNote.textContent = parts.join(' ');
-  };
-  showSleep(d);
-  const saveDay = (name, value) => store.save('day', { ...dayRec(day), [name]: value }, `day:${day}`);
-  const sleep = h(
-    'section',
-    { class: 'block' },
-    h('h2', {}, 'Sono e tela'),
-    h(
-      'div',
-      { class: 'inline-fields' },
-      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Dormi às'), h('input', { type: 'time', value: d.bed ?? '', onchange: (e) => saveDay('bed', e.target.value) })),
-      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Acordei às'), h('input', { type: 'time', value: d.wake ?? '', onchange: (e) => saveDay('wake', e.target.value) })),
-      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Tela hoje (h)'), h('input', { type: 'number', min: 0, max: 24, step: 0.5, value: d.tela ?? '', onchange: (e) => saveDay('tela', e.target.value === '' ? null : Number(e.target.value)) })),
-    ),
-    sleepNote,
-  );
 
   const rules = S.regras?.length
     ? h('details', { class: 'rules' }, h('summary', {}, 'Minhas regras'), h('ol', {}, S.regras.map((r) => h('li', {}, r))))
@@ -265,7 +243,7 @@ export function render(root) {
     ),
     hero,
     sessionList ? h('section', { class: 'block' }, h('h2', {}, 'Sessões de estudo'), sessionList) : null,
-    h('div', { class: 'cols' }, sheet, h('div', { class: 'stack' }, agenda, sleep)),
+    h('div', { class: 'cols' }, sheet, agenda),
     rules,
   );
 
