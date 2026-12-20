@@ -4,6 +4,7 @@ import { h, mount } from './ui.js';
 import { seedIfNeeded } from './seed.js';
 import { fmtTime } from './util.js';
 import * as today from './views/today.js';
+import * as dashboard from './views/dashboard.js';
 import * as goals from './views/goals.js';
 import * as habits from './views/habits.js';
 import * as study from './views/study.js';
@@ -15,7 +16,8 @@ import * as review from './views/review.js';
 import * as settings from './views/settings.js';
 
 const ROUTES = [
-  ['hoje', 'Hoje', today, true],
+  ['inicio', 'Visão geral', dashboard, true],
+  ['hoje', 'Folha do dia', today, true],
   ['metas', 'Metas', goals, true],
   ['habitos', 'Hábitos', habits, true],
   ['estudo', 'Estudo', study, true],
@@ -148,7 +150,7 @@ const editing = () => {
 };
 
 function currentRoute() {
-  const id = location.hash.replace(/^#\//, '') || 'hoje';
+  const id = location.hash.replace(/^#\//, '').split('?')[0] || 'inicio';
   return ROUTES.find((r) => r[0] === id) || ROUTES[0];
 }
 

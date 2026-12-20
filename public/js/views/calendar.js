@@ -31,7 +31,8 @@ export function render(root) {
     return h(
       'div',
       { class: 'day' + (inMonth ? '' : ' dim') + (ds === todayStr ? ' today' : ''), role: 'group', 'aria-label': d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) },
-      h('button', { class: 'day-num', onclick: () => eventoForm(null, { data: ds }), 'aria-label': `Novo evento em ${d.getDate()}` }, String(d.getDate())),
+      h('button', { class: 'day-num', onclick: () => { location.hash = '#/hoje?data=' + ds; }, 'aria-label': `Abrir folha de ${d.getDate()}` }, String(d.getDate())),
+      h('button', { class: 'day-add', onclick: () => eventoForm(null, { data: ds }), 'aria-label': `Novo evento em ${d.getDate()}` }, '+'),
       list.slice(0, 4).map((it) =>
         it.edit
           ? h('button', { class: 'tag' + (it.strong ? ' strong' : ''), vars: { '--tint': `var(--c-${it.cat})` }, onclick: () => eventoForm(it.edit) }, it.text)
@@ -46,7 +47,7 @@ export function render(root) {
     h(
       'header',
       { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Calendário'), h('p', { class: 'muted' }, 'Provas, inscrições, prazos de metas e tarefas, e seus eventos. Toque num dia para criar um evento.')),
+      h('div', {}, h('h1', {}, 'Calendário'), h('p', { class: 'muted' }, 'Provas, prazos, tarefas e compromissos. Toque no número para abrir a Folha do Dia; use + para criar um evento.')),
       h(
         'div',
         { class: 'head-actions' },

@@ -1,7 +1,7 @@
 import { h, mount, chip, empty } from '../ui.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
-import { DIAS, DIAS_LONGOS, dow, fmtH, toMin, sum } from '../util.js';
+import { DIAS, DIAS_LONGOS, dow, fmtH, toMin, sum, ymd, addDays, weekStart } from '../util.js';
 import { blocoForm } from '../forms.js';
 
 const duration = (b) => {
@@ -13,6 +13,7 @@ const duration = (b) => {
 export function render(root) {
   const blocos = store.list('bloco');
   const today = dow(new Date());
+  const start = weekStart(new Date());
 
   // Choques de horário em cada dia
   const clash = new Set();
@@ -31,7 +32,12 @@ export function render(root) {
     h(
       'section',
       { class: 'daycol' + (d === today ? ' today' : '') },
-      h('h3', {}, h('span', { class: 'long' }, DIAS_LONGOS[d]), h('span', { class: 'short' }, DIAS[d])),
+      h('h3', {},
+        h('span', { class: 'long' }, DIAS_LONGOS[d]),
+        h('span', { class: 'short' }, DIAS[d]),
+        h('small', { class: 'day-date' }, ymd(addDays(start, d)).split('-').reverse().slice(0, 2).join('/')),
+        h('a', { class: 'day-open', href: '#/hoje?data=' + ymd(addDays(start, d)) }, 'Abrir dia'),
+      ),
       list.length
         ? list.map((b) =>
             h(
