@@ -10,6 +10,7 @@ import * as study from './views/study.js';
 import * as olympiads from './views/olympiads.js';
 import * as week from './views/week.js';
 import * as calendar from './views/calendar.js';
+import * as caderno from './views/caderno.js';
 import * as review from './views/review.js';
 import * as settings from './views/settings.js';
 
@@ -21,6 +22,7 @@ const ROUTES = [
   ['olimpiadas', 'Olimpíadas', olympiads],
   ['semana', 'Semana', week],
   ['calendario', 'Calendário', calendar],
+  ['caderno', 'Caderno', caderno],
   ['revisao', 'Revisão', review],
   ['ajustes', 'Ajustes', settings],
 ];

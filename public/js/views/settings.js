@@ -11,7 +11,9 @@ const INTEGRACOES = [
   ['Notion', 'Próxima etapa', 'Usando uma chave de integração guardada só no servidor, para ler e escrever páginas escolhidas.'],
   ['Google Drive', 'Próxima etapa', 'Por enquanto, cole os links das pastas de estudo nas notas das metas e das olimpíadas.'],
   ['Anki', 'Próxima etapa', 'Só funciona no PC, com o Anki aberto e o complemento AnkiConnect instalado. O Anki no celular e o AnkiWeb não têm esse acesso.'],
-  ['HabitNow', 'Sem conexão conhecida', 'Não encontrei uma API oficial para enviar dados ao aplicativo. O painel tem hábitos próprios e funciona como app no celular.'],
+  ['HabitNow', 'Sem conexão confirmada', 'Não encontrei API, importação nem integração com o HabitNow. O caminho é o feed de calendário abaixo: se o HabitNow mostrar eventos do calendário do celular, as tarefas aparecem lá. Isso eu não consegui confirmar.'],
+  ['Feed de calendário (.ics)', 'Pronto', 'Tarefas com dia e hora, blocos da semana e hábitos com horário, com alarme. Assine o link abaixo no Google Calendar ou em um app como ICSx5.'],
+  ['Caderno por foto', 'Pronto', 'A tela Caderno lê a foto com IA. A letra à mão pode ser lida errado, então sempre confira antes de salvar.'],
 ];
 
 export function render(root) {
@@ -105,6 +107,17 @@ export function render(root) {
     ),
   );
 
+  const feed = h('input', { type: 'text', readonly: true, 'aria-label': 'Link do feed de calendário', placeholder: 'Carregando' });
+  fetch('/api/ics-link', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => (feed.value = j.url || '')).catch(() => (feed.placeholder = 'Disponível só com internet'));
+  const ics = h(
+    'section',
+    { class: 'block' },
+    h('h2', {}, 'Calendário no celular'),
+    h('p', { class: 'muted' }, 'Este link é secreto: quem tiver acesso vê suas tarefas. No Google Calendar do computador: Outros calendários, Do URL, cole o link. Pode levar horas para atualizar.'),
+    feed,
+    h('button', { class: 'btn', onclick: async () => { if (!feed.value) return; try { await navigator.clipboard.writeText(feed.value); msg('Link copiado.'); } catch { feed.select(); } } }, 'Copiar link'),
+  );
+
   const integ = h(
     'section',
     { class: 'block' },
@@ -112,5 +125,5 @@ export function render(root) {
     h('ul', { class: 'integ' }, INTEGRACOES.map(([nome, estado, texto]) => h('li', {}, h('div', { class: 'integ-head' }, h('strong', {}, nome), h('span', { class: 'badge ' + (estado === 'Pronto' ? 'ok' : '') }, estado)), h('p', { class: 'muted' }, texto)))),
   );
 
-  mount(root, h('header', { class: 'page-head' }, h('h1', {}, 'Ajustes')), metas, regras, sync, backup, integ, conta);
+  mount(root, h('header', { class: 'page-head' }, h('h1', {}, 'Ajustes')), metas, regras, sync, ics, backup, integ, conta);
 }

@@ -1,11 +1,15 @@
 import { h, mount, bubble, chip, empty, toast } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catOptions } from '../cats.js';
-import { ymd, fmtH, fmtClock, fmtLong, fmtTime, sleepMinutes, dow, toMin, sum } from '../util.js';
+import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, sleepMinutes, dow, toMin, sum } from '../util.js';
+import { parseQuick } from '../parse.js';
 import { settings, timer, effectiveMinutes, habitsOn, habitLogId, isDone, dayRec, EFETIVA } from '../stats.js';
 import { taskForm } from '../forms.js';
 
+let viewDay = ymd();
+
 export function render(root) {
+  if (viewDay < ymd()) viewDay = ymd();
   const today = ymd();
   const S = settings();
   const T = timer();
@@ -111,7 +115,7 @@ export function render(root) {
   const doneCount = habits.filter((x) => isDone(x.id, today)).length;
   const tasks = store
     .list('task')
-    .filter((t) => !t.done && t.prazo && t.prazo <= today)
+    .filter((t) => !t.done && t.prazo && t.prazo < today)
     .sort((a, b) => a.prazo.localeCompare(b.prazo));
 
   const habitRows = habits.map((x) => {
@@ -146,24 +150,71 @@ export function render(root) {
     { class: 'block' },
     h('div', { class: 'block-head' }, h('h2', {}, 'Folha do dia'), h('span', { class: 'muted' }, habits.length ? `${doneCount} de ${habits.length}` : '')),
     habits.length ? h('ul', { class: 'rows' }, habitRows) : empty('Nenhum hábito para hoje.', h('a', { class: 'btn', href: '#/habitos' }, 'Criar hábitos')),
-    taskRows.length ? [h('h3', {}, 'Tarefas pendentes'), h('ul', { class: 'rows' }, taskRows)] : null,
-    h('button', { class: 'btn small', onclick: () => taskForm(null, { prazo: today }) }, 'Nova tarefa'),
+    taskRows.length ? [h('h3', {}, 'Atrasadas'), h('ul', { class: 'rows' }, taskRows)] : null,
   );
 
-  // ---------- agenda de hoje ----------
-  const wd = dow(new Date());
-  const blocos = store
-    .list('bloco')
-    .filter((b) => (b.days ?? []).includes(wd))
-    .sort((a, b) => (toMin(a.inicio) ?? 0) - (toMin(b.inicio) ?? 0));
+  // ---------- agenda do dia (com navegação) ----------
+  let day = viewDay;
+  const agendaList = h('div', {});
+  const dayLabel = h('strong', { class: 'grow' });
+  const paintAgenda = () => {
+    const isToday = day === today;
+    dayLabel.textContent = isToday ? 'Hoje' : fmtLong(parseYmd(day));
+    const wd = dow(parseYmd(day));
+    const items = [
+      ...store.list('bloco').filter((b) => (b.days ?? []).includes(wd)).map((b) => ({ kind: 'bloco', ini: b.inicio, fim: b.fim, nome: b.nome, cat: b.cat })),
+      ...store.list('task').filter((t) => t.prazo === day).map((t) => ({ kind: 'task', t, ini: t.hora, fim: t.fim, nome: t.titulo, cat: t.cat })),
+    ].sort((a, b) => (toMin(a.ini) ?? 1e4) - (toMin(b.ini) ?? 1e4));
+    const rows = items.map((it) =>
+      h(
+        'li',
+        { class: 'row' + (it.t?.done ? ' is-done' : '') },
+        it.kind === 'task' ? bubble({ id: it.t.id, checked: !!it.t.done, label: it.nome, cat: it.cat, onToggle: (v) => store.patch(it.t.id, { done: v }) }) : null,
+        h('span', { class: 'time' }, it.ini ? (it.fim ? `${it.ini} a ${it.fim}` : it.ini) : 'dia todo'),
+        it.kind === 'task'
+          ? h('button', { class: 'grow linklike', onclick: () => taskForm(it.t) }, it.nome)
+          : h('span', { class: 'grow' }, it.nome),
+        chip(it.cat),
+      ),
+    );
+    agendaList.replaceChildren(
+      rows.length ? h('ul', { class: 'rows' }, rows) : empty(isToday ? 'Nada marcado para hoje.' : 'Nada marcado neste dia.', h('a', { class: 'btn', href: '#/semana' }, 'Montar a semana')),
+    );
+  };
+  const go = (n) => {
+    day = n === 0 ? today : ymd(addDays(parseYmd(day), n));
+    viewDay = day;
+    paintAgenda();
+  };
+  const quick = h('input', { type: 'text', placeholder: 'Ex.: amanhã 14h-15h30 Ler CIC', 'aria-label': 'Adicionar tarefa em uma linha', maxlength: 160 });
+  const quickForm = h(
+    'form',
+    {
+      class: 'timer-row',
+      onsubmit: (e) => {
+        e.preventDefault();
+        const q = parseQuick(quick.value, parseYmd(day));
+        if (!q) return toast('Escreva o nome da tarefa.');
+        store.save('task', { titulo: q.titulo, cat: q.cat, prazo: q.prazo, hora: q.hora, fim: q.fim, done: false, goalId: '' });
+        toast(`Salvo em ${q.prazo === today ? 'hoje' : q.prazo.split('-').reverse().slice(0, 2).join('/')}${q.hora ? ` às ${q.hora}` : ''}.`);
+        quick.value = '';
+        day = q.prazo;
+        viewDay = day;
+        paintAgenda();
+      },
+    },
+    quick,
+    h('button', { class: 'btn primary', type: 'submit' }, 'Adicionar'),
+  );
   const agenda = h(
     'section',
     { class: 'block' },
-    h('h2', {}, 'Agenda de hoje'),
-    blocos.length
-      ? h('ul', { class: 'rows' }, blocos.map((b) => h('li', { class: 'row' }, h('span', { class: 'time' }, `${b.inicio} a ${b.fim}`), h('span', { class: 'grow' }, b.nome), chip(b.cat))))
-      : empty('Você ainda não montou os horários desta semana.', h('a', { class: 'btn', href: '#/semana' }, 'Montar a semana')),
+    h('div', { class: 'block-head' }, h('h2', {}, 'Agenda'), h('div', { class: 'head-actions' }, h('button', { class: 'btn small', 'aria-label': 'Dia anterior', onclick: () => go(-1) }, '‹'), dayLabel, h('button', { class: 'btn small', 'aria-label': 'Próximo dia', onclick: () => go(1) }, '›'), h('button', { class: 'btn small', onclick: () => go(0) }, 'Hoje'))),
+    quickForm,
+    agendaList,
+    h('div', { class: 'head-actions' }, h('button', { class: 'btn small', onclick: () => taskForm(null, { prazo: day }) }, 'Nova tarefa'), h('a', { class: 'btn small', href: '#/caderno' }, 'Importar do caderno')),
   );
+  paintAgenda();
 
   // ---------- sono e tela ----------
   const d = dayRec(today);

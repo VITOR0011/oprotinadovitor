@@ -137,6 +137,111 @@ async function sync(request, env) {
   });
 }
 
+
+// ---------- feed de calendário (.ics) ----------
+const icsToken = async (env) => [...(await hmac(env.SESSION_SECRET, 'ics'))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+const icsEsc = (t) => String(t ?? '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (c) => '\\' + c);
+const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+const dt = (date, time) => date.replace(/-/g, '') + 'T' + (time || '00:00').replace(':', '') + '00';
+const addMin = (time, n) => { const [h, m] = time.split(':').map(Number); const t = Math.min(h * 60 + m + n, 1439); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+
+async function ics(env) {
+  const { results } = await env.DB.prepare("SELECT id, type, data FROM records WHERE deleted = 0 AND type IN ('task','bloco','habit','evento')").all();
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Painel do Vitor//PT', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Painel do Vitor', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H'];
+  const ev = (id, title, lines, alarm) => {
+    out.push('BEGIN:VEVENT', `UID:${id}@painel-vitor`, `DTSTAMP:${stamp}`, `SUMMARY:${icsEsc(title)}`, ...lines);
+    if (alarm) out.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(title)}`, 'TRIGGER:-PT10M', 'END:VALARM');
+    out.push('END:VEVENT');
+  };
+  for (const r of results) {
+    let d;
+    try { d = JSON.parse(r.data); } catch { continue; }
+    if (r.type === 'task' && d.prazo && !d.done) {
+      if (d.hora) ev(r.id, d.titulo, [`DTSTART:${dt(d.prazo, d.hora)}`, `DTEND:${dt(d.prazo, d.fim && d.fim > d.hora ? d.fim : addMin(d.hora, 30))}`], true);
+      else ev(r.id, d.titulo, [`DTSTART;VALUE=DATE:${d.prazo.replace(/-/g, '')}`]);
+    } else if (r.type === 'evento' && d.data) {
+      if (d.hora) ev(r.id, d.titulo, [`DTSTART:${dt(d.data, d.hora)}`, `DTEND:${dt(d.data, addMin(d.hora, 60))}`], true);
+      else ev(r.id, d.titulo, [`DTSTART;VALUE=DATE:${d.data.replace(/-/g, '')}`]);
+    } else if (r.type === 'bloco' && d.inicio && d.fim && Array.isArray(d.days) && d.days.length) {
+      // 2026-01-05 é uma segunda-feira; a regra semanal cuida do resto.
+      const first = d.days.slice().sort()[0];
+      const day = String(5 + first).padStart(2, '0');
+      ev(r.id, d.nome, [`DTSTART:${dt('2026-01-' + day, d.inicio)}`, `DTEND:${dt('2026-01-' + day, d.fim)}`, `RRULE:FREQ=WEEKLY;BYDAY=${d.days.map((x) => BYDAY[x]).filter(Boolean).join(',')}`]);
+    } else if (r.type === 'habit' && d.hora) {
+      const days = Array.isArray(d.days) && d.days.length && d.days.length < 7 ? `;BYDAY=${d.days.map((x) => BYDAY[x]).join(',')}` : '';
+      ev(r.id, d.nome, [`DTSTART:${dt('2026-01-05', d.hora)}`, `DTEND:${dt('2026-01-05', addMin(d.hora, 15))}`, `RRULE:FREQ=DAILY${days}`], true);
+    }
+  }
+  out.push('END:VCALENDAR');
+  return new Response(out.join('\r\n') + '\r\n', { headers: { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+// ---------- leitura da foto do caderno ----------
+const OCR_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
+const OCR_LIMIT = 40;
+const CATS = 'espiritual, obmep, olimp, escola, ctc, corpo, sono, pessoal';
+const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+async function ocr(request, env) {
+  if (!env.AI) return json({ error: 'A leitura por foto ainda não está ativada no servidor.' }, 501);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Pedido inválido.' }, 400); }
+  const image = String(body.image || '');
+  if (!/^data:image\/(jpeg|png|webp);base64,/.test(image) || image.length > 3_000_000) return json({ error: 'Foto inválida ou grande demais.' }, 400);
+  const hoje = /^\d{4}-\d{2}-\d{2}$/.test(body.hoje || '') ? body.hoje : new Date().toISOString().slice(0, 10);
+
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS ocr_log (ts INTEGER)').run();
+  const since = Date.now() - 24 * 3600 * 1000;
+  await env.DB.prepare('DELETE FROM ocr_log WHERE ts < ?1').bind(since).run();
+  const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM ocr_log').first())?.n ?? 0;
+  if (n >= OCR_LIMIT) return json({ error: 'Limite de leituras por dia atingido. Cole o texto no lugar.' }, 429);
+  await env.DB.prepare('INSERT INTO ocr_log (ts) VALUES (?1)').bind(Date.now()).run();
+
+  const [y, m, d] = hoje.split('-').map(Number);
+  const wd = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  const prompt = `Esta é a foto de uma página de caderno escrita à mão, em português, com a rotina de um estudante. A foto pode estar girada.
+Data de referência: ${hoje} (${wd}). Use-a quando a página não trouxer data completa, ou para converter nomes de dias da semana na próxima data correspondente.
+Extraia cada atividade. Responda SOMENTE com JSON, sem texto fora dele, neste formato:
+{"items":[{"data":"AAAA-MM-DD","inicio":"HH:MM","fim":"HH:MM","nome":"texto curto","cat":"..."}]}
+Regras:
+- "data": a data do cabeçalho da seção. Atividades planejadas para outros dias (ex.: "na terça: ...") entram com a data daquele dia.
+- "inicio"/"fim": 24 horas ("8h30-9h" vira "08:30" e "09:00"). Se não houver horário, use "". Se houver só o início, deixe "fim" vazio.
+- Seções como "Manhã (06h)" são só títulos: não crie itens para elas.
+- "cat" deve ser uma de: ${CATS}.
+- Copie o nome da atividade como está escrito, sem inventar nada. Ignore o que não conseguir ler.`;
+
+  let res;
+  try {
+    res = await env.AI.run(OCR_MODEL, {
+    messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }] }],
+    max_tokens: 2500,
+    temperature: 0.1,
+    });
+  } catch (err) {
+    console.error(err);
+    return json({ error: 'A leitura por IA falhou. Tente de novo ou cole o texto.' }, 502);
+  }
+  let text = typeof res === 'string' ? res : res?.response ?? res?.result?.response ?? '';
+  if (typeof text !== 'string') text = JSON.stringify(text);
+  const a = text.indexOf('{');
+  const b = text.lastIndexOf('}');
+  let parsed;
+  try { parsed = JSON.parse(text.slice(a, b + 1)); } catch { return json({ error: 'Não consegui entender a leitura. Tente uma foto mais nítida ou cole o texto.' }, 502); }
+  const okTime = (t) => (/^\d{1,2}:\d{2}$/.test(t || '') ? t.padStart(5, '0') : '');
+  const items = (Array.isArray(parsed.items) ? parsed.items : [])
+    .slice(0, 80)
+    .map((i) => ({
+      prazo: /^\d{4}-\d{2}-\d{2}$/.test(i.data || '') ? i.data : hoje,
+      hora: okTime(i.inicio),
+      fim: okTime(i.fim),
+      titulo: String(i.nome || '').slice(0, 120).trim(),
+      cat: CATS.split(', ').includes(i.cat) ? i.cat : 'pessoal',
+    }))
+    .filter((i) => i.titulo);
+  return json({ items });
+}
+
 async function handleApi(request, env, url) {
   if (!env.SITE_PASSWORD_HASH || !env.SESSION_SECRET) {
     return json({ error: 'Configuração incompleta: defina SITE_PASSWORD_HASH e SESSION_SECRET.' }, 500);
@@ -152,10 +257,18 @@ async function handleApi(request, env, url) {
     return json({ ok: true }, 200, { 'set-cookie': cookieHeader('', 0, url.protocol === 'https:') });
   }
 
+  if (path === '/api/ics' && request.method === 'GET') {
+    const t = url.searchParams.get('token') || '';
+    const want = await icsToken(env);
+    return safeEqual(ENC.encode(t), ENC.encode(want)) ? ics(env) : json({ error: 'Não autorizado.' }, 401);
+  }
+
   if (!(await validToken(env, getCookie(request, COOKIE)))) return json({ error: 'Não autenticado.' }, 401);
 
   if (path === '/api/session' && request.method === 'GET') return json({ ok: true });
   if (path === '/api/sync' && isPost) return sync(request, env);
+  if (path === '/api/ocr' && isPost) return ocr(request, env);
+  if (path === '/api/ics-link' && request.method === 'GET') return json({ url: `${url.origin}/api/ics?token=${await icsToken(env)}` });
   return json({ error: 'Não encontrado.' }, 404);
 }
 

@@ -46,7 +46,9 @@ export function taskForm(item, defaults = {}) {
     [
       { name: 'titulo', label: 'Tarefa', required: true },
       { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
-      { name: 'prazo', label: 'Prazo', type: 'date' },
+      { name: 'prazo', label: 'Dia', type: 'date' },
+      { name: 'hora', label: 'Começa (opcional)', type: 'time' },
+      { name: 'fim', label: 'Termina (opcional)', type: 'time' },
     ],
     { title: item ? 'Editar tarefa' : 'Nova tarefa', defaults: { cat: 'obmep', ...defaults }, keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '' }) },
   );

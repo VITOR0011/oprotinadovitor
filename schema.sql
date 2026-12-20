@@ -17,3 +17,5 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   ts INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_attempts ON login_attempts (ip, ts);
+
+CREATE TABLE IF NOT EXISTS ocr_log (ts INTEGER);
