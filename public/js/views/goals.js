@@ -14,7 +14,7 @@ function deadline(prazo) {
   return h('span', { class: days < 0 ? 'late' : 'muted' }, `Prazo ${fmtDate(prazo)}, ${when}`);
 }
 
-function goalCard(g) {
+function goalCard(g, move) {
   const p = taskProgress(g);
   const tasks = store.list('task').filter((t) => t.goalId === g.id).sort((a, b) => Number(a.done) - Number(b.done) || (a.prazo || '9').localeCompare(b.prazo || '9'));
   return h(
@@ -24,7 +24,7 @@ function goalCard(g) {
       'div',
       { class: 'goal-head' },
       h('h3', {}, g.titulo),
-      h('button', { class: 'btn ghost small', onclick: () => goalForm(g), 'aria-label': `Editar meta ${g.titulo}` }, 'Editar'),
+      h('div', { class: 'goal-actions' }, move, h('button', { class: 'btn ghost small', onclick: () => goalForm(g), 'aria-label': `Editar meta ${g.titulo}` }, 'Editar')),
     ),
     g.medida ? h('p', { class: 'muted' }, `Medida: ${g.medida}`) : null,
     deadline(g.prazo),
@@ -51,6 +51,12 @@ function goalCard(g) {
 
 export function render(root) {
   const goals = store.list('goal');
+  const moveGoal = (group, index, delta) => {
+    const next = [...group]; const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    next.forEach((item, i) => store.save('goal', { ...item, ordem: i + 1 }, item.id));
+  };
   const loose = store.list('task').filter((t) => !t.goalId || !goals.some((g) => g.id === t.goalId));
 
   const filters = h(
@@ -65,9 +71,9 @@ export function render(root) {
     .map((c) => {
       const gs = goals
         .filter((g) => g.cat === c.id)
-        .sort((a, b) => (a.prazo || '9999').localeCompare(b.prazo || '9999') || a.titulo.localeCompare(b.titulo, 'pt-BR'));
+        .sort((a, b) => (Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999)) || (a.prazo || '9999').localeCompare(b.prazo || '9999') || a.titulo.localeCompare(b.titulo, 'pt-BR'));
       if (!gs.length) return null;
-      return h('section', { class: 'cat-block', vars: { '--tint': `var(--c-${c.id})` } }, h('h2', {}, c.nome), h('div', { class: 'goal-list' }, gs.map(goalCard)));
+      return h('section', { class: 'cat-block', vars: { '--tint': `var(--c-${c.id})` } }, h('h2', {}, c.nome), h('div', { class: 'goal-list' }, gs.map((goal, index) => goalCard(goal, h('div', { class: 'goal-order' }, h('button', { class: 'btn ghost small', disabled: index === 0, title: 'Mover para cima', onclick: () => moveGoal(gs, index, -1) }, '↑'), h('button', { class: 'btn ghost small', disabled: index === gs.length - 1, title: 'Mover para baixo', onclick: () => moveGoal(gs, index, 1) }, '↓'))))));
     })
     .filter(Boolean);
 
