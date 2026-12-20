@@ -143,6 +143,7 @@ export async function enable() {
   });
   if (!response.ok) {
     serverPushReady = false;
+    pushPreparation = null;
     start();
     throw new Error('A inscrição foi criada no aparelho, mas não pôde ser salva no servidor.');
   }
