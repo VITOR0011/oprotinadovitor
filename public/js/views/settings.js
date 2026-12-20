@@ -48,7 +48,6 @@ export function render(root) {
     h('button', { class: 'btn', type: 'submit' }, 'Salvar princípios'),
   );
 
-  const permission = notifications.status();
   const pushState = h('p', { class: 'hint', role: 'status' }, 'Verificando este aparelho…');
   const enablePush = h('button', { class: 'btn primary', onclick: async () => {
     enablePush.disabled = true;
