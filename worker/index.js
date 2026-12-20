@@ -138,6 +138,151 @@ async function sync(request, env) {
 }
 
 
+// ---------- notificações push (inclusive com o Rotinas fechado) ----------
+const b64url = (bytes) => {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const unb64url = (s) => {
+  const raw = String(s || '').replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(raw + '='.repeat((4 - raw.length % 4) % 4)), (c) => c.charCodeAt(0));
+};
+const joinBytes = (...parts) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let offset = 0;
+  for (const p of parts) { out.set(p, offset); offset += p.length; }
+  return out;
+};
+async function hmac256(keyBytes, data) {
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, data));
+}
+async function hkdfExtract(salt, ikm) {
+  return hmac256(salt, ikm);
+}
+async function hkdfExpand(prk, info, length) {
+  let previous = new Uint8Array(0), output = new Uint8Array(0), counter = 1;
+  while (output.length < length) {
+    previous = await hmac256(prk, joinBytes(previous, info, Uint8Array.of(counter++)));
+    output = joinBytes(output, previous);
+  }
+  return output.slice(0, length);
+}
+async function vapidKeys(env) {
+  if (!env.VAPID_PRIVATE_JWK) throw new Error('Chave VAPID não configurada.');
+  const jwk = JSON.parse(env.VAPID_PRIVATE_JWK);
+  if (jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.d || !jwk.x || !jwk.y) throw new Error('Chave VAPID inválida.');
+  const privateKey = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const publicBytes = joinBytes(Uint8Array.of(4), unb64url(jwk.x), unb64url(jwk.y));
+  return { privateKey, publicBytes, publicKey: b64url(publicBytes) };
+}
+async function vapidToken(env, audience, keys) {
+  const head = b64url(ENC.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const body = b64url(ENC.encode(JSON.stringify({ aud: audience, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://rotinas.site' })));
+  const input = head + '.' + body;
+  const signature = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keys.privateKey, ENC.encode(input)));
+  return input + '.' + b64url(signature);
+}
+async function encryptPush(subscription, payload) {
+  const clientPublic = unb64url(subscription.p256dh);
+  const authSecret = unb64url(subscription.auth);
+  if (clientPublic.length !== 65 || authSecret.length !== 16) throw new Error('Chaves da inscrição inválidas.');
+  const clientKey = await crypto.subtle.importKey('raw', clientPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const serverPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const serverPublic = new Uint8Array(await crypto.subtle.exportKey('raw', serverPair.publicKey));
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: clientKey }, serverPair.privateKey, 256));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const keyPrk = await hkdfExtract(authSecret, shared);
+  const info = joinBytes(ENC.encode('WebPush: info\0'), clientPublic, serverPublic);
+  const ikm = await hkdfExpand(keyPrk, info, 32);
+  const prk = await hkdfExtract(salt, ikm);
+  const cek = await hkdfExpand(prk, ENC.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdfExpand(prk, ENC.encode('Content-Encoding: nonce\0'), 12);
+  const aesKey = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['encrypt']);
+  const plaintext = joinBytes(ENC.encode(JSON.stringify(payload)), Uint8Array.of(2));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, tagLength: 128 }, aesKey, plaintext));
+  return joinBytes(salt, Uint8Array.of(0, 0, 16, 0), Uint8Array.of(serverPublic.length), serverPublic, ciphertext);
+}
+async function sendWebPush(env, subscription, payload, keys) {
+  const endpoint = new URL(subscription.endpoint);
+  if (endpoint.protocol !== 'https:') throw new Error('Endpoint de notificação inválido.');
+  const token = await vapidToken(env, endpoint.origin, keys);
+  const body = await encryptPush(subscription, payload);
+  return fetch(endpoint.href, {
+    method: 'POST',
+    headers: {
+      Authorization: 'vapid t=' + token + ', k=' + keys.publicKey,
+      TTL: '86400',
+      Urgency: 'normal',
+      'Content-Type': 'application/octet-stream',
+      'Content-Encoding': 'aes128gcm',
+    },
+    body,
+  });
+}
+async function ensurePushTables(env) {
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS push_subscriptions (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS push_sent (reminder_key TEXT PRIMARY KEY, sent_at INTEGER NOT NULL)'),
+  ]);
+}
+function localClock(now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bahia', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now).map((p) => [p.type, p.value]));
+  const date = parts.year + '-' + parts.month + '-' + parts.day;
+  return { date, time: parts.hour + ':' + parts.minute, minute: Number(parts.hour) * 60 + Number(parts.minute), weekday: (new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7 };
+}
+function dueNow(time, minute) {
+  if (!/^\d{2}:\d{2}$/.test(time || '')) return false;
+  const [h, m] = time.split(':').map(Number);
+  const elapsed = minute - (h * 60 + m);
+  return elapsed >= 0 && elapsed <= 2;
+}
+async function sendDueReminders(env) {
+  await ensurePushTables(env);
+  const subscriptions = (await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions').all()).results || [];
+  if (!subscriptions.length) return;
+  const clock = localClock(new Date());
+  const rows = (await env.DB.prepare("SELECT id, type, data FROM records WHERE deleted = 0 AND type IN ('habit','task','evento','bloco')").all()).results || [];
+  const due = [];
+  for (const row of rows) {
+    let d;
+    try { d = JSON.parse(row.data); } catch { continue; }
+    if (row.type === 'habit' && d.hora && (d.days ?? [0,1,2,3,4,5,6]).includes(clock.weekday) && dueNow(d.hora, clock.minute)) {
+      due.push({ id: row.id, time: d.hora, title: d.nome || 'Hábito', body: 'Está na hora do seu hábito.', url: '/#/hoje' });
+    } else if (row.type === 'task' && !d.done && d.prazo === clock.date && d.hora && dueNow(d.hora, clock.minute)) {
+      due.push({ id: row.id, time: d.hora, title: d.titulo || 'Tarefa', body: 'Sua tarefa está agendada para agora.', url: '/#/hoje' });
+    } else if (row.type === 'evento' && d.data === clock.date && d.hora && dueNow(d.hora, clock.minute)) {
+      due.push({ id: row.id, time: d.hora, title: d.titulo || 'Compromisso', body: 'Você tem um compromisso agora.', url: '/#/calendario' });
+    } else if (row.type === 'bloco' && d.inicio && (d.days ?? []).includes(clock.weekday) && dueNow(d.inicio, clock.minute)) {
+      due.push({ id: row.id, time: d.inicio, title: d.nome || 'Atividade', body: 'Um bloco da sua rotina está começando.', url: '/#/semana' });
+    }
+  }
+  if (!due.length) return;
+  const keys = await vapidKeys(env);
+  for (const item of due) {
+    const reminderKey = item.id + '|' + clock.date + '|' + item.time;
+    const claim = await env.DB.prepare('INSERT OR IGNORE INTO push_sent (reminder_key, sent_at) VALUES (?1, ?2)').bind(reminderKey, Date.now()).run();
+    if (!(claim.meta?.changes > 0)) continue;
+    let delivered = false;
+    for (const sub of subscriptions) {
+      try {
+        const response = await sendWebPush(env, sub, { title: item.title, body: item.body, url: item.url }, keys);
+        if (response.ok) delivered = true;
+        else if (response.status === 404 || response.status === 410) {
+          await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(sub.endpoint).run();
+        }
+      } catch (error) {
+        console.error('Falha ao enviar notificação push:', error);
+      }
+    }
+    if (!delivered) await env.DB.prepare('DELETE FROM push_sent WHERE reminder_key = ?1').bind(reminderKey).run();
+  }
+}
+
 // ---------- feed de calendário (.ics) ----------
 const icsToken = async (env) => [...(await hmac(env.SESSION_SECRET, 'ics'))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 const icsEsc = (t) => String(t ?? '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (c) => '\\' + c);
@@ -265,6 +410,32 @@ async function handleApi(request, env, url) {
 
   if (!(await validToken(env, getCookie(request, COOKIE)))) return json({ error: 'Não autenticado.' }, 401);
 
+  if (path === '/api/push/key' && request.method === 'GET') {
+    try { return json({ key: (await vapidKeys(env)).publicKey }); }
+    catch { return json({ error: 'Notificações em segundo plano ainda não estão configuradas.' }, 501); }
+  }
+  if (path === '/api/push/subscribe' && isPost) {
+    let sub;
+    try { sub = await request.json(); } catch { return json({ error: 'Inscrição inválida.' }, 400); }
+    const endpoint = String(sub?.endpoint || '');
+    const p256dh = String(sub?.keys?.p256dh || '');
+    const auth = String(sub?.keys?.auth || '');
+    if (!endpoint.startsWith('https://') || endpoint.length > 2000 || !p256dh || !auth) return json({ error: 'Dados da inscrição incompletos.' }, 400);
+    await ensurePushTables(env);
+    const now = Date.now();
+    await env.DB.prepare('INSERT INTO push_subscriptions (endpoint, p256dh, auth, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT(endpoint) DO UPDATE SET p256dh = ?2, auth = ?3, updated_at = ?4').bind(endpoint, p256dh, auth, now).run();
+    return json({ ok: true });
+  }
+  if (path === '/api/push/unsubscribe' && isPost) {
+    let body;
+    try { body = await request.json(); } catch { return json({ error: 'Pedido inválido.' }, 400); }
+    const endpoint = String(body?.endpoint || '');
+    if (endpoint) {
+      await ensurePushTables(env);
+      await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(endpoint).run();
+    }
+    return json({ ok: true });
+  }
   if (path === '/api/session' && request.method === 'GET') return json({ ok: true });
   if (path === '/api/sync' && isPost) return sync(request, env);
   if (path === '/api/ocr' && isPost) return ocr(request, env);
@@ -273,6 +444,9 @@ async function handleApi(request, env, url) {
 }
 
 export default {
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(sendDueReminders(env).catch((error) => console.error('Erro no agendador de notificações:', error)));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
