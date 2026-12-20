@@ -159,7 +159,7 @@ export function render(root) {
       h('button', { class: 'grow linklike', onclick: () => taskForm(t) }, t.titulo),
       t.hora ? h('span', { class: 'time' }, t.hora) : null,
       chip(t.cat),
-      !t.hora ? h('div', { class: 'task-actions' }, h('button', { class: 'btn ghost small', disabled: untimedTasks.findIndex((x) => x.id === t.id) === 0, title: 'Mover para cima', onclick: () => moveUntimedTask(t, -1) }, '↑'), h('button', { class: 'btn ghost small', disabled: untimedTasks.findIndex((x) => x.id === t.id) === untimedTasks.length - 1, title: 'Mover para baixo', onclick: () => moveUntimedTask(t, 1) }, '↓')) : null,
+      !t.hora && untimedTasks.length > 1 ? h('div', { class: 'task-actions' }, h('button', { class: 'btn ghost small', disabled: untimedTasks.findIndex((x) => x.id === t.id) === 0, title: 'Mover para cima', onclick: () => moveUntimedTask(t, -1) }, '↑'), h('button', { class: 'btn ghost small', disabled: untimedTasks.findIndex((x) => x.id === t.id) === untimedTasks.length - 1, title: 'Mover para baixo', onclick: () => moveUntimedTask(t, 1) }, '↓')) : null,
     ),
   );
 
