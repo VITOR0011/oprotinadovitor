@@ -124,7 +124,7 @@ export function render(root) {
     .sort((a, b) => (toMin(a.hora) ?? 1440) - (toMin(b.hora) ?? 1440));
 
   const habitRows = habits.map((x) => {
-    const done = isDone(x.id, today);
+    const done = isDone(x.id, day);
     return h(
       'li',
       { class: 'row' + (done ? ' is-done' : '') },
@@ -133,7 +133,8 @@ export function render(root) {
         checked: done,
         label: x.nome,
         cat: x.cat,
-        onToggle: (v) => store.save('log', { habitId: x.id, date: day, done: v }, habitLogId(x.id, today)),
+        disabled: day > today,
+        onToggle: (v) => store.save('log', { habitId: x.id, date: day, done: v }, habitLogId(x.id, day)),
       }),
       h('span', { class: 'grow' }, x.nome),
       x.hora ? h('span', { class: 'time' }, x.hora) : null,
@@ -259,7 +260,7 @@ export function render(root) {
       h('div', { class: 'head-actions' }, h('a', { class: 'btn small', href: '#/inicio' }, 'Visão geral'), h('a', { class: 'btn small', href: '#/calendario' }, 'Calendário')),
     ),
     hero,
-    sessionList ? h('section', { class: 'block' }, h('h2', {}, 'Sessões de hoje'), sessionList) : null,
+    sessionList ? h('section', { class: 'block' }, h('h2', {}, 'Sessões de estudo'), sessionList) : null,
     h('div', { class: 'cols' }, sheet, h('div', { class: 'stack' }, agenda, sleep)),
     rules,
   );
