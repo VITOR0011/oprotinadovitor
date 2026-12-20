@@ -4,7 +4,7 @@ import { catOptions } from '../cats.js';
 import { ymd } from '../util.js';
 import { parseNotebook, diaNome } from '../parse.js';
 
-let state = { items: [], ref: ymd() };
+let state = { items: [], ref: ymd(), file: null, rot: 0, status: '' };
 
 function loadImage(file, rot) {
   return new Promise((ok, fail) => {
@@ -25,22 +25,27 @@ function loadImage(file, rot) {
       ok(c.toDataURL('image/jpeg', 0.82));
     };
     img.onerror = () => fail(new Error('Não consegui abrir a foto.'));
-    img.src = URL.createObjectURL(file);
+    const fr = new FileReader();
+    fr.onload = () => (img.src = fr.result);
+    fr.onerror = () => fail(new Error('Não consegui abrir a foto.'));
+    fr.readAsDataURL(file);
   });
 }
 
 export function render(root) {
-  let file = null;
-  let rot = 0;
   const preview = h('img', { class: 'photo-preview', alt: 'Foto do caderno', hidden: true });
-  const status = h('p', { class: 'muted' });
+  const status = h('p', { class: 'muted' }, state.status);
   const reviewBox = h('div', {});
   const refIn = h('input', { type: 'date', value: state.ref, onchange: (e) => (state.ref = e.target.value || ymd()) });
 
   const showPreview = async () => {
-    if (!file) return;
-    preview.src = await loadImage(file, rot);
-    preview.hidden = false;
+    if (!state.file) return;
+    try {
+      preview.src = await loadImage(state.file, state.rot);
+      preview.hidden = false;
+    } catch (e) {
+      status.textContent = e.message;
+    }
   };
 
   const paintReview = () => {
@@ -88,16 +93,16 @@ export function render(root) {
       .filter((i) => i && i.nome !== '' )
       .map((i) => ({ on: true, titulo: String(i.titulo ?? i.nome ?? '').slice(0, 120), cat: i.cat || 'pessoal', prazo: i.prazo ?? i.data ?? state.ref, hora: i.hora ?? i.inicio ?? '', fim: i.fim ?? '' }))
       .filter((i) => i.titulo);
-    status.textContent = state.items.length ? `${state.items.length} itens encontrados.` : 'Nada reconhecido.';
+    status.textContent = state.status = state.items.length ? `${state.items.length} itens encontrados.` : 'Nada reconhecido.';
     paintReview();
   };
 
   const readPhoto = async (btn) => {
-    if (!file) return toast('Escolha uma foto primeiro.');
+    if (!state.file) return toast('Escolha uma foto primeiro.');
     btn.disabled = true;
     status.textContent = 'Lendo o caderno. Pode levar até 30 segundos.';
     try {
-      const image = await loadImage(file, rot);
+      const image = await loadImage(state.file, state.rot);
       const res = await fetch('/api/ocr', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-requested-with': 'painel' }, body: JSON.stringify({ image, hoje: state.ref }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'Falha ao ler a foto.');
@@ -114,13 +119,14 @@ export function render(root) {
     accept: 'image/*',
     hidden: true,
     onchange: async (e) => {
-      file = e.target.files[0] || null;
-      rot = 0;
+      state.file = e.target.files[0] || null;
+      state.rot = 0;
+      status.textContent = state.file ? `Foto escolhida (${Math.round(state.file.size / 1024)} KB).` : '';
       await showPreview();
     },
   });
   const rotate = (d) => async () => {
-    rot = (rot + d + 360) % 360;
+    state.rot = (state.rot + d + 360) % 360;
     await showPreview();
   };
 
@@ -148,4 +154,5 @@ export function render(root) {
     h('section', { class: 'block' }, reviewBox),
   );
   paintReview();
+  showPreview();
 }
