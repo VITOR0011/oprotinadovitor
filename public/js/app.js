@@ -8,6 +8,7 @@ import * as dashboard from './views/dashboard.js';
 import * as goals from './views/goals.js';
 import * as habits from './views/habits.js';
 import * as study from './views/study.js';
+import * as central from './views/central.js';
 import * as olympiads from './views/olympiads.js';
 import * as week from './views/week.js';
 import * as calendar from './views/calendar.js';
@@ -23,6 +24,7 @@ const ROUTES = [
   ['metas', 'Metas', goals, true],
   ['habitos', 'Hábitos', habits, true],
   ['estudo', 'Estudo', study, true],
+  ['central', 'Central', central, true],
   ['olimpiadas', 'Olimpíadas', olympiads],
   ['semana', 'Semana', week],
   ['calendario', 'Calendário', calendar],
@@ -101,8 +103,8 @@ function showApp() {
   paintStatus();
 
   main = h('main', { id: 'main', tabindex: '-1' });
-  const bottomIds = new Set(['inicio', 'hoje', 'habitos', 'estudo']);
-  const bottomLinks = [['inicio', 'Início'], ['hoje', 'Hoje'], ['habitos', 'Hábitos'], ['estudo', 'Estudo']].map(([id, label]) => h('a', { href: `#/${id}`, 'data-route': id }, label));
+  const bottomIds = new Set(['inicio', 'hoje', 'habitos', 'central']);
+  const bottomLinks = [['inicio', 'Início'], ['hoje', 'Hoje'], ['habitos', 'Hábitos'], ['central', 'Central']].map(([id, label]) => h('a', { href: `#/${id}`, 'data-route': id }, label));
   const more = h(
     'details',
     { class: 'more' },
