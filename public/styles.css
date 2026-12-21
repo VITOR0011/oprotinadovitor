@@ -1991,3 +1991,37 @@ dialog.sheet .actions .btn { min-width: 108px; }
   .habit-card .bubble { width: 22px; height: 22px; }
   .today-habit-list .row { grid-template-columns: 32px 28px minmax(0,1fr) auto; gap: 6px; }
 }
+
+
+/* Navegação da agenda: controles independentes, sem sobreposição em telas estreitas. */
+.agenda-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.agenda-head > h2 { margin: 0; }
+.agenda-nav {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.agenda-nav > * { min-width: 0; }
+.agenda-nav > .grow {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.agenda-nav > .btn {
+  min-width: 44px;
+  min-height: 42px;
+  padding-inline: 10px;
+}
+@media (max-width: 420px) {
+  .agenda-nav {
+    grid-template-columns: 42px minmax(0, 1fr) 42px 64px;
+    gap: 6px;
+  }
+  .agenda-nav > .btn { padding-inline: 6px; }
+}
