@@ -100,6 +100,9 @@ export function render(root) {
     const current = timer();
     if (!current.active || !current.running) return;
     const now = Date.now();
+    if (current.mode === 'countdown' && timerRemainingMs(current, now) <= 0) {
+      return finishTimer(current.plannedMs, current.startedAt + current.plannedMs);
+    }
     store.save('settings', {
       ...current, running: false, runStartedAt: null,
       elapsedMs: timerElapsedMs(current, now),
