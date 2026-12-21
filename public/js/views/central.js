@@ -316,6 +316,11 @@ function openChannelEditor(item = null) {
     h('span', { class: 'field-label' }, label), control, hint ? h('span', { class: 'hint' }, hint) : null);
   const save = () => {
     const href = validYouTubeChannelUrl(url.value);
+    const currentChannels = store.list('youtube_channel').filter((channel) => channel.area === 'espiritual');
+    if (!item && currentChannels.length >= 12) {
+      toast('Você já está acompanhando 12 canais. Remova um antes de adicionar outro.');
+      return;
+    }
     if (!href) {
       url.focus();
       toast('Cole o link de um canal do YouTube (por exemplo, youtube.com/@nome).');
@@ -336,7 +341,7 @@ function openChannelEditor(item = null) {
       h('h2', {}, item ? 'Editar canal' : 'Adicionar canal do YouTube'),
     ),
     field('Nome para exibição (opcional)', title, 'Se ficar vazio, será usado o nome informado pelo próprio YouTube.'),
-    field('Link do canal', url, 'Aceita links youtube.com/@canal ou youtube.com/channel/UC… .'),
+    field('Link do canal', url, 'Aceita links youtube.com/@canal ou youtube.com/channel/UC… . Você pode acompanhar até 12 canais.'),
     h('div', { class: 'actions' },
       item ? elButton('Apagar canal', () => {
         if (confirm('Remover este canal da sua lista?')) {
