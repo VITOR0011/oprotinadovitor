@@ -170,18 +170,20 @@ export function render(root) {
     ),
   );
 
-  const group = (label, ...items) => [h('p', { class: 'settings-group-label' }, label), ...items];
+  const group = (label, items, single = false) => h('section', { class: 'settings-group' + (single ? ' settings-group-single' : '') },
+    h('h2', { class: 'settings-group-label' }, label),
+    h('div', { class: 'settings-group-grid' }, items),
+  );
   mount(root,
-    h('header', { class: 'page-head' },
-      h('h1', {}, 'Configurações'),
-      h('p', { class: 'muted' }, 'Preferências, lembretes e manutenção dos seus dados.'),
+    h('header', { class: 'page-head settings-page-head' },
+      h('div', {}, h('h1', {}, 'Configurações'), h('p', { class: 'muted' }, 'Preferências, lembretes e manutenção dos seus dados.')),
     ),
     h('div', { class: 'settings-layout' },
-      ...group('ROTINA E ESTUDO', preferences, rules),
-      ...group('LEMBRETES', reminder),
-      ...group('DADOS E SINCRONIZAÇÃO', sync, calendar, backup),
-      ...group('CONTA', account),
+      group('Rotina e estudo', [preferences, rules]),
+      group('Lembretes', [reminder], true),
+      group('Dados e sincronização', [sync, calendar, backup]),
+      group('Conta', [account], true),
     ),
-    h('p', { class: 'muted small-text' }, 'Precisa de ajuda? ', h('a', { href: '#/tutorial' }, 'Abra o tutorial do Rotinas.')),
+    h('p', { class: 'muted small-text settings-help' }, 'Precisa de ajuda? ', h('a', { href: '#/tutorial' }, 'Abra o tutorial do Rotinas.')),
   );
 }
