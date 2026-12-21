@@ -245,7 +245,7 @@ export function render(root) {
         onToggle: (v) => store.save('log', { habitId: x.id, date: day, done: v }, habitLogId(x.id, day)),
       }),
       h('span', { class: 'grow' }, x.nome),
-      x.hora ? h('span', { class: 'time' }, x.hora) : null,
+      x.hora ? h('span', { class: 'time' }, x.fim ? x.hora + '–' + x.fim : x.hora) : x.fim ? h('span', { class: 'time' }, 'até ' + x.fim) : null,
     );
   });
   const untimedTasks = tasks.filter((t) => !t.hora);
@@ -256,7 +256,7 @@ export function render(root) {
       !t.hora ? dragHandle('Reordenar tarefa ' + t.titulo) : null,
       bubble({ id: t.id, checked: !!t.done, label: t.titulo, cat: t.cat, onToggle: (v) => store.patch(t.id, { done: v }) }),
       h('button', { class: 'grow linklike', onclick: () => taskForm(t) }, t.titulo),
-      t.hora ? h('span', { class: 'time' }, t.hora) : null,
+      t.hora ? h('span', { class: 'time' }, t.fim ? t.hora + '–' + t.fim : t.hora) : t.fim ? h('span', { class: 'time' }, 'até ' + t.fim) : null,
       chip(t.cat),
       
     ),
