@@ -3179,3 +3179,25 @@ input:hover, select:hover, textarea:hover { border-color: var(--line-strong); }
   .today-plan-list .row { display: grid; grid-template-columns: 36px minmax(0,1fr) auto; gap: 8px; }
   .today-plan-list .row .chip { grid-column: 2 / -1; justify-self: start; }
 }
+
+/* Visão geral enxuta */
+.home-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 16px; }
+.home-side { display: grid; gap: 16px; min-width: 0; }
+.home-panel { min-width: 0; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; margin-bottom: 0; }
+.home-panel .block-head { align-items: center; margin-bottom: 10px; }
+.home-panel .block-head h2 { margin: 0; font-size: 1.1rem; }
+.home-progress { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.home-study { display: block; margin: 4px 0 10px; font-size: clamp(2.2rem, 5vw, 3rem); line-height: 1.05; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+main > .home-panel { margin-top: 0; }
+@media (max-width: 820px) {
+  .home-grid { grid-template-columns: minmax(0, 1fr); }
+  .home-panel { padding: 16px; }
+}
+
+/* Configurações: cartões com a mesma altura e texto sem corte */
+.settings-group-grid { align-items: stretch; }
+.settings-group-grid > .settings-panel { height: 100%; }
+.settings-panel textarea { min-height: 180px; width: 100%; resize: vertical; }
+.settings-panel .hint, .settings-panel .settings-help { max-width: none; }
+.settings-panel > p { max-width: 72ch; }
+.settings-layout { width: 100%; max-width: none; }

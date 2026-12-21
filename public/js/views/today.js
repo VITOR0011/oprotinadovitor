@@ -325,6 +325,7 @@ export function render(root) {
         h('button', { class: 'btn small', 'aria-label': 'Dia anterior', onclick: () => go(-1) }, '‹'),
         h('button', { class: 'btn small', disabled: isToday, onclick: () => go(0) }, 'Hoje'),
         h('button', { class: 'btn small', 'aria-label': 'Próximo dia', onclick: () => go(1) }, '›'),
+        h('a', { class: 'btn small', href: '#/semana' }, 'Semana'),
         h('a', { class: 'btn small', href: '#/caderno' }, 'Importar caderno'),
       ),
     ),
