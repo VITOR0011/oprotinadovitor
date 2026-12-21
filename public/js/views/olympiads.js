@@ -1,4 +1,4 @@
-import { h, mount, chip, empty } from '../ui.js';
+import { h, mount, chip, empty, sortable, dragHandle } from '../ui.js';
 import * as store from '../store.js';
 import { ymd, parseYmd, fmtDate } from '../util.js';
 import { olimpForm, ESTUDO } from '../forms.js';
@@ -15,12 +15,6 @@ function when(s, label) {
 export function render(root) {
   const list = store.list('olimp').sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99) || a.nome.localeCompare(b.nome, 'pt-BR'));
   const estudando = list.filter((o) => o.estudo === 'andamento');
-  const moveOlympiad = (item, delta) => {
-    const index = list.findIndex((x) => x.id === item.id); const target = index + delta;
-    if (target < 0 || target >= list.length) return;
-    const next = [...list]; [next[index], next[target]] = [next[target], next[index]];
-    next.forEach((x, i) => store.save('olimp', { ...x, ordem: i + 1 }, x.id));
-  };
 
   mount(
     root,
@@ -38,7 +32,8 @@ export function render(root) {
           list.map((o) =>
             h(
               'li',
-              { class: 'olimp' + (o.estudo === 'feito' ? ' is-done' : '') },
+              { class: 'olimp' + (o.estudo === 'feito' ? ' is-done' : ''), 'data-sort-item': '', 'data-sort-id': o.id },
+              dragHandle('Reordenar olimpíada ' + o.nome),
               h('span', { class: 'ordem', 'aria-hidden': 'true' }, String(o.ordem ?? '')),
               h(
                 'div',
@@ -57,10 +52,19 @@ export function render(root) {
                 },
                 ESTUDO.map(([v, t]) => h('option', { value: v }, t)),
               ),
-              h('div', { class: 'olimp-actions' }, h('button', { class: 'btn ghost small', disabled: list.indexOf(o) === 0, title: 'Mover para cima', onclick: () => moveOlympiad(o, -1) }, '↑'), h('button', { class: 'btn ghost small', disabled: list.indexOf(o) === list.length - 1, title: 'Mover para baixo', onclick: () => moveOlympiad(o, 1) }, '↓'), h('button', { class: 'btn ghost small', onclick: () => olimpForm(o), 'aria-label': `Editar ${o.nome}` }, 'Editar')),
+              h('div', { class: 'olimp-actions' }, h('button', { class: 'btn ghost small', onclick: () => olimpForm(o), 'aria-label': `Editar ${o.nome}` }, 'Editar')),
             ),
           ),
         )
       : empty('Nenhuma olimpíada cadastrada.', h('button', { class: 'btn primary', onclick: () => olimpForm() }, 'Adicionar')),
   );
+  const listElement = root.querySelector('.olimp-list');
+  if (listElement) sortable(listElement, (ids) => {
+    const records = new Map(list.map((item) => [item.id, item]));
+    ids.forEach((id, index) => {
+      const item = records.get(id);
+      if (item) store.save('olimp', { ...item, ordem: index + 1 }, id);
+    });
+    render(root);
+  });
 }
