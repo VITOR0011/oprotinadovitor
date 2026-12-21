@@ -40,8 +40,15 @@ function horaLabel(item) {
 
 export function render(root) {
   const preview = h('div', { class: 'notebook-photo-grid' });
-  const status = h('p', { class: 'muted', role: 'status' }, state.status);
+  const status = h('p', { class: 'muted', role: 'status', 'aria-live': 'polite' }, state.status);
   const reviewBox = h('div', {});
+  let readBtn = null;
+
+  const updateReadButton = () => {
+    if (!readBtn) return;
+    readBtn.disabled = state.photos.length === 0;
+    readBtn.textContent = state.photos.length > 1 ? 'Analisar ' + state.photos.length + ' fotos' : 'Analisar foto';
+  };
   const refIn = h('input', { type: 'date', value: state.ref, onchange: (e) => (state.ref = e.target.value || ymd()) });
 
   const paintPhotos = () => {
@@ -82,6 +89,7 @@ export function render(root) {
   const removePhoto = (index) => {
     state.photos.splice(index, 1);
     paintPhotos();
+    updateReadButton();
     status.textContent = state.photos.length
       ? state.photos.length + (state.photos.length === 1 ? ' foto selecionada.' : ' fotos selecionadas.')
       : 'Nenhuma foto selecionada.';
@@ -95,6 +103,7 @@ export function render(root) {
     state.items = [];
     reviewBox.replaceChildren();
     paintPhotos();
+    updateReadButton();
     if (selected.length > remaining) {
       toast('O limite é de 4 fotos por leitura. As primeiras 4 foram mantidas.');
     }
@@ -208,6 +217,7 @@ export function render(root) {
   const readPhoto = async (btn) => {
     if (!state.photos.length) return toast('Escolha pelo menos uma foto.');
     btn.disabled = true;
+    btn.textContent = 'Preparando fotos…';
     status.textContent = 'Preparando ' + state.photos.length + (state.photos.length === 1 ? ' foto' : ' fotos') + ' e comparando com seus hábitos cadastrados…';
     try {
       const images = await Promise.all(state.photos.map((photo) => loadImage(photo.file, photo.rot)));
@@ -220,7 +230,7 @@ export function render(root) {
         days: Array.isArray(item.days) ? item.days : [0, 1, 2, 3, 4, 5, 6],
         cat: item.cat || 'pessoal',
       }));
-      status.textContent = 'Lendo as ' + images.length + (images.length === 1 ? ' foto' : ' fotos') + ' como partes da mesma página. Pode levar até 45 segundos.';
+      status.textContent = 'Analisando ' + images.length + (images.length === 1 ? ' foto' : ' fotos') + ' em conjunto. Cada imagem será lida e os resultados serão reunidos; isso pode levar um pouco mais.';
       const res = await fetch('/api/ocr', {
         method: 'POST',
         credentials: 'same-origin',
@@ -230,14 +240,16 @@ export function render(root) {
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'Falha ao ler as fotos.');
       setItems(j.items || [], j.pageType || 'dia');
+      if (!j.items?.length) status.textContent = 'A leitura terminou, mas não reconheci atividades. Tente fotos mais nítidas, com boa iluminação e sem cortar os títulos dos dias.';
     } catch (e) {
-      status.textContent = navigator.onLine ? e.message : 'Sem internet. Cole o texto abaixo.';
+      status.textContent = navigator.onLine ? 'Não consegui processar as fotos: ' + (e.message || 'erro desconhecido') : 'Sem internet. Cole o texto abaixo.';
+      toast('Falha na leitura do caderno. Veja o aviso abaixo das fotos.');
     } finally {
-      btn.disabled = false;
+      updateReadButton();
     }
   };
 
-  const readBtn = h('button', { class: 'btn primary', onclick: () => readPhoto(readBtn) }, 'Ler a foto');
+  readBtn = h('button', { class: 'btn primary', disabled: true, onclick: () => readPhoto(readBtn) }, 'Analisar foto');
   const pick = h('input', {
     type: 'file',
     accept: 'image/*',
@@ -277,4 +289,5 @@ export function render(root) {
   );
   paintReview();
   paintPhotos();
+  updateReadButton();
 }
