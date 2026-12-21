@@ -3,7 +3,7 @@ import * as store from '../store.js';
 import { CATS, catOptions } from '../cats.js';
 import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, dow, toMin, sum } from '../util.js';
 import { parseQuick } from '../parse.js';
-import { settings, timer, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
+import { settings, timer, timerElapsedMs, timerRemainingMs, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
 import { taskForm, eventoForm, sessionForm } from '../forms.js';
 
 let viewDay = ymd();
@@ -39,35 +39,126 @@ export function render(root) {
     h('span', { class: 'at', vars: { '--at': pos(S.teto) } }, `teto ${S.teto}h`),
   );
 
-  // ---------- cronômetro ----------
+  // ---------- cronômetro e temporizador ----------
   const clock = h('div', { class: 'clock', 'aria-live': 'off' });
-  const catSel = h('select', { 'aria-label': 'Categoria do estudo' }, CATS.map((c) => h('option', { value: c.id }, c.nome)));
+  const catSel = h('select', { 'aria-label': 'Categoria do estudo' },
+    CATS.map((category) => h('option', { value: category.id }, category.nome)),
+  );
   catSel.value = EFETIVA;
-  const labelIn = h('input', { type: 'text', placeholder: 'O que vai estudar? (opcional)', 'aria-label': 'O que vai estudar', maxlength: 80 });
+  const labelIn = h('input', {
+    type: 'text', placeholder: 'Assunto ou atividade (opcional)',
+    'aria-label': 'Assunto da sessão', maxlength: 80, autocomplete: 'off',
+  });
+  const modeSel = h('select', { 'aria-label': 'Tipo de contagem' },
+    h('option', { value: 'stopwatch' }, 'Cronômetro livre'),
+    h('option', { value: 'countdown' }, 'Temporizador'),
+  );
+  const durationIn = h('input', {
+    type: 'number', min: 1, max: 600, step: 5, value: 50,
+    'aria-label': 'Duração do temporizador em minutos',
+  });
+  const durationField = h('label', { class: 'timer-config-field timer-duration-field', hidden: true },
+    h('span', {}, 'Duração (minutos)'), durationIn,
+  );
+  modeSel.addEventListener('change', () => { durationField.hidden = modeSel.value !== 'countdown'; });
 
-  const start = () => store.save('settings', { running: true, start: Date.now(), cat: catSel.value, label: labelIn.value.trim() }, 'settings:timer');
-  const stop = () => {
-    const now = Date.now();
-    const min = (now - T.start) / 60000;
-    store.save('settings', { running: false }, 'settings:timer');
-    if (min < 1) return toast('Menos de 1 minuto. Não foi salvo.');
-    store.save('session', { date: ymd(new Date(T.start)), start: T.start, end: now, min, cat: T.cat, label: T.label || '' });
-    toast(`Salvo: ${fmtH(min)}`);
+  const saveSession = (activeTimer, elapsedMs, endedAt = Date.now()) => {
+    const minutes = Math.max(0, elapsedMs / 60000);
+    store.save('settings', { active: false, running: false }, 'settings:timer');
+    if (minutes < 1) {
+      toast('Sessão menor que 1 minuto. O cronômetro foi encerrado, mas não entrou na contagem.');
+      return;
+    }
+    store.save('session', {
+      date: ymd(new Date(activeTimer.startedAt)),
+      start: activeTimer.startedAt,
+      end: endedAt,
+      min: minutes,
+      cat: activeTimer.cat,
+      label: activeTimer.label || '',
+      mode: activeTimer.mode || 'stopwatch',
+      plannedMinutes: activeTimer.mode === 'countdown' ? activeTimer.plannedMs / 60000 : null,
+    });
+    toast('Sessão salva: ' + fmtH(minutes) + '.');
   };
-
-  const controls = !isToday ? h('p', { class: 'muted' }, 'O cronômetro só pode ser iniciado ou encerrado no dia atual.') : T.running
-    ? h(
-        'div',
-        { class: 'timer-row running' },
-        h('div', {}, clock, h('p', { class: 'muted' }, `${CATS.find((c) => c.id === T.cat)?.nome ?? ''}${T.label ? `: ${T.label}` : ''}. Começou às ${fmtTime(T.start)}.`)),
-        h('button', { class: 'btn primary big', onclick: stop }, 'Parar e salvar'),
+  const startTimer = () => {
+    const mode = modeSel.value;
+    const plannedMinutes = Number(durationIn.value);
+    if (mode === 'countdown' && (!Number.isFinite(plannedMinutes) || plannedMinutes < 1 || plannedMinutes > 600)) {
+      durationIn.focus();
+      return toast('Defina uma duração entre 1 e 600 minutos.');
+    }
+    const now = Date.now();
+    store.save('settings', {
+      active: true, running: true, mode,
+      startedAt: now, runStartedAt: now, elapsedMs: 0,
+      plannedMs: mode === 'countdown' ? plannedMinutes * 60000 : 0,
+      cat: catSel.value, label: labelIn.value.trim(),
+    }, 'settings:timer');
+  };
+  const pauseTimer = () => {
+    const current = timer();
+    if (!current.active || !current.running) return;
+    const now = Date.now();
+    store.save('settings', {
+      ...current, running: false, runStartedAt: null,
+      elapsedMs: timerElapsedMs(current, now),
+    }, 'settings:timer');
+    toast('Pausado. O tempo acumulado foi mantido.');
+  };
+  const resumeTimer = () => {
+    const current = timer();
+    if (!current.active || current.running) return;
+    store.save('settings', { ...current, running: true, runStartedAt: Date.now() }, 'settings:timer');
+  };
+  const finishTimer = (forcedElapsedMs = null, endedAt = Date.now()) => {
+    const current = timer();
+    if (!current.active) return;
+    const elapsed = forcedElapsedMs == null ? timerElapsedMs(current, endedAt) : forcedElapsedMs;
+    saveSession(current, elapsed, endedAt);
+  };
+  const timerDescription = T.active
+    ? (CATS.find((category) => category.id === T.cat)?.nome ?? 'Estudo')
+      + (T.label ? ' · ' + T.label : '') + ' · iniciado às ' + fmtTime(T.startedAt)
+    : '';
+  const activeControls = T.active
+    ? h('div', { class: 'timer-active' },
+        h('div', { class: 'timer-active-readout' },
+          clock,
+          h('p', { class: 'muted' }, timerDescription),
+          h('p', { class: 'timer-mode-note' },
+            T.mode === 'countdown'
+              ? 'Temporizador · ao chegar a zero, a sessão será salva.'
+              : T.running ? 'Cronômetro em andamento.' : 'Cronômetro pausado.',
+          ),
+        ),
+        h('div', { class: 'timer-active-actions' },
+          T.running
+            ? h('button', { class: 'btn', onclick: pauseTimer }, 'Pausar')
+            : h('button', { class: 'btn primary', onclick: resumeTimer }, 'Continuar'),
+          h('button', { class: 'btn danger', onclick: () => finishTimer() }, 'Finalizar e salvar'),
+        ),
       )
-    : h('div', { class: 'timer-row' }, catSel, labelIn, h('button', { class: 'btn primary big', onclick: start }, 'Iniciar'));
+    : h('div', { class: 'timer-setup' },
+        h('div', { class: 'timer-config-grid' },
+          h('label', { class: 'timer-config-field' }, h('span', {}, 'Categoria'), catSel),
+          h('label', { class: 'timer-config-field' }, h('span', {}, 'O que vai estudar?'), labelIn),
+          h('label', { class: 'timer-config-field' }, h('span', {}, 'Contagem'), modeSel),
+          durationField,
+        ),
+        h('div', { class: 'timer-setup-footer' },
+          h('p', { class: 'muted' }, 'Só o tempo em execução entra na contagem. Você pode pausar sem perder o acumulado.'),
+          h('button', { class: 'btn primary big', onclick: startTimer }, 'Iniciar estudo'),
+        ),
+      );
+  const controls = !isToday
+    ? h('p', { class: 'muted' }, 'O cronômetro pode ser controlado apenas na Folha de hoje.')
+    : activeControls;
 
   const hero = h(
     'section',
     { class: 'hero' },
-    h('h2', { class: 'hero-title' }, 'Horas efetivas do dia'),
+    h('h2', { class: 'hero-title' }, 'Horas de estudo registradas hoje'),
     big,
     h('div', { class: 'ruler-wrap' }, rulerLabels, ruler),
     note,
@@ -88,7 +179,16 @@ export function render(root) {
         : state === 'done'
           ? `Meta de ${S.meta}h batida. Pode parar ou seguir até o teto de ${S.teto}h.`
           : `Faltam ${fmtH(S.meta * 60 - min)} para a meta de ${S.meta}h.`;
-    if (T.running && ymd(new Date(T.start)) === day) clock.textContent = fmtClock(now - T.start);
+    if (T.active && ymd(new Date(T.startedAt)) === day) {
+      const elapsed = timerElapsedMs(T, now);
+      if (T.mode === 'countdown') {
+        const remaining = timerRemainingMs(T, now);
+        clock.textContent = fmtClock(remaining);
+        if (T.running && remaining <= 0) finishTimer(T.plannedMs, T.startedAt + T.plannedMs);
+      } else {
+        clock.textContent = fmtClock(elapsed);
+      }
+    }
   };
   paint();
   const tick = setInterval(paint, 1000);
