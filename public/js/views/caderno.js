@@ -4,7 +4,7 @@ import { catOptions } from '../cats.js';
 import { ymd } from '../util.js';
 import { parseNotebook } from '../parse.js';
 
-let state = { items: [], ref: ymd(), file: null, rot: 0, status: '', pageType: 'dia' };
+let state = { items: [], ref: ymd(), photos: [], status: '', pageType: 'dia' };
 
 function loadImage(file, rot) {
   return new Promise((ok, fail) => {
@@ -39,19 +39,68 @@ function horaLabel(item) {
 }
 
 export function render(root) {
-  const preview = h('img', { class: 'photo-preview', alt: 'Foto do caderno', hidden: true });
+  const preview = h('div', { class: 'notebook-photo-grid' });
   const status = h('p', { class: 'muted', role: 'status' }, state.status);
   const reviewBox = h('div', {});
   const refIn = h('input', { type: 'date', value: state.ref, onchange: (e) => (state.ref = e.target.value || ymd()) });
 
-  const showPreview = async () => {
-    if (!state.file) return;
-    try {
-      preview.src = await loadImage(state.file, state.rot);
-      preview.hidden = false;
-    } catch (e) {
-      status.textContent = e.message;
+  const paintPhotos = () => {
+    const cards = state.photos.map((photo, index) => {
+      const image = h('img', { class: 'photo-preview', alt: 'Foto ' + (index + 1) + ' do caderno' });
+      loadImage(photo.file, photo.rot).then((src) => {
+        if (image.isConnected) image.src = src;
+      }).catch((error) => {
+        if (image.isConnected) image.alt = error.message;
+      });
+      const actions = h('div', { class: 'notebook-photo-actions' },
+        h('span', { class: 'muted small-text' }, 'Foto ' + (index + 1) + ' de ' + state.photos.length),
+        h('button', { class: 'btn small', disabled: index === 0, title: 'Mover para cima', onclick: () => movePhoto(index, -1) }, '↑'),
+        h('button', { class: 'btn small', disabled: index === state.photos.length - 1, title: 'Mover para baixo', onclick: () => movePhoto(index, 1) }, '↓'),
+        h('button', { class: 'btn small', title: 'Girar para a esquerda', onclick: () => rotatePhoto(index, -90) }, 'Girar ↺'),
+        h('button', { class: 'btn small', title: 'Girar para a direita', onclick: () => rotatePhoto(index, 90) }, 'Girar ↻'),
+        h('button', { class: 'btn small danger-text', title: 'Remover foto', onclick: () => removePhoto(index) }, 'Remover'),
+      );
+      return h('article', { class: 'notebook-photo-card' }, image, actions);
+    });
+    preview.replaceChildren(...cards);
+  };
+
+  const movePhoto = (index, direction) => {
+    const target = index + direction;
+    if (target < 0 || target >= state.photos.length) return;
+    [state.photos[index], state.photos[target]] = [state.photos[target], state.photos[index]];
+    paintPhotos();
+  };
+
+  const rotatePhoto = (index, degrees) => {
+    const photo = state.photos[index];
+    if (!photo) return;
+    photo.rot = (photo.rot + degrees + 360) % 360;
+    paintPhotos();
+  };
+
+  const removePhoto = (index) => {
+    state.photos.splice(index, 1);
+    paintPhotos();
+    status.textContent = state.photos.length
+      ? state.photos.length + (state.photos.length === 1 ? ' foto selecionada.' : ' fotos selecionadas.')
+      : 'Nenhuma foto selecionada.';
+  };
+
+  const addPhotos = (files) => {
+    const selected = Array.from(files || []).filter((file) => file && file.type.startsWith('image/'));
+    const remaining = Math.max(0, 4 - state.photos.length);
+    const accepted = selected.slice(0, remaining);
+    state.photos.push(...accepted.map((file) => ({ file, rot: 0 })));
+    state.items = [];
+    reviewBox.replaceChildren();
+    paintPhotos();
+    if (selected.length > remaining) {
+      toast('O limite é de 4 fotos por leitura. As primeiras 4 foram mantidas.');
     }
+    status.textContent = state.photos.length
+      ? state.photos.length + (state.photos.length === 1 ? ' foto selecionada. Você pode adicionar mais.' : ' fotos selecionadas. Você pode adicionar mais.')
+      : 'Escolha pelo menos uma foto.';
   };
 
   const paintReview = () => {
@@ -157,11 +206,13 @@ export function render(root) {
   };
 
   const readPhoto = async (btn) => {
-    if (!state.file) return toast('Escolha uma foto primeiro.');
+    if (!state.photos.length) return toast('Escolha pelo menos uma foto.');
     btn.disabled = true;
-    status.textContent = 'Lendo o caderno e comparando com seus hábitos cadastrados. Pode levar até 30 segundos.';
+    status.textContent = 'Preparando ' + state.photos.length + (state.photos.length === 1 ? ' foto' : ' fotos') + ' e comparando com seus hábitos cadastrados…';
     try {
-      const image = await loadImage(state.file, state.rot);
+      const images = await Promise.all(state.photos.map((photo) => loadImage(photo.file, photo.rot)));
+      const totalSize = images.reduce((sum, image) => sum + image.length, 0);
+      if (totalSize > 10000000) throw new Error('As fotos ficaram grandes demais. Remova uma ou reduza a quantidade de imagens.');
       const habits = store.list('habit').map((item) => ({
         id: item.id,
         nome: item.nome,
@@ -169,14 +220,15 @@ export function render(root) {
         days: Array.isArray(item.days) ? item.days : [0, 1, 2, 3, 4, 5, 6],
         cat: item.cat || 'pessoal',
       }));
+      status.textContent = 'Lendo as ' + images.length + (images.length === 1 ? ' foto' : ' fotos') + ' como partes da mesma página. Pode levar até 45 segundos.';
       const res = await fetch('/api/ocr', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json', 'x-requested-with': 'painel' },
-        body: JSON.stringify({ image, hoje: state.ref, habits }),
+        body: JSON.stringify({ images, hoje: state.ref, habits }),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || 'Falha ao ler a foto.');
+      if (!res.ok) throw new Error(j.error || 'Falha ao ler as fotos.');
       setItems(j.items || [], j.pageType || 'dia');
     } catch (e) {
       status.textContent = navigator.onLine ? e.message : 'Sem internet. Cole o texto abaixo.';
@@ -189,20 +241,13 @@ export function render(root) {
   const pick = h('input', {
     type: 'file',
     accept: 'image/*',
+    multiple: true,
     hidden: true,
-    onchange: async (e) => {
-      state.file = e.target.files[0] || null;
-      state.rot = 0;
-      state.items = [];
-      reviewBox.replaceChildren();
-      status.textContent = state.file ? `Foto escolhida (${Math.round(state.file.size / 1024)} KB).` : '';
-      await showPreview();
+    onchange: (e) => {
+      addPhotos(e.target.files);
+      e.target.value = '';
     },
   });
-  const rotate = (d) => async () => {
-    state.rot = (state.rot + d + 360) % 360;
-    await showPreview();
-  };
 
   const area = h('textarea', { rows: 8, placeholder: 'Sábado - 12/12/2026\n8h-8h30: Questões OBMEP\n9h-10h: algoritmos' });
 
@@ -210,13 +255,13 @@ export function render(root) {
     root,
     h('header', { class: 'page-head' },
       h('h1', {}, 'Caderno'),
-      h('p', { class: 'muted' }, 'Fotografe a rotina de um dia ou a preparação da semana. Os hábitos que já estão cadastrados serão separados das atividades extras para evitar duplicatas.'),
+      h('p', { class: 'muted' }, 'Selecione até 4 fotos da mesma página ou rotina. Você pode adicionar fotos em etapas, reordená-las e girá-las antes da leitura. Os hábitos cadastrados serão separados das atividades extras.'),
     ),
     h(
       'section',
       { class: 'block' },
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Dia de referência (hoje, se a página não tiver data)'), refIn),
-      h('div', { class: 'head-actions' }, h('label', { class: 'btn' }, 'Tirar ou escolher foto', pick), h('button', { class: 'btn', onclick: rotate(-90) }, 'Girar ↺'), h('button', { class: 'btn', onclick: rotate(90) }, 'Girar ↻'), readBtn),
+      h('div', { class: 'head-actions' }, h('label', { class: 'btn' }, 'Adicionar fotos (até 4)', pick), readBtn),
       preview,
       status,
     ),
@@ -231,5 +276,5 @@ export function render(root) {
     h('section', { class: 'block' }, reviewBox),
   );
   paintReview();
-  showPreview();
+  paintPhotos();
 }
