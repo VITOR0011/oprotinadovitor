@@ -63,7 +63,7 @@ export function sortable(container, onChange) {
   const animateLayout = (before) => {
     for (const item of items()) {
       const previous = before.get(item);
-      if (!previous || typeof item.animate !== 'function') continue;
+      if (!previous || item.classList.contains('is-dragging') || typeof item.animate !== 'function') continue;
       const current = item.getBoundingClientRect();
       const deltaY = previous.top - current.top;
       if (Math.abs(deltaY) < 1) continue;
