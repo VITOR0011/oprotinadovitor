@@ -16,13 +16,13 @@ const TABS = [
   ['review', 'Revisões'],
 ];
 const INTRO = {
-  espiritual: 'Reúna referências para a vida espiritual, leituras, formações, orações e registros pessoais.',
-  obmep: 'Centralize preparação para OBMEP e OBM: teoria, listas, provas, soluções, canais e análise de desempenho.',
-  olimp: 'Organize materiais, cronogramas e aprendizados das outras competições que pretende estudar.',
-  escola: 'Guarde conteúdos, aulas, referências, trabalhos e planos para as disciplinas e o vestibular.',
-  ctc: 'Reúna documentos, referências, ideias, tarefas e decisões ligadas ao CTC e aos seus projetos.',
-  corpo: 'Organize referências, rotinas, treinos, metas e observações relacionadas ao cuidado do corpo.',
-  pessoal: 'Um espaço livre para projetos, leituras, interesses e qualquer outra área importante.',
+  espiritual: 'Leituras, formações, orações e reflexões.',
+  obmep: 'Teoria, listas, provas anteriores e análise de erros.',
+  olimp: 'Materiais e cronogramas das outras competições.',
+  escola: 'Conteúdos, aulas, trabalhos e referências.',
+  ctc: 'Documentos, decisões e ideias dos projetos.',
+  corpo: 'Treinos, metas e referências para cuidar do corpo.',
+  pessoal: 'Leituras, projetos e interesses diversos.',
 };
 const TYPE_OPTIONS = [
   ['site', 'Site / artigo'],
@@ -36,7 +36,6 @@ const TYPE_OPTIONS = [
 const TYPE_NAMES = Object.fromEntries(TYPE_OPTIONS);
 
 const byNewest = (a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0);
-const initials = (name) => name.split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase();
 const dateLabel = (value) => {
   if (!value) return 'Sem prazo';
   const d = new Date(value + 'T12:00:00');
@@ -197,37 +196,38 @@ function reviewCard(item) {
   );
 }
 function areaCard(area, items) {
-  const total = items.length;
-  return h('a', { class: 'central-area-card', href: areaUrl(area.id), vars: { '--area-color': 'var(--c-' + area.id + ')' } },
-    h('div', { class: 'central-area-card-head' }, h('span', { class: 'central-area-mark' }, initials(area.nome)), h('span', { class: 'central-area-open' }, 'Abrir →')),
-    h('h3', {}, area.nome),
-    h('p', {}, INTRO[area.id] || 'Organize materiais, anotações, planos e revisões desta área.'),
-    h('div', { class: 'central-area-counts' },
-      h('span', {}, countKind(items, 'material') + ' materiais'),
-      h('span', {}, countKind(items, 'note') + ' anotações'),
-      h('span', {}, countKind(items, 'plan') + ' planos'),
-      total ? h('span', {}, countKind(items, 'review') + ' revisões') : null,
+  const counts = [
+    [countKind(items, 'material'), 'materiais'],
+    [countKind(items, 'note'), 'anotações'],
+    [countKind(items, 'plan'), 'planos'],
+    [countKind(items, 'review'), 'revisões'],
+  ].filter(([n]) => n > 0);
+  const summary = counts.length
+    ? counts.map(([n, label]) => n + ' ' + label).join(' · ')
+    : 'Ainda não há itens salvos';
+  return h('a', {
+    class: 'central-area-card',
+    href: areaUrl(area.id),
+    vars: { '--area-color': 'var(--c-' + area.id + ')' },
+  },
+    h('div', { class: 'central-area-card-main' },
+      h('h3', {}, area.nome),
+      h('p', {}, INTRO[area.id] || 'Materiais, anotações e planos.'),
+      h('span', { class: 'central-area-counts' }, summary),
     ),
+    h('span', { class: 'central-area-arrow', 'aria-hidden': 'true' }, '→'),
   );
 }
-
 function areaIndex(root) {
   const all = store.list('area_item');
   mount(root,
     h('header', { class: 'page-head central-page-head' },
-      h('div', {}, h('p', { class: 'central-kicker' }, 'ORGANIZAÇÃO POR ÁREAS'), h('h1', {}, 'Central'), h('p', { class: 'muted' }, 'Um espaço para reunir referências, organizar planos, registrar ideias e entender seu progresso.')),
-      h('div', { class: 'central-header-actions' }, link('Abrir Estudo', '#/estudo', 'btn'), link('Ver revisão geral', '#/revisao', 'btn')),
+      h('div', {}, h('h1', {}, 'Central'), h('p', { class: 'muted' }, 'Materiais, anotações e planos separados por área.')),
     ),
-    h('section', { class: 'central-intro-panel' },
-      h('div', {}, h('strong', {}, 'Tudo o que você precisa, no lugar certo.'), h('p', { class: 'muted' }, 'Escolha uma área para entrar no seu espaço. Cada uma tem sua própria biblioteca de materiais, bloco de anotações, planos e revisões.')),
-      h('div', { class: 'central-intro-stats' },
-        h('div', {}, h('strong', {}, String(countKind(all, 'material'))), h('span', {}, 'materiais')),
-        h('div', {}, h('strong', {}, String(countKind(all, 'note'))), h('span', {}, 'anotações')),
-        h('div', {}, h('strong', {}, String(countKind(all, 'plan'))), h('span', {}, 'planos')),
-        h('div', {}, h('strong', {}, String(countKind(all, 'review'))), h('span', {}, 'revisões')),
-      ),
+    h('div', { class: 'central-section-heading' },
+      h('h2', {}, 'Áreas'),
+      h('span', { class: 'muted' }, CATS.length + ' áreas'),
     ),
-    h('div', { class: 'central-section-heading' }, h('h2', {}, 'Suas áreas'), h('span', { class: 'muted' }, CATS.length + ' espaços')),
     h('div', { class: 'central-area-grid' }, CATS.map((area) => areaCard(area, all.filter((x) => x.area === area.id)))),
   );
 }
@@ -239,32 +239,47 @@ function itemGrid(items, renderer, emptyText, kind, area) {
 function overview(root, area, items) {
   const plans = items.filter((x) => x.kind === 'plan');
   const openPlans = plans.filter((x) => x.status !== 'done');
-  const recent = items.slice().sort(byNewest).slice(0, 4);
+  const recent = items.slice().sort(byNewest).slice(0, 6);
+  const tabsFor = {
+    material: 'material',
+    note: 'note',
+    plan: 'plan',
+    review: 'review',
+  };
   mount(root,
     h('div', { class: 'central-overview-grid' },
       h('section', { class: 'central-overview-main' },
-        h('article', { class: 'central-welcome-card', vars: { '--area-color': 'var(--c-' + area.id + ')' } },
-          h('p', { class: 'central-kicker' }, 'SEU ESPAÇO'),
-          h('h2', {}, 'Organize a área de ' + area.nome.toLowerCase()),
-          h('p', {}, INTRO[area.id] || 'Reúna materiais, anotações, planos e revisões em um só lugar.'),
-          h('div', { class: 'central-quick-actions' }, addButton('material', area.id), addButton('note', area.id), addButton('plan', area.id)),
+        h('section', { class: 'central-start-panel' },
+          h('div', {}, h('h2', {}, 'Adicionar à área'), h('p', { class: 'muted' }, 'Salve uma referência, registre uma ideia ou organize o próximo passo.')),
+          h('div', { class: 'central-quick-actions' },
+            addButton('material', area.id),
+            addButton('note', area.id),
+            addButton('plan', area.id),
+            addButton('review', area.id),
+          ),
         ),
         h('section', { class: 'central-overview-block' },
-          h('div', { class: 'central-section-heading' }, h('h3', {}, 'Adicionados recentemente'), link('Ver tudo', tabUrl(area.id, 'material'), 'text-link')),
-          recent.length ? h('div', { class: 'central-recent-list' }, recent.map((x) => h('div', { class: 'central-recent-item' }, h('span', { class: 'central-recent-kind' }, KIND_LABELS[x.kind]), h('strong', {}, x.title), h('span', { class: 'muted small-text' }, dateLabel(new Date(x.updatedAt || Date.now()).toISOString().slice(0, 10)))))) : empty('Este espaço ainda está vazio. Comece salvando um material ou uma anotação.', addButton('material', area.id)),
+          h('div', { class: 'central-section-heading' },
+            h('h2', {}, 'Recentes'),
+            link('Ver materiais', tabUrl(area.id, 'material'), 'text-link'),
+          ),
+          recent.length
+            ? h('div', { class: 'central-recent-list' }, recent.map((item) =>
+                h('a', { class: 'central-recent-item', href: tabUrl(area.id, tabsFor[item.kind] || 'overview') },
+                  h('span', { class: 'central-recent-kind' }, KIND_LABELS[item.kind] || 'Item'),
+                  h('strong', {}, item.title),
+                  h('span', { class: 'muted small-text' }, dateLabel(new Date(item.updatedAt || Date.now()).toISOString().slice(0, 10))),
+                ),
+              ))
+            : empty('Esta área ainda está vazia. Adicione o primeiro material ou escreva uma anotação.', addButton('material', area.id)),
         ),
       ),
       h('aside', { class: 'central-overview-side' },
         h('section', { class: 'central-count-panel' },
-          h('h3', {}, 'Visão rápida'),
-          ...[['Materiais', countKind(items, 'material'), 'material'], ['Anotações', countKind(items, 'note'), 'note'], ['Planos em aberto', openPlans.length, 'plan'], ['Revisões', countKind(items, 'review'), 'review']].map(([label, value, kind]) => h('a', { href: tabUrl(area.id, kind), class: 'central-count-row' }, h('span', {}, label), h('strong', {}, String(value)))),
-        ),
-        h('section', { class: 'central-shortcuts-panel' },
-          h('h3', {}, 'Ferramentas do Rotinas'),
-          link('Registro de estudos', '#/estudo', 'central-tool-link'),
-          link('Caderno de erros', '#/estudo', 'central-tool-link'),
-          link('Revisão semanal', '#/revisao', 'central-tool-link'),
-          link('Lista de olimpíadas', '#/olimpiadas', 'central-tool-link'),
+          h('h3', {}, 'Nesta área'),
+          ...[['Materiais', countKind(items, 'material'), 'material'], ['Anotações', countKind(items, 'note'), 'note'], ['Planos em aberto', openPlans.length, 'plan'], ['Revisões', countKind(items, 'review'), 'review']].map(([label, value, kind]) =>
+            h('a', { href: tabUrl(area.id, kind), class: 'central-count-row' }, h('span', {}, label), h('strong', {}, String(value))),
+          ),
         ),
       ),
     ),
@@ -272,10 +287,10 @@ function overview(root, area, items) {
 }
 function contentForTab(kind, items, area) {
   const config = {
-    material: ['Materiais', 'Guarde sites, vídeos, pastas do Drive, imagens e documentos úteis.', 'Adicione material', 'material', 'Nenhum material salvo nesta área.'],
-    note: ['Anotações', 'Um bloco de notas para ideias, resumos, explicações e lembretes.', 'Nova anotação', 'note', 'Nenhuma anotação nesta área.'],
-    plan: ['Planos', 'Transforme intenções em próximos passos claros e acompanhe o que já concluiu.', 'Novo plano', 'plan', 'Nenhum plano cadastrado nesta área.'],
-    review: ['Revisões', 'Registre o que funcionou, as dificuldades que apareceram e o que fará em seguida.', 'Registrar revisão', 'review', 'Nenhuma revisão registrada nesta área.'],
+    material: ['Materiais', 'Sites, vídeos, pastas do Drive, imagens e documentos úteis.', 'Adicione material', 'material', 'Nenhum material salvo nesta área.'],
+    note: ['Anotações', 'Ideias, resumos, explicações e lembretes.', 'Nova anotação', 'note', 'Nenhuma anotação nesta área.'],
+    plan: ['Planos', 'Organize atividades, prazos e o que já foi concluído.', 'Novo plano', 'plan', 'Nenhum plano cadastrado nesta área.'],
+    review: ['Revisões', 'Registre avanços, dificuldades e próximos passos.', 'Registrar revisão', 'review', 'Nenhuma revisão registrada nesta área.'],
   }[kind];
   const filtered = items.filter((x) => x.kind === kind).sort(byNewest);
   const search = h('input', { class: 'central-search', type: 'search', placeholder: 'Buscar nesta área…', 'aria-label': 'Buscar itens desta área' });
@@ -305,17 +320,16 @@ function areaWorkspace(root, area, tab) {
   else body.replaceChildren(contentForTab(selectedTab, items, area));
   mount(root,
     h('header', { class: 'page-head central-workspace-head' },
-      h('div', { class: 'central-back-row' }, link('← Todas as áreas', '#/central', 'central-back-link')),
+      h('div', { class: 'central-back-row' }, link('← Central', '#/central', 'central-back-link')),
       h('div', { class: 'central-area-heading', vars: { '--area-color': 'var(--c-' + area.id + ')' } },
-        h('span', { class: 'central-area-mark' }, initials(area.nome)),
-        h('div', {}, h('p', { class: 'central-kicker' }, 'ÁREA DE ORGANIZAÇÃO'), h('h1', {}, area.nome), h('p', { class: 'muted' }, INTRO[area.id] || 'Organize materiais, anotações, planos e revisões.')),
+        h('h1', {}, area.nome),
+        h('p', { class: 'muted' }, INTRO[area.id] || 'Materiais, anotações e planos.'),
       ),
     ),
     nav,
     body,
   );
 }
-
 export function render(root) {
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const areaId = params.get('area');
