@@ -129,6 +129,9 @@ export function sortable(container, onChange) {
     document.removeEventListener('pointermove', onPointerMove);
     document.removeEventListener('pointerup', onPointerUp);
     document.removeEventListener('pointercancel', onPointerCancel);
+    container.removeEventListener('lostpointercapture', onLostPointerCapture);
+    window.removeEventListener('blur', onWindowBlur);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
   };
 
   const finish = (cancelled = false) => {
@@ -136,6 +139,9 @@ export function sortable(container, onChange) {
     const current = drag;
     drag = null;
     clearDragListeners();
+
+    // Remove primeiro o cartão flutuante: ele nunca pode sobreviver ao fim do arraste.
+    current.ghost.remove();
 
     if (cancelled) {
       if (current.originalNext?.parentElement === container) {
@@ -152,7 +158,6 @@ export function sortable(container, onChange) {
     } else {
       container.append(current.item);
     }
-    current.ghost.remove();
     current.handle.removeAttribute('aria-grabbed');
     try {
       if (container.hasPointerCapture?.(current.pointerId)) container.releasePointerCapture(current.pointerId);
@@ -195,6 +200,21 @@ export function sortable(container, onChange) {
   function onPointerCancel(event) {
     if (!drag || event.pointerId !== drag.pointerId) return;
     finish(true);
+  }
+
+  // Se o navegador perder a captura ao sair da área ou trocar de janela,
+  // encerra o arraste como cancelado e elimina também o cartão flutuante.
+  function onLostPointerCapture(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    finish(true);
+  }
+
+  function onWindowBlur() {
+    if (drag) finish(true);
+  }
+
+  function onVisibilityChange() {
+    if (document.visibilityState === 'hidden' && drag) finish(true);
   }
 
   container.addEventListener('pointerdown', (event) => {
@@ -265,6 +285,9 @@ export function sortable(container, onChange) {
     document.addEventListener('pointermove', onPointerMove, { passive: false });
     document.addEventListener('pointerup', onPointerUp);
     document.addEventListener('pointercancel', onPointerCancel);
+    container.addEventListener('lostpointercapture', onLostPointerCapture);
+    window.addEventListener('blur', onWindowBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
   });
 
   container.addEventListener('keydown', (event) => {
