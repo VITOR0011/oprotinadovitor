@@ -80,7 +80,7 @@ function goalCard(goal) {
       bar(progress.pct, goal.cat, 'Progresso de ' + goal.titulo),
       h('span', { class: 'pct' }, progress.auto
         ? progress.done + ' de ' + progress.total + ' tarefas'
-        : progress.pct + '% concluído'),
+        : progress.pct + '% manual'),
     ),
     h('div', { class: 'goal-task-heading' },
       h('strong', {}, 'Próximas ações'),
