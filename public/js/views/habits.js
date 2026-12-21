@@ -1,4 +1,4 @@
-import { h, mount, bubble, empty, toast } from '../ui.js';
+import { h, mount, bubble, empty, toast, sortable, dragHandle } from '../ui.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 import { ymd, addDays, weekStart, DIAS, fmtDate } from '../util.js';
@@ -26,12 +26,6 @@ export function render(root) {
   const todayStr = ymd();
   const habits = orderHabits(store.list('habit'));
   let planned = 0, done = 0;
-  const move = (index, delta) => {
-    const next = [...habits], target = index + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    persistOrder(next);
-  };
   const head = h('div', { class: 'sheet-grid head' },
     h('span', { class: 'habit-head-label' }, 'Hábito'),
     days.map((d, i) => h('span', { class: 'dayhead' + (ymd(d) === todayStr ? ' today' : '') }, h('b', {}, DIAS[i]), h('small', {}, String(d.getDate())))),
@@ -47,8 +41,6 @@ export function render(root) {
       return h('span', { class: 'cell' }, bubble({ id: habitLogId(x.id, ds), checked, label: x.nome + ', ' + DIAS[i] + ' ' + d.getDate(), cat: x.cat, disabled: future, onToggle: (v) => store.save('log', { habitId: x.id, date: ds, done: v }, habitLogId(x.id, ds)) }));
     });
     const actions = h('div', { class: 'habit-actions' },
-      h('button', { class: 'btn ghost small', disabled: index === 0, title: 'Mover para cima', 'aria-label': 'Mover ' + x.nome + ' para cima', onclick: () => move(index, -1) }, '↑'),
-      h('button', { class: 'btn ghost small', disabled: index === habits.length - 1, title: 'Mover para baixo', 'aria-label': 'Mover ' + x.nome + ' para baixo', onclick: () => move(index, 1) }, '↓'),
       h('button', { class: 'btn ghost small', onclick: () => habitForm(x) }, 'Editar'),
       h('button', { class: 'btn ghost small danger-text', onclick: () => {
         if (!confirm('Apagar o hábito “' + x.nome + '”? Os registros antigos dele também serão removidos.')) return;
@@ -56,8 +48,8 @@ export function render(root) {
         store.remove(x.id); toast('Hábito apagado.');
       } }, 'Apagar'),
     );
-    return h('div', { class: 'sheet-grid habit-card' },
-      h('div', { class: 'habit-name', vars: { '--tint': 'var(--c-' + x.cat + ')' } }, h('strong', {}, x.nome), x.hora ? h('small', {}, x.hora) : null, actions),
+    return h('div', { class: 'sheet-grid habit-card', 'data-sort-item': '', 'data-sort-id': x.id },
+      h('div', { class: 'habit-name', vars: { '--tint': 'var(--c-' + x.cat + ')' } }, dragHandle('Reordenar hábito ' + x.nome), h('strong', {}, x.nome), x.hora ? h('small', {}, x.hora) : null, actions),
       cells, h('span', { class: 'cell streak' }, String(streak(x))),
     );
   });
@@ -74,6 +66,12 @@ export function render(root) {
       ),
     ),
     habits.length ? h('div', { class: 'sheet-wrap' }, head, rows) : empty('Nenhum hábito cadastrado.', h('button', { class: 'btn primary', onclick: () => habitForm() }, 'Criar hábito')),
-    h('p', { class: 'muted note' }, 'Use as setas para organizar a lista. Toque em Editar para alterar nome, categoria, horário ou dias; Apagar remove também os registros desse hábito.'),
+    h('p', { class: 'muted note' }, 'Arraste a alça ao lado do nome para organizar. Toque em Editar para alterar nome, categoria, horário ou dias; Apagar remove também os registros desse hábito.'),
   );
+  const list = root.querySelector('.sheet-wrap');
+  if (list) sortable(list, (ids) => {
+    const byId = new Map(habits.map((item) => [item.id, item]));
+    persistOrder(ids.map((id) => byId.get(id)).filter(Boolean));
+    render(root);
+  });
 }
