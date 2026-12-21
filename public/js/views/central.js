@@ -8,13 +8,18 @@ const KIND_LABELS = {
   plan: 'Planos',
   review: 'Revisões',
 };
-const TABS = [
+const BASE_TABS = [
   ['overview', 'Visão geral'],
   ['material', 'Materiais'],
   ['note', 'Anotações'],
   ['plan', 'Planos'],
   ['review', 'Revisões'],
 ];
+const SPIRITUAL_TABS = [
+  ['videos', 'Vídeos novos'],
+  ['readings', 'Leituras do dia'],
+];
+const READINGS_URL = 'https://liturgiadiaria.edicoescnbb.com.br/app/user/user/UserView.php';
 const INTRO = {
   espiritual: 'Leituras, formações, orações e reflexões.',
   obmep: 'Teoria, listas, provas anteriores e análise de erros.',
@@ -285,6 +290,184 @@ function overview(root, area, items) {
     ),
   );
 }
+function validYouTubeChannelUrl(value) {
+  const href = safeUrl(value);
+  if (!href) return '';
+  try {
+    const url = new URL(href);
+    const host = url.hostname.toLowerCase().replace(/^www\\./, '').replace(/^m\\./, '');
+    if (host !== 'youtube.com') return '';
+    const path = url.pathname.replace(/\\/+$/, '');
+    const validPath = /^\\/@[a-zA-Z0-9._-]{2,50}$/.test(path)
+      || /^\\/channel\\/UC[a-zA-Z0-9_-]{20,30}$/.test(path)
+      || /^\\/(?:c|user)\\/[a-zA-Z0-9._-]{2,100}$/.test(path);
+    if (!validPath) return '';
+    return 'https://www.youtube.com' + path;
+  } catch {
+    return '';
+  }
+}
+
+function openChannelEditor(item = null) {
+  const title = h('input', { type: 'text', maxlength: 80, value: item?.title || '', placeholder: 'Ex.: Vatican News, Padre Paulo Ricardo…' });
+  const url = h('input', { type: 'url', inputmode: 'url', value: item?.url || '', placeholder: 'https://www.youtube.com/@canal' });
+  const dlg = h('dialog', { class: 'sheet central-dialog' });
+  const field = (label, control, hint = '') => h('label', { class: 'field' },
+    h('span', { class: 'field-label' }, label), control, hint ? h('span', { class: 'hint' }, hint) : null);
+  const save = () => {
+    const href = validYouTubeChannelUrl(url.value);
+    if (!href) {
+      url.focus();
+      toast('Cole o link de um canal do YouTube (por exemplo, youtube.com/@nome).');
+      return;
+    }
+    store.save('youtube_channel', {
+      area: 'espiritual',
+      title: title.value.trim(),
+      url: href,
+      updatedAt: Date.now(),
+    }, item?.id);
+    dlg.close();
+    toast(item ? 'Canal atualizado.' : 'Canal adicionado.');
+  };
+  const form = h('form', { onsubmit: (event) => { event.preventDefault(); save(); } },
+    h('div', { class: 'central-dialog-head' },
+      h('p', { class: 'central-kicker' }, 'VÍDEOS NOVOS'),
+      h('h2', {}, item ? 'Editar canal' : 'Adicionar canal do YouTube'),
+    ),
+    field('Nome para exibição (opcional)', title, 'Se ficar vazio, será usado o nome informado pelo próprio YouTube.'),
+    field('Link do canal', url, 'Aceita links youtube.com/@canal ou youtube.com/channel/UC… .'),
+    h('div', { class: 'actions' },
+      item ? elButton('Apagar canal', () => {
+        if (confirm('Remover este canal da sua lista?')) {
+          store.remove(item.id);
+          dlg.close();
+          toast('Canal removido.');
+        }
+      }, 'btn danger') : null,
+      h('span', { class: 'grow' }),
+      elButton('Cancelar', () => dlg.close(), 'btn'),
+      h('button', { type: 'submit', class: 'btn primary' }, item ? 'Salvar alterações' : 'Adicionar canal'),
+    ),
+  );
+  dlg.append(form);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (event) => { if (event.target === dlg) dlg.close(); });
+  document.body.append(dlg);
+  dlg.showModal();
+  url.focus();
+}
+
+function videoCard(video) {
+  const date = video.published ? new Date(video.published) : null;
+  const dateText = date && !Number.isNaN(date.getTime())
+    ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(date)
+    : '';
+  return h('a', {
+    class: 'youtube-video-card',
+    href: video.url,
+    target: '_blank',
+    rel: 'noopener noreferrer',
+  },
+    h('div', { class: 'youtube-video-thumb-wrap' },
+      h('img', { class: 'youtube-video-thumb', src: video.thumbnail, alt: '', loading: 'lazy' }),
+      h('span', { class: 'youtube-play-mark', 'aria-hidden': 'true' }, '▶'),
+    ),
+    h('div', { class: 'youtube-video-info' },
+      h('strong', {}, video.title),
+      h('span', { class: 'muted small-text' }, video.channelTitle || 'YouTube'),
+      dateText ? h('span', { class: 'muted small-text' }, dateText) : null,
+    ),
+  );
+}
+
+function videosTab(root) {
+  const channels = store.list('youtube_channel')
+    .filter((item) => item.area === 'espiritual')
+    .sort(byNewest);
+  const status = h('p', { class: 'muted youtube-status', role: 'status' },
+    channels.length ? 'Carregando os vídeos dos canais acompanhados…' : 'Adicione canais para acompanhar as publicações mais recentes.');
+  const videoGrid = h('div', { class: 'youtube-video-grid' });
+  const channelList = h('div', { class: 'youtube-channel-list' });
+  const paintChannels = () => channelList.replaceChildren(...channels.map((channel) =>
+    h('div', { class: 'youtube-channel-row' },
+      h('span', {}, channel.title || channel.url.replace(/^https?:\\/\\/(?:www\\.)?youtube\\.com\\//, '')),
+      elButton('Editar', () => openChannelEditor(channel), 'btn small'),
+    ),
+  ));
+  const renderVideos = async () => {
+    videoGrid.replaceChildren();
+    if (!channels.length) {
+      status.textContent = 'Nenhum canal cadastrado. Adicione o link de um canal para começar.';
+      return;
+    }
+    status.textContent = 'Buscando publicações recentes…';
+    try {
+      const response = await fetch('/api/youtube', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-requested-with': 'painel' },
+        body: JSON.stringify({ channels: channels.map(({ id, title, url }) => ({ id, title, url })) }),
+      });
+      if (response.status === 401) throw new Error('Sua sessão expirou. Atualize a página e entre novamente.');
+      if (!response.ok) throw new Error('Não foi possível consultar o YouTube agora.');
+      const data = await response.json();
+      const videos = Array.isArray(data.videos) ? data.videos : [];
+      videoGrid.replaceChildren(...videos.map(videoCard));
+      if (videos.length) {
+        const count = videos.length;
+        status.textContent = count + (count === 1 ? ' vídeo recente encontrado.' : ' vídeos recentes encontrados.');
+      } else {
+        status.textContent = data.errors?.length
+          ? 'Não consegui consultar um ou mais canais. Confira os links cadastrados ou tente novamente.'
+          : 'Nenhuma publicação recente foi encontrada nos canais cadastrados.';
+      }
+      if (data.errors?.length) {
+        status.textContent += ' ' + data.errors.map((error) => error.channel + ': ' + error.message).join(' · ');
+      }
+    } catch (error) {
+      status.textContent = error.message || 'Falha ao carregar os vídeos. Tente novamente.';
+    }
+  };
+  const refresh = elButton('Atualizar vídeos', renderVideos, 'btn');
+  const add = elButton('Adicionar canal', () => openChannelEditor(), 'btn primary');
+  paintChannels();
+  mount(root,
+    h('section', { class: 'central-tab-content youtube-tab' },
+      h('div', { class: 'central-tab-heading' },
+        h('div', {}, h('h2', {}, 'Vídeos novos'), h('p', { class: 'muted' }, 'Acompanhe as publicações dos canais que você escolher.')),
+        h('div', { class: 'youtube-tab-actions' }, refresh, add),
+      ),
+      status,
+      videoGrid,
+      h('section', { class: 'youtube-channel-section' },
+        h('div', { class: 'central-section-heading' }, h('h3', {}, 'Canais acompanhados'), h('span', { class: 'muted small-text' }, String(channels.length))),
+        channelList,
+      ),
+    ),
+  );
+  if (channels.length) renderVideos();
+}
+
+function readingsTab(root) {
+  const today = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  }).format(new Date());
+  mount(root,
+    h('section', { class: 'central-tab-content readings-tab' },
+      h('div', {}, h('h2', {}, 'Leituras do dia'), h('p', { class: 'muted' }, today)),
+      h('article', { class: 'readings-card' },
+        h('div', { class: 'readings-card-copy' },
+          h('span', { class: 'central-type' }, 'IGREJA EM ORAÇÃO · EDIÇÕES CNBB'),
+          h('h3', {}, 'Liturgia diária'),
+          h('p', {}, 'Consulte a celebração do dia e acompanhe a primeira leitura, o salmo, a segunda leitura (quando houver), o Evangelho, as antífonas e a cor litúrgica.'),
+          h('p', { class: 'muted small-text' }, 'A página abre diretamente no site oficial da Edições CNBB, com os textos litúrgicos usados no Brasil.'),
+          h('a', { class: 'btn primary', href: READINGS_URL, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir leituras de hoje ↗'),
+        ),
+      ),
+    ),
+  );
+}
+
 function contentForTab(kind, items, area) {
   const config = {
     material: ['Materiais', 'Sites, vídeos, pastas do Drive, imagens e documentos úteis.', 'Adicione material', 'material', 'Nenhum material salvo nesta área.'],
@@ -311,12 +494,17 @@ function contentForTab(kind, items, area) {
 }
 function areaWorkspace(root, area, tab) {
   const items = areaItems(area.id);
-  const selectedTab = TABS.some(([id]) => id === tab) ? tab : 'overview';
-  const nav = h('nav', { class: 'central-tabs', 'aria-label': 'Conteúdo da área' }, TABS.map(([id, label]) =>
+  const tabs = area.id === 'espiritual'
+    ? [...BASE_TABS.slice(0, 1), ...SPIRITUAL_TABS, ...BASE_TABS.slice(1)]
+    : BASE_TABS;
+  const selectedTab = tabs.some(([id]) => id === tab) ? tab : 'overview';
+  const nav = h('nav', { class: 'central-tabs', 'aria-label': 'Conteúdo da área' }, tabs.map(([id, label]) =>
     h('a', { href: tabUrl(area.id, id), class: selectedTab === id ? 'is-active' : '' }, label),
   ));
   const body = h('div', { class: 'central-workspace-body' });
   if (selectedTab === 'overview') overview(body, area, items);
+  else if (selectedTab === 'videos' && area.id === 'espiritual') videosTab(body);
+  else if (selectedTab === 'readings' && area.id === 'espiritual') readingsTab(body);
   else body.replaceChildren(contentForTab(selectedTab, items, area));
   mount(root,
     h('header', { class: 'page-head central-workspace-head' },
