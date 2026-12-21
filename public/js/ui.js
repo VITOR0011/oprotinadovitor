@@ -50,6 +50,65 @@ export function bubble({ id, checked, label, cat, disabled, onToggle }) {
   return b;
 }
 
+// Reordenação por alça: funciona com mouse, toque e teclado.
+export function sortable(container, onChange) {
+  if (!container || container.dataset.sortableReady === 'true') return;
+  container.dataset.sortableReady = 'true';
+  let active = null;
+  const items = () => [...container.querySelectorAll(':scope > [data-sort-item]')];
+  const finish = () => {
+    if (!active) return;
+    active.classList.remove('is-dragging');
+    active = null;
+    onChange(items().map((item) => item.dataset.sortId));
+  };
+  container.addEventListener('pointerdown', (event) => {
+    const handle = event.target.closest('[data-drag-handle]');
+    if (!handle || !container.contains(handle) || (event.button !== 0 && event.pointerType === 'mouse')) return;
+    const item = handle.closest('[data-sort-item]');
+    if (!item || item.parentElement !== container) return;
+    event.preventDefault();
+    active = item;
+    item.classList.add('is-dragging');
+    handle.setPointerCapture?.(event.pointerId);
+  });
+  container.addEventListener('pointermove', (event) => {
+    if (!active) return;
+    const under = document.elementFromPoint(event.clientX, event.clientY);
+    const target = under?.closest('[data-sort-item]');
+    if (!target || target === active || target.parentElement !== container) return;
+    const rect = target.getBoundingClientRect();
+    container.insertBefore(active, event.clientY < rect.top + rect.height / 2 ? target : target.nextSibling);
+  });
+  container.addEventListener('pointerup', finish);
+  container.addEventListener('pointercancel', finish);
+  container.addEventListener('keydown', (event) => {
+    const handle = event.target.closest('[data-drag-handle]');
+    if (!handle) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const item = handle.closest('[data-sort-item]');
+    const siblings = items();
+    const index = siblings.indexOf(item);
+    const target = siblings[index + (event.key === 'ArrowUp' ? -1 : 1)];
+    if (!target) return;
+    event.preventDefault();
+    container.insertBefore(item, event.key === 'ArrowUp' ? target : target.nextSibling);
+    finish();
+    handle.focus();
+  });
+}
+
+export function dragHandle(label = 'Arrastar para reordenar') {
+  return h('button', {
+    type: 'button',
+    class: 'drag-handle',
+    'data-drag-handle': '',
+    'aria-label': label,
+    title: label,
+    tabindex: '0',
+  }, '⠿');
+}
+
 export const chip = (catId, text) =>
   h('span', { class: 'chip', vars: { '--tint': `var(--c-${catById(catId).id})` } }, text ?? catById(catId).nome);
 
