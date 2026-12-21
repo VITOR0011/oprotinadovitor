@@ -395,6 +395,119 @@ Regras:
   return json({ items });
 }
 
+
+function decodeXml(value) {
+  return String(value || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_m, n) => String.fromCodePoint(parseInt(n, 16)))
+    .trim();
+}
+
+function xmlTag(source, tag) {
+  const match = String(source || '').match(new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + tag + '>', 'i'));
+  return match ? decodeXml(match[1].replace(/<[^>]+>/g, '')) : '';
+}
+
+function channelIdFromPage(html) {
+  const patterns = [
+    /"externalId"\s*:\s*"(UC[a-zA-Z0-9_-]{20,30})"/,
+    /"channelId"\s*:\s*"(UC[a-zA-Z0-9_-]{20,30})"/,
+    /itemprop=["']channelId["']\s+content=["'](UC[a-zA-Z0-9_-]{20,30})["']/i,
+    /feeds\/videos\.xml\?channel_id=(UC[a-zA-Z0-9_-]{20,30})/i,
+  ];
+  for (const pattern of patterns) {
+    const match = String(html || '').match(pattern);
+    if (match) return match[1];
+  }
+  return '';
+}
+
+async function youtubeChannelFeed(channel) {
+  const rawUrl = String(channel?.url || '').trim();
+  let parsed;
+  try { parsed = new URL(rawUrl); } catch { throw new Error('Link inválido.'); }
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+  if (host !== 'youtube.com' || parsed.protocol !== 'https:') throw new Error('Use um link https://www.youtube.com/... .');
+  const path = parsed.pathname.replace(/\/+$/, '');
+  if (!(/^\/@[a-zA-Z0-9._-]{2,50}$/.test(path)
+    || /^\/channel\/UC[a-zA-Z0-9_-]{20,30}$/.test(path)
+    || /^\/(?:c|user)\/[a-zA-Z0-9._-]{2,100}$/.test(path))) {
+    throw new Error('Esse endereço não parece ser a página de um canal do YouTube.');
+  }
+
+  let channelId = path.match(/^\/channel\/(UC[a-zA-Z0-9_-]{20,30})$/)?.[1] || '';
+  if (!channelId) {
+    const page = await fetch('https://www.youtube.com' + path, {
+      headers: {
+        accept: 'text/html,application/xhtml+xml',
+        'user-agent': 'Mozilla/5.0 (compatible; Rotinas/1.0)',
+      },
+      redirect: 'follow',
+    });
+    if (!page.ok) throw new Error('O YouTube não permitiu consultar a página deste canal (HTTP ' + page.status + ').');
+    channelId = channelIdFromPage(await page.text());
+  }
+  if (!channelId) throw new Error('Não consegui identificar o canal. Experimente copiar o link de compartilhamento do próprio canal.');
+
+  const feedUrl = 'https://www.youtube.com/feeds/videos.xml?channel_id=' + encodeURIComponent(channelId);
+  const response = await fetch(feedUrl, {
+    headers: { accept: 'application/atom+xml,application/xml,text/xml', 'user-agent': 'Mozilla/5.0 (compatible; Rotinas/1.0)' },
+  });
+  if (!response.ok) throw new Error('O feed do YouTube respondeu com HTTP ' + response.status + '.');
+  const xml = await response.text();
+  const entries = [...xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi)].map((match) => match[1]);
+  const feedName = xml.match(/<author(?:\s[^>]*)?>[\s\S]*?<name(?:\s[^>]*)?>([\s\S]*?)<\/name>[\s\S]*?<\/author>/i);
+  const channelTitle = channel.title || (feedName ? decodeXml(feedName[1].replace(/<[^>]+>/g, '')) : 'Canal do YouTube');
+
+  const videos = entries.map((entry) => {
+    const videoId = xmlTag(entry, 'yt:videoId');
+    const title = xmlTag(entry, 'title');
+    const published = xmlTag(entry, 'published') || xmlTag(entry, 'updated');
+    const thumb = entry.match(/<media:thumbnail\b[^>]*\burl=["']([^"']+)["']/i);
+    if (!videoId || !title) return null;
+    return {
+      id: videoId,
+      title,
+      url: 'https://www.youtube.com/watch?v=' + encodeURIComponent(videoId),
+      thumbnail: thumb ? decodeXml(thumb[1]) : 'https://i.ytimg.com/vi/' + encodeURIComponent(videoId) + '/hqdefault.jpg',
+      published,
+      channelTitle,
+    };
+  }).filter(Boolean);
+  return videos;
+}
+
+async function youtubeVideos(request) {
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Pedido inválido.' }, 400); }
+  const channels = Array.isArray(body?.channels) ? body.channels.slice(0, 12) : [];
+  if (!channels.length) return json({ videos: [], errors: [], checkedAt: Date.now() });
+  const results = await Promise.all(channels.map(async (channel) => {
+    const name = String(channel?.title || channel?.url || 'Canal').slice(0, 100);
+    try {
+      const videos = await youtubeChannelFeed(channel);
+      return { videos, error: null };
+    } catch (error) {
+      return { videos: [], error: { channel: name, message: String(error?.message || 'Falha ao consultar o canal.').slice(0, 180) } };
+    }
+  }));
+  const videos = results.flatMap((item) => item.videos);
+  const unique = [...new Map(videos.map((video) => [video.id, video])).values()]
+    .sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0))
+    .slice(0, 36);
+  return json({
+    videos: unique,
+    errors: results.map((item) => item.error).filter(Boolean),
+    checkedAt: Date.now(),
+  });
+}
+
 async function handleApi(request, env, url) {
   if (!env.SITE_PASSWORD_HASH || !env.SESSION_SECRET) {
     return json({ error: 'Configuração incompleta: defina SITE_PASSWORD_HASH e SESSION_SECRET.' }, 500);
@@ -460,6 +573,7 @@ async function handleApi(request, env, url) {
     }
     return json({ ok: true });
   }
+  if (path === '/api/youtube' && isPost) return youtubeVideos(request);
   if (path === '/api/session' && request.method === 'GET') return json({ ok: true });
   if (path === '/api/sync' && isPost) return sync(request, env);
   if (path === '/api/ocr' && isPost) return ocr(request, env);
@@ -498,7 +612,7 @@ export default {
       const headers = new Headers(response.headers);
       // Alguns fallbacks de assets podem sinalizar download; o painel é sempre conteúdo inline.
       headers.delete('Content-Disposition');
-      headers.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+      headers.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
       headers.set('Referrer-Policy', 'no-referrer');
       headers.set('X-Content-Type-Options', 'nosniff');
       headers.set('X-Frame-Options', 'DENY');
