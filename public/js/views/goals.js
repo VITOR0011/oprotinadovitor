@@ -1,4 +1,4 @@
-import { h, mount, bubble, chip, bar, empty } from '../ui.js';
+import { h, mount, bubble, chip, bar, empty, sortable, dragHandle } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catById } from '../cats.js';
 import { ymd, parseYmd, fmtDate } from '../util.js';
@@ -14,17 +14,17 @@ function deadline(prazo) {
   return h('span', { class: days < 0 ? 'late' : 'muted' }, `Prazo ${fmtDate(prazo)}, ${when}`);
 }
 
-function goalCard(g, move, moveTask) {
+function goalCard(g) {
   const p = taskProgress(g);
   const tasks = store.list('task').filter((t) => t.goalId === g.id).sort((a, b) => Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999) || Number(a.done) - Number(b.done) || (a.prazo || '9').localeCompare(b.prazo || '9'));
   return h(
     'article',
-    { class: 'goal' },
+    { class: 'goal', 'data-sort-item': '', 'data-sort-id': g.id },
     h(
       'div',
       { class: 'goal-head' },
-      h('h3', {}, g.titulo),
-      h('div', { class: 'goal-actions' }, move, h('button', { class: 'btn ghost small', onclick: () => goalForm(g), 'aria-label': `Editar meta ${g.titulo}` }, 'Editar')),
+      h('h3', {}, dragHandle('Reordenar meta ' + g.titulo), g.titulo),
+      h('div', { class: 'goal-actions' }, h('button', { class: 'btn ghost small', onclick: () => goalForm(g), 'aria-label': `Editar meta ${g.titulo}` }, 'Editar')),
     ),
     g.medida ? h('p', { class: 'muted' }, `Medida: ${g.medida}`) : null,
     deadline(g.prazo),
@@ -32,15 +32,16 @@ function goalCard(g, move, moveTask) {
     tasks.length
       ? h(
           'ul',
-          { class: 'rows tight' },
-          tasks.map((t, index) =>
+          { class: 'rows tight sortable-tasks' },
+          tasks.map((t) =>
             h(
               'li',
-              { class: 'row' + (t.done ? ' is-done' : '') },
+              { class: 'row' + (t.done ? ' is-done' : ''), 'data-sort-item': '', 'data-sort-id': t.id },
+              dragHandle('Reordenar tarefa ' + t.titulo),
               bubble({ id: t.id, checked: t.done, label: t.titulo, cat: g.cat, onToggle: (v) => store.patch(t.id, { done: v }) }),
               h('span', { class: 'grow' }, t.titulo),
               t.prazo ? h('span', { class: !t.done && t.prazo < ymd() ? 'late' : 'time' }, fmtDate(t.prazo)) : null,
-              h('div', { class: 'task-actions' }, h('button', { class: 'btn ghost small', disabled: index === 0, title: 'Mover para cima', onclick: () => moveTask(tasks, index, -1) }, '↑'), h('button', { class: 'btn ghost small', disabled: index === tasks.length - 1, title: 'Mover para baixo', onclick: () => moveTask(tasks, index, 1) }, '↓'), h('button', { class: 'btn ghost small', onclick: () => taskForm(t), 'aria-label': `Editar tarefa ${t.titulo}` }, 'Editar')),
+              h('div', { class: 'task-actions' }, h('button', { class: 'btn ghost small', onclick: () => taskForm(t), 'aria-label': `Editar tarefa ${t.titulo}` }, 'Editar')),
             ),
           ),
         )
@@ -51,18 +52,6 @@ function goalCard(g, move, moveTask) {
 
 export function render(root) {
   const goals = store.list('goal');
-  const moveTask = (group, index, delta) => {
-    const next = [...group]; const target = index + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    next.forEach((item, i) => store.save('task', { ...item, ordem: i + 1 }, item.id));
-  };
-  const moveGoal = (group, index, delta) => {
-    const next = [...group]; const target = index + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    next.forEach((item, i) => store.save('goal', { ...item, ordem: i + 1 }, item.id));
-  };
   const loose = store.list('task').filter((t) => !t.goalId || !goals.some((g) => g.id === t.goalId)).sort((a, b) => Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999) || Number(a.done) - Number(b.done) || (a.prazo || '9').localeCompare(b.prazo || '9'));
 
   const filters = h(
@@ -79,7 +68,7 @@ export function render(root) {
         .filter((g) => g.cat === c.id)
         .sort((a, b) => (Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999)) || (a.prazo || '9999').localeCompare(b.prazo || '9999') || a.titulo.localeCompare(b.titulo, 'pt-BR'));
       if (!gs.length) return null;
-      return h('section', { class: 'cat-block', vars: { '--tint': `var(--c-${c.id})` } }, h('h2', {}, c.nome), h('div', { class: 'goal-list' }, gs.map((goal, index) => goalCard(goal, h('div', { class: 'goal-order' }, h('button', { class: 'btn ghost small', disabled: index === 0, title: 'Mover para cima', onclick: () => moveGoal(gs, index, -1) }, '↑'), h('button', { class: 'btn ghost small', disabled: index === gs.length - 1, title: 'Mover para baixo', onclick: () => moveGoal(gs, index, 1) }, '↓')), moveTask))));
+      return h('section', { class: 'cat-block', vars: { '--tint': `var(--c-${c.id})` } }, h('h2', {}, c.nome), h('div', { class: 'goal-list sortable-goals' }, gs.map((goal) => goalCard(goal))));
     })
     .filter(Boolean);
 
@@ -91,16 +80,17 @@ export function render(root) {
           h('h2', {}, 'Tarefas soltas'),
           h(
             'ul',
-            { class: 'rows' },
-            loose.map((t, index) =>
+            { class: 'rows sortable-loose' },
+            loose.map((t) =>
               h(
                 'li',
-                { class: 'row' + (t.done ? ' is-done' : '') },
+                { class: 'row' + (t.done ? ' is-done' : ''), 'data-sort-item': '', 'data-sort-id': t.id },
+                dragHandle('Reordenar tarefa ' + t.titulo),
                 bubble({ id: t.id, checked: t.done, label: t.titulo, cat: t.cat, onToggle: (v) => store.patch(t.id, { done: v }) }),
                 h('span', { class: 'grow' }, t.titulo),
                 chip(t.cat),
                 t.prazo ? h('span', { class: 'time' }, fmtDate(t.prazo)) : null,
-                h('div', { class: 'task-actions' }, h('button', { class: 'btn ghost small', disabled: index === 0, title: 'Mover para cima', onclick: () => moveTask(loose, index, -1) }, '↑'), h('button', { class: 'btn ghost small', disabled: index === loose.length - 1, title: 'Mover para baixo', onclick: () => moveTask(loose, index, 1) }, '↓'), h('button', { class: 'btn ghost small', onclick: () => taskForm(t) }, 'Editar')),
+                h('div', { class: 'task-actions' }, h('button', { class: 'btn ghost small', onclick: () => taskForm(t) }, 'Editar')),
               ),
             ),
           ),
@@ -118,4 +108,14 @@ export function render(root) {
     filters,
     sections.length || looseBlock ? [sections, looseBlock] : empty('Nenhuma meta nesta categoria ainda.', h('button', { class: 'btn primary', onclick: () => goalForm() }, 'Criar meta')),
   );
+  const saveOrder = (type) => (ids) => {
+    const records = new Map(store.list(type).map((item) => [item.id, item]));
+    ids.forEach((id, index) => {
+      const item = records.get(id);
+      if (item) store.save(type, { ...item, ordem: index + 1 }, id);
+    });
+    render(root);
+  };
+  root.querySelectorAll('.sortable-goals').forEach((list) => sortable(list, saveOrder('goal')));
+  root.querySelectorAll('.sortable-tasks, .sortable-loose').forEach((list) => sortable(list, saveOrder('task')));
 }
