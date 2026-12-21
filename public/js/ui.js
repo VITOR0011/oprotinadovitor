@@ -154,6 +154,9 @@ export function sortable(container, onChange) {
     }
     current.ghost.remove();
     current.handle.removeAttribute('aria-grabbed');
+    try {
+      if (container.hasPointerCapture?.(current.pointerId)) container.releasePointerCapture(current.pointerId);
+    } catch { /* a captura pode já ter sido liberada pelo navegador */ }
     current.item.classList.remove('is-dragging');
     current.item.classList.add('is-settling');
     window.setTimeout(() => current.item.classList.remove('is-settling'), 230);
@@ -205,6 +208,7 @@ export function sortable(container, onChange) {
 
     const rect = item.getBoundingClientRect();
     const computed = getComputedStyle(item);
+    try { container.setPointerCapture(event.pointerId); } catch { /* fallback para navegadores sem captura */ }
     const placeholder = item.cloneNode(false);
     placeholder.classList.remove('is-dragging', 'is-settling');
     placeholder.classList.add('sort-placeholder');
