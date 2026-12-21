@@ -30,10 +30,10 @@ const TYPE_OPTIONS = [
   ['drive', 'Drive / documento'],
   ['image', 'Imagem'],
   ['course', 'Curso / aula'],
+  ['exam', 'Prova resolvida'],
   ['other', 'Outro link'],
 ];
 const TYPE_NAMES = Object.fromEntries(TYPE_OPTIONS);
-let activeRoot = null;
 
 const byNewest = (a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0);
 const initials = (name) => name.split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase();
@@ -317,7 +317,6 @@ function areaWorkspace(root, area, tab) {
 }
 
 export function render(root) {
-  activeRoot = root;
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const areaId = params.get('area');
   const area = CATS.find((x) => x.id === areaId);
