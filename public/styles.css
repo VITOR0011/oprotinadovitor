@@ -1873,6 +1873,7 @@ dialog.sheet .actions .btn { min-width: 108px; }
   .dayhead b { font-size: .68rem; }
   .dayhead small { font-size: .65rem; }
   .habit-card .habit-name {
+    grid-column: 1 / 2;
     display: grid;
     grid-template-columns: 34px minmax(0, 1fr);
     grid-template-rows: auto auto auto;
@@ -1929,6 +1930,7 @@ dialog.sheet .actions .btn { min-width: 108px; }
   /* Mantém alça, conclusão e nome alinhados em uma linha na lista diária. */
   .today-habit-list .row {
     display: grid;
+    grid-template-rows: minmax(42px, auto);
     grid-template-columns: 36px 30px minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px;
