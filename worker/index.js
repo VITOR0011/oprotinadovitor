@@ -384,13 +384,13 @@ async function ocr(request, env) {
     'PREPARAÇÃO SEMANAL: associe cada atividade ao dia indicado pelo título, coluna ou seção. Se houver datas explícitas, respeite-as. Caso contrário, converta o dia da semana para sua próxima ocorrência a partir da data de referência (a própria data pode ser usada quando coincidir).',
     'Na preparação semanal, atividades sem horário continuam sem horário. Não distribua atividades em horários que não foram escritos. Uma atividade sem hora sob um dia deve ser extraída para aquele dia.',
     'Categorias permitidas: ' + CATS + '.',
-  ].join('\\n');
+  ].join('\n');
 
   let res;
   try {
     res = await env.AI.run(OCR_MODEL, {
     messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }] }],
-    max_tokens: 2500,
+    max_tokens: 3500,
     temperature: 0.1,
     });
   } catch (err) {
@@ -404,7 +404,7 @@ async function ocr(request, env) {
   let parsed;
   try { parsed = JSON.parse(text.slice(a, b + 1)); } catch { return json({ error: 'Não consegui entender a leitura. Tente uma foto mais nítida ou cole o texto.' }, 502); }
   const okTime = (t) => {
-    const match = String(t || '').match(/^(\\d{1,2}):(\\d{2})$/);
+    const match = String(t || '').match(/^(\d{1,2}):(\d{2})$/);
     if (!match) return '';
     const hour = Number(match[1]);
     const minute = Number(match[2]);
@@ -412,7 +412,7 @@ async function ocr(request, env) {
     return String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0');
   };
   const validDate = (value) => {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value || '')) return false;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
     const date = new Date(value + 'T00:00:00Z');
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
   };
