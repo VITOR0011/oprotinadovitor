@@ -50,7 +50,7 @@ export function bubble({ id, checked, label, cat, disabled, onToggle }) {
   return b;
 }
 
-// Reordenação com efeito de elevação e animação FLIP dos itens vizinhos.
+// Reordenação por posição: permite atravessar vários itens em um único arraste.
 export function sortable(container, onChange) {
   if (!container || container.dataset.sortableReady === 'true') return;
   container.dataset.sortableReady = 'true';
@@ -63,21 +63,18 @@ export function sortable(container, onChange) {
   const animateLayout = (before) => {
     for (const item of items()) {
       const previous = before.get(item);
-      if (!previous || item.classList.contains('is-dragging') || typeof item.animate !== 'function') continue;
+      if (!previous || typeof item.animate !== 'function') continue;
       const current = item.getBoundingClientRect();
       const deltaY = previous.top - current.top;
-      if (Math.abs(deltaY) < 1) continue;
-
+      const deltaX = previous.left - current.left;
+      if (Math.abs(deltaY) < 1 && Math.abs(deltaX) < 1) continue;
       motions.get(item)?.cancel();
       const animation = item.animate(
         [
-          { transform: 'translate3d(0, ' + deltaY + 'px, 0)' },
-          { transform: 'translate3d(0, 0, 0)' },
+          { transform: 'translate3d(' + deltaX + 'px,' + deltaY + 'px,0)' },
+          { transform: 'translate3d(0,0,0)' },
         ],
-        {
-          duration: 190,
-          easing: 'cubic-bezier(.2,.75,.25,1)',
-        },
+        { duration: 180, easing: 'cubic-bezier(.2,.75,.25,1)' },
       );
       motions.set(item, animation);
       animation.onfinish = () => {
@@ -86,18 +83,116 @@ export function sortable(container, onChange) {
     }
   };
 
-  const finish = (event) => {
-    if (!drag || (event?.pointerId != null && event.pointerId !== drag.pointerId)) return;
+  const movePlaceholder = (clientX, clientY) => {
+    if (!drag) return;
+    const candidates = items();
+    if (!candidates.length) {
+      if (container.firstElementChild !== drag.placeholder) {
+        const before = new Map();
+        container.prepend(drag.placeholder);
+        animateLayout(before);
+      }
+      return;
+    }
+
+    // Encontra o item mais próximo em qualquer ponto da lista, não apenas o vizinho atual.
+    let target = null;
+    let bestScore = Infinity;
+    let targetRect = null;
+    for (const candidate of candidates) {
+      const rect = candidate.getBoundingClientRect();
+      const dx = (clientX - (rect.left + rect.width / 2)) / Math.max(rect.width / 2, 1);
+      const dy = (clientY - (rect.top + rect.height / 2)) / Math.max(rect.height / 2, 1);
+      const score = dx * dx + dy * dy;
+      if (score < bestScore) {
+        bestScore = score;
+        target = candidate;
+        targetRect = rect;
+      }
+    }
+    if (!target || !targetRect) return;
+
+    // Em cartões lado a lado, a posição horizontal decide; em listas, a vertical.
+    const dx = (clientX - (targetRect.left + targetRect.width / 2)) / Math.max(targetRect.width, 1);
+    const dy = (clientY - (targetRect.top + targetRect.height / 2)) / Math.max(targetRect.height, 1);
+    const after = Math.abs(dx) > Math.abs(dy) ? dx > 0 : dy > 0;
+    const anchor = after ? target.nextElementSibling : target;
+    if (anchor === drag.placeholder || (!after && target.previousElementSibling === drag.placeholder)) return;
+    if (after && anchor == null && container.lastElementChild === drag.placeholder) return;
+
+    const before = new Map(candidates.map((item) => [item, item.getBoundingClientRect()]));
+    container.insertBefore(drag.placeholder, anchor);
+    animateLayout(before);
+  };
+
+  const clearDragListeners = () => {
+    document.removeEventListener('pointermove', onPointerMove);
+    document.removeEventListener('pointerup', onPointerUp);
+    document.removeEventListener('pointercancel', onPointerCancel);
+  };
+
+  const finish = (cancelled = false) => {
+    if (!drag) return;
     const current = drag;
     drag = null;
+    clearDragListeners();
 
+    if (cancelled) {
+      if (current.originalNext?.parentElement === container) {
+        container.insertBefore(current.placeholder, current.originalNext);
+      } else if (current.originalPrevious?.parentElement === container) {
+        container.insertBefore(current.placeholder, current.originalPrevious.nextSibling);
+      } else {
+        container.prepend(current.placeholder);
+      }
+    }
+
+    if (current.placeholder.parentElement === container) {
+      container.replaceChild(current.item, current.placeholder);
+    } else {
+      container.append(current.item);
+    }
+    current.ghost.remove();
+    current.handle.removeAttribute('aria-grabbed');
     current.item.classList.remove('is-dragging');
     current.item.classList.add('is-settling');
-    current.handle.removeAttribute('aria-grabbed');
-
     window.setTimeout(() => current.item.classList.remove('is-settling'), 230);
-    if (current.moved) onChange(orderedIds());
+
+    if (current.moved && !cancelled) onChange(orderedIds());
   };
+
+  function onPointerMove(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.preventDefault();
+
+    const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+    if (!drag.moved && distance < 5) return;
+    drag.moved = true;
+
+    const left = event.clientX - drag.offsetX;
+    const top = event.clientY - drag.offsetY;
+    drag.ghost.style.left = left + 'px';
+    drag.ghost.style.top = top + 'px';
+
+    movePlaceholder(event.clientX, event.clientY);
+
+    // Rola a página quando o item é levado até as bordas da janela.
+    const edge = 64;
+    if (event.clientY < edge) window.scrollBy(0, -Math.max(5, (edge - event.clientY) * .16));
+    else if (event.clientY > window.innerHeight - edge) {
+      window.scrollBy(0, Math.max(5, (event.clientY - (window.innerHeight - edge)) * .16));
+    }
+  }
+
+  function onPointerUp(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    finish(false);
+  }
+
+  function onPointerCancel(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    finish(true);
+  }
 
   container.addEventListener('pointerdown', (event) => {
     const handle = event.target.closest('[data-drag-handle]');
@@ -105,49 +200,68 @@ export function sortable(container, onChange) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
     const item = handle.closest('[data-sort-item]');
-    if (!item || item.parentElement !== container) return;
-
+    if (!item || item.parentElement !== container || drag) return;
     event.preventDefault();
+
+    const rect = item.getBoundingClientRect();
+    const computed = getComputedStyle(item);
+    const placeholder = item.cloneNode(false);
+    placeholder.classList.remove('is-dragging', 'is-settling');
+    placeholder.classList.add('sort-placeholder');
+    placeholder.removeAttribute('data-sort-item');
+    placeholder.removeAttribute('data-sort-id');
+    placeholder.setAttribute('aria-hidden', 'true');
+    Object.assign(placeholder.style, {
+      width: rect.width + 'px',
+      height: rect.height + 'px',
+      minHeight: rect.height + 'px',
+      boxSizing: 'border-box',
+      margin: computed.margin,
+      gridColumn: computed.gridColumn,
+      gridRow: computed.gridRow,
+      flex: computed.flex,
+    });
+
+    const ghost = item.cloneNode(true);
+    ghost.classList.remove('is-dragging', 'is-settling');
+    ghost.classList.add('sort-ghost');
+    ghost.removeAttribute('data-sort-item');
+    ghost.removeAttribute('data-sort-id');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.querySelectorAll('[data-drag-handle]').forEach((node) => node.removeAttribute('data-drag-handle'));
+    Object.assign(ghost.style, {
+      position: 'fixed',
+      left: rect.left + 'px',
+      top: rect.top + 'px',
+      width: rect.width + 'px',
+      height: rect.height + 'px',
+      margin: '0',
+      zIndex: '9999',
+      pointerEvents: 'none',
+      boxSizing: 'border-box',
+    });
+
+    const originalPrevious = item.previousElementSibling;
+    const originalNext = item.nextElementSibling;
+    item.classList.add('is-dragging');
+    item.replaceWith(placeholder);
+    item.remove();
+    document.body.append(ghost);
+
     drag = {
-      item,
-      handle,
+      item, handle, ghost, placeholder, originalPrevious, originalNext,
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
       moved: false,
     };
-    item.classList.add('is-dragging');
     handle.setAttribute('aria-grabbed', 'true');
-    handle.setPointerCapture?.(event.pointerId);
+    document.addEventListener('pointermove', onPointerMove, { passive: false });
+    document.addEventListener('pointerup', onPointerUp);
+    document.addEventListener('pointercancel', onPointerCancel);
   });
-
-  container.addEventListener('pointermove', (event) => {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-
-    if (!drag.moved) {
-      const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
-      if (distance < 5) return;
-      drag.moved = true;
-    }
-
-    // A alça tem captura de ponteiro; elementFromPoint encontra o item sob o dedo/mouse.
-    const under = document.elementFromPoint(event.clientX, event.clientY);
-    const target = under?.closest('[data-sort-item]');
-    if (!target || target === drag.item || target.parentElement !== container) return;
-
-    const rect = target.getBoundingClientRect();
-    const insertAfter = event.clientY > rect.top + rect.height / 2;
-    if (insertAfter && target.nextElementSibling === drag.item) return;
-    if (!insertAfter && target.previousElementSibling === drag.item) return;
-
-    const before = new Map(items().map((item) => [item, item.getBoundingClientRect()]));
-    container.insertBefore(drag.item, insertAfter ? target.nextSibling : target);
-    animateLayout(before);
-  });
-
-  container.addEventListener('pointerup', finish);
-  container.addEventListener('pointercancel', finish);
-  container.addEventListener('lostpointercapture', finish);
 
   container.addEventListener('keydown', (event) => {
     const handle = event.target.closest('[data-drag-handle]');
