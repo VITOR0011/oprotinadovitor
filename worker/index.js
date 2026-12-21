@@ -385,7 +385,8 @@ async function ics(env) {
       ev(r.id, d.nome, [`DTSTART:${dt('2026-01-' + day, d.inicio)}`, `DTEND:${dt('2026-01-' + day, d.fim)}`, `RRULE:FREQ=WEEKLY;BYDAY=${d.days.map((x) => BYDAY[x]).filter(Boolean).join(',')}`], true);
     } else if (r.type === 'habit' && d.hora) {
       const days = Array.isArray(d.days) && d.days.length && d.days.length < 7 ? `;BYDAY=${d.days.map((x) => BYDAY[x]).join(',')}` : '';
-      ev(r.id, d.nome, [`DTSTART:${dt('2026-01-05', d.hora)}`, `DTEND:${dt('2026-01-05', addMin(d.hora, 15))}`, `RRULE:FREQ=DAILY${days}`], true);
+      const end = d.fim && d.fim > d.hora ? d.fim : addMin(d.hora, 15);
+      ev(r.id, d.nome, [`DTSTART:${dt('2026-01-05', d.hora)}`, `DTEND:${dt('2026-01-05', end)}`, `RRULE:FREQ=DAILY${days}`], true);
     }
   }
   out.push('END:VCALENDAR');
