@@ -1,4 +1,4 @@
-import { h, mount, bubble, chip, empty, toast } from '../ui.js';
+import { h, mount, bubble, chip, empty, toast, sortable, dragHandle } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catOptions } from '../cats.js';
 import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, dow, toMin, sum } from '../util.js';
@@ -145,21 +145,16 @@ export function render(root) {
     );
   });
   const untimedTasks = tasks.filter((t) => !t.hora);
-  const moveUntimedTask = (item, delta) => {
-    const next = [...untimedTasks], index = next.findIndex((x) => x.id === item.id), target = index + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    next.forEach((x, i) => store.save('task', { ...x, ordemDia: i + 1 }, x.id));
-  };
   const taskRows = tasks.map((t) =>
     h(
       'li',
-      { class: 'row' },
+      { class: 'row' + (t.hora ? '' : ' sortable-row'), ...(t.hora ? {} : { 'data-sort-item': '', 'data-sort-id': t.id }) },
+      !t.hora ? dragHandle('Reordenar tarefa ' + t.titulo) : null,
       bubble({ id: t.id, checked: !!t.done, label: t.titulo, cat: t.cat, onToggle: (v) => store.patch(t.id, { done: v }) }),
       h('button', { class: 'grow linklike', onclick: () => taskForm(t) }, t.titulo),
       t.hora ? h('span', { class: 'time' }, t.hora) : null,
       chip(t.cat),
-      !t.hora && untimedTasks.length > 1 ? h('div', { class: 'task-actions' }, h('button', { class: 'btn ghost small', disabled: untimedTasks.findIndex((x) => x.id === t.id) === 0, title: 'Mover para cima', onclick: () => moveUntimedTask(t, -1) }, '↑'), h('button', { class: 'btn ghost small', disabled: untimedTasks.findIndex((x) => x.id === t.id) === untimedTasks.length - 1, title: 'Mover para baixo', onclick: () => moveUntimedTask(t, 1) }, '↓')) : null,
+      
     ),
   );
 
@@ -168,7 +163,7 @@ export function render(root) {
     { class: 'block' },
     h('div', { class: 'block-head' }, h('h2', {}, 'Hábitos e tarefas'), h('span', { class: 'muted' }, habits.length ? `${doneCount} de ${habits.length}` : '')),
     habits.length ? h('ul', { class: 'rows' }, habitRows) : empty('Nenhum hábito para hoje.', h('a', { class: 'btn', href: '#/habitos' }, 'Criar hábitos')),
-    taskRows.length ? [h('h3', {}, 'Tarefas do dia'), h('ul', { class: 'rows' }, taskRows)] : null,
+    taskRows.length ? [h('h3', {}, 'Tarefas do dia'), h('ul', { class: 'rows today-task-list' }, taskRows)] : null,
   );
 
   // ---------- agenda do dia (com navegação) ----------
@@ -256,5 +251,14 @@ export function render(root) {
     rules,
   );
 
+  const taskList = root.querySelector('.today-task-list');
+  if (taskList) sortable(taskList, (ids) => {
+    const records = new Map(untimedTasks.map((item) => [item.id, item]));
+    ids.forEach((id, index) => {
+      const item = records.get(id);
+      if (item) store.save('task', { ...item, ordemDia: index + 1 }, id);
+    });
+    render(root);
+  });
   return () => clearInterval(tick);
 }
