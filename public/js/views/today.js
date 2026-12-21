@@ -101,7 +101,7 @@ export function render(root) {
     if (!current.active || !current.running) return;
     const now = Date.now();
     if (current.mode === 'countdown' && timerRemainingMs(current, now) <= 0) {
-      return finishTimer(current.plannedMs, current.startedAt + current.plannedMs);
+      return finishTimer(current.plannedMs, now);
     }
     store.save('settings', {
       ...current, running: false, runStartedAt: null,
@@ -187,7 +187,7 @@ export function render(root) {
       if (T.mode === 'countdown') {
         const remaining = timerRemainingMs(T, now);
         clock.textContent = fmtClock(remaining);
-        if (T.running && remaining <= 0) finishTimer(T.plannedMs, T.startedAt + T.plannedMs);
+        if (T.running && remaining <= 0) finishTimer(T.plannedMs, now);
       } else {
         clock.textContent = fmtClock(elapsed);
       }
