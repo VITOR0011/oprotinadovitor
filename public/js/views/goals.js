@@ -1,6 +1,6 @@
 import { h, mount, bubble, chip, bar, empty, sortable, dragHandle } from '../ui.js';
 import * as store from '../store.js';
-import { CATS, catById } from '../cats.js';
+import { CATS } from '../cats.js';
 import { ymd, parseYmd, fmtDate } from '../util.js';
 import { taskProgress } from '../stats.js';
 import { goalForm, taskForm } from '../forms.js';
@@ -10,104 +10,168 @@ let filter = 'todas';
 function deadline(prazo) {
   if (!prazo) return null;
   const days = Math.round((parseYmd(prazo) - parseYmd(ymd())) / 86400000);
-  const when = days < 0 ? `venceu há ${-days} dia${days === -1 ? '' : 's'}` : days === 0 ? 'vence hoje' : `faltam ${days} dia${days === 1 ? '' : 's'}`;
-  return h('span', { class: days < 0 ? 'late' : 'muted' }, `Prazo ${fmtDate(prazo)}, ${when}`);
+  const when = days < 0
+    ? 'venceu há ' + (-days) + ' dia' + (days === -1 ? '' : 's')
+    : days === 0 ? 'vence hoje' : 'faltam ' + days + ' dia' + (days === 1 ? '' : 's');
+  return h('span', { class: days < 0 ? 'late' : 'muted' }, 'Prazo ' + fmtDate(prazo) + ' · ' + when);
 }
 
-function goalCard(g) {
-  const p = taskProgress(g);
-  const tasks = store.list('task').filter((t) => t.goalId === g.id).sort((a, b) => Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999) || Number(a.done) - Number(b.done) || (a.prazo || '9').localeCompare(b.prazo || '9'));
-  return h(
-    'article',
-    { class: 'goal', 'data-sort-item': '', 'data-sort-id': g.id },
-    h(
-      'div',
-      { class: 'goal-head' },
-      h('h3', {}, dragHandle('Reordenar meta ' + g.titulo), g.titulo),
-      h('div', { class: 'goal-actions' }, h('button', { class: 'btn ghost small', onclick: () => goalForm(g), 'aria-label': `Editar meta ${g.titulo}` }, 'Editar')),
+function taskRow(task, cat, loose = false) {
+  return h('li', {
+    class: 'row task-row' + (task.done ? ' is-done' : ''),
+    'data-sort-item': '',
+    'data-sort-id': task.id,
+  },
+    dragHandle('Reordenar tarefa ' + task.titulo),
+    bubble({
+      id: task.id,
+      checked: !!task.done,
+      label: task.titulo,
+      cat,
+      onToggle: (value) => store.patch(task.id, { done: value }),
+    }),
+    h('span', { class: 'grow task-title' }, task.titulo),
+    h('div', { class: 'task-meta' },
+      task.prazo ? h('span', {
+        class: !task.done && task.prazo < ymd() ? 'late' : 'time',
+      }, fmtDate(task.prazo)) : null,
+      loose ? chip(task.cat) : null,
     ),
-    g.medida ? h('p', { class: 'muted' }, `Medida: ${g.medida}`) : null,
-    deadline(g.prazo),
-    h('div', { class: 'goal-progress' }, bar(p.pct, g.cat, `Progresso de ${g.titulo}`), h('span', { class: 'pct' }, p.auto ? `${p.done} de ${p.total} tarefas` : `${p.pct}%`)),
+    h('div', { class: 'task-actions' },
+      h('button', {
+        class: 'btn ghost small',
+        onclick: () => taskForm(task),
+        'aria-label': 'Editar tarefa ' + task.titulo,
+      }, 'Editar'),
+    ),
+  );
+}
+
+function goalCard(goal) {
+  const progress = taskProgress(goal);
+  const tasks = store.list('task')
+    .filter((task) => task.goalId === goal.id)
+    .sort((a, b) =>
+      Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999)
+      || Number(a.done) - Number(b.done)
+      || (a.prazo || '9').localeCompare(b.prazo || '9'),
+    );
+
+  return h('article', {
+    class: 'goal goal-card',
+    'data-sort-item': '',
+    'data-sort-id': goal.id,
+    vars: { '--goal-tint': 'var(--c-' + goal.cat + ')' },
+  },
+    h('div', { class: 'goal-head' },
+      h('div', { class: 'goal-title-wrap' },
+        h('h3', {}, dragHandle('Reordenar meta ' + goal.titulo), h('span', {}, goal.titulo)),
+        deadline(goal.prazo),
+      ),
+      h('button', {
+        class: 'btn ghost small',
+        onclick: () => goalForm(goal),
+        'aria-label': 'Editar meta ' + goal.titulo,
+      }, 'Editar meta'),
+    ),
+    goal.medida ? h('p', { class: 'goal-measure' }, h('strong', {}, 'Resultado esperado: '), goal.medida) : null,
+    goal.notas ? h('p', { class: 'goal-notes' }, goal.notas) : null,
+    h('div', { class: 'goal-progress' },
+      bar(progress.pct, goal.cat, 'Progresso de ' + goal.titulo),
+      h('span', { class: 'pct' }, progress.auto
+        ? progress.done + ' de ' + progress.total + ' tarefas'
+        : progress.pct + '% concluído'),
+    ),
+    h('div', { class: 'goal-task-heading' },
+      h('strong', {}, 'Próximas ações'),
+      h('span', { class: 'muted small-text' }, tasks.length ? tasks.length + ' cadastradas' : 'Nenhuma tarefa ainda'),
+    ),
     tasks.length
-      ? h(
-          'ul',
-          { class: 'rows tight sortable-tasks' },
-          tasks.map((t) =>
-            h(
-              'li',
-              { class: 'row' + (t.done ? ' is-done' : ''), 'data-sort-item': '', 'data-sort-id': t.id },
-              dragHandle('Reordenar tarefa ' + t.titulo),
-              bubble({ id: t.id, checked: t.done, label: t.titulo, cat: g.cat, onToggle: (v) => store.patch(t.id, { done: v }) }),
-              h('span', { class: 'grow' }, t.titulo),
-              t.prazo ? h('span', { class: !t.done && t.prazo < ymd() ? 'late' : 'time' }, fmtDate(t.prazo)) : null,
-              h('div', { class: 'task-actions' }, h('button', { class: 'btn ghost small', onclick: () => taskForm(t), 'aria-label': `Editar tarefa ${t.titulo}` }, 'Editar')),
-            ),
-          ),
-        )
-      : null,
-    h('button', { class: 'btn small', onclick: () => taskForm(null, { goalId: g.id, cat: g.cat }) }, 'Adicionar tarefa'),
+      ? h('ul', { class: 'rows tight sortable-tasks' }, tasks.map((task) => taskRow(task, goal.cat)))
+      : h('p', { class: 'muted goal-no-tasks' }, 'Divida esse resultado em ações menores para acompanhar o avanço.'),
+    h('button', {
+      class: 'btn small goal-add-task',
+      onclick: () => taskForm(null, { goalId: goal.id, cat: goal.cat }),
+    }, 'Adicionar próxima ação'),
   );
 }
 
 export function render(root) {
   const goals = store.list('goal');
-  const loose = store.list('task').filter((t) => !t.goalId || !goals.some((g) => g.id === t.goalId)).sort((a, b) => Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999) || Number(a.done) - Number(b.done) || (a.prazo || '9').localeCompare(b.prazo || '9'));
+  const goalIds = new Set(goals.map((goal) => goal.id));
+  const loose = store.list('task')
+    .filter((task) => !task.goalId || !goalIds.has(task.goalId))
+    .sort((a, b) =>
+      Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999)
+      || Number(a.done) - Number(b.done)
+      || (a.prazo || '9').localeCompare(b.prazo || '9'),
+    );
 
-  const filters = h(
-    'div',
-    { class: 'filters', role: 'group', 'aria-label': 'Filtrar por categoria' },
-    [{ id: 'todas', nome: 'Todas' }, ...CATS].map((c) =>
-      h('button', { class: 'btn small' + (filter === c.id ? ' on' : ''), 'aria-pressed': String(filter === c.id), onclick: () => ((filter = c.id), render(root)) }, c.nome),
+  const filters = h('div', {
+    class: 'filters',
+    role: 'group',
+    'aria-label': 'Filtrar metas por categoria',
+  },
+    [{ id: 'todas', nome: 'Todas' }, ...CATS].map((category) =>
+      h('button', {
+        class: 'btn small' + (filter === category.id ? ' on' : ''),
+        'aria-pressed': String(filter === category.id),
+        onclick: () => ((filter = category.id), render(root)),
+      }, category.nome),
     ),
   );
 
-  const sections = CATS.filter((c) => filter === 'todas' || filter === c.id)
-    .map((c) => {
-      const gs = goals
-        .filter((g) => g.cat === c.id)
-        .sort((a, b) => (Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999)) || (a.prazo || '9999').localeCompare(b.prazo || '9999') || a.titulo.localeCompare(b.titulo, 'pt-BR'));
-      if (!gs.length) return null;
-      return h('section', { class: 'cat-block', vars: { '--tint': `var(--c-${c.id})` } }, h('h2', {}, c.nome), h('div', { class: 'goal-list sortable-goals' }, gs.map((goal) => goalCard(goal))));
+  const sections = CATS.filter((category) => filter === 'todas' || filter === category.id)
+    .map((category) => {
+      const categoryGoals = goals
+        .filter((goal) => goal.cat === category.id)
+        .sort((a, b) =>
+          Number(a.ordem ?? 9999) - Number(b.ordem ?? 9999)
+          || (a.prazo || '9999').localeCompare(b.prazo || '9999')
+          || a.titulo.localeCompare(b.titulo, 'pt-BR'),
+        );
+      if (!categoryGoals.length) return null;
+      return h('section', {
+        class: 'cat-block goal-category',
+        vars: { '--tint': 'var(--c-' + category.id + ')' },
+      },
+        h('h2', {}, category.nome),
+        h('div', { class: 'goal-list sortable-goals' }, categoryGoals.map(goalCard)),
+      );
     })
     .filter(Boolean);
 
-  const looseBlock =
-    loose.length && filter === 'todas'
-      ? h(
-          'section',
-          { class: 'cat-block neutral' },
-          h('h2', {}, 'Tarefas soltas'),
-          h(
-            'ul',
-            { class: 'rows sortable-loose' },
-            loose.map((t) =>
-              h(
-                'li',
-                { class: 'row' + (t.done ? ' is-done' : ''), 'data-sort-item': '', 'data-sort-id': t.id },
-                dragHandle('Reordenar tarefa ' + t.titulo),
-                bubble({ id: t.id, checked: t.done, label: t.titulo, cat: t.cat, onToggle: (v) => store.patch(t.id, { done: v }) }),
-                h('span', { class: 'grow' }, t.titulo),
-                chip(t.cat),
-                t.prazo ? h('span', { class: 'time' }, fmtDate(t.prazo)) : null,
-                h('div', { class: 'task-actions' }, h('button', { class: 'btn ghost small', onclick: () => taskForm(t) }, 'Editar')),
-              ),
-            ),
-          ),
-        )
-      : null;
+  const looseBlock = filter === 'todas'
+    ? h('section', { class: 'loose-tasks-section' },
+        h('div', { class: 'loose-tasks-heading' },
+          h('div', {}, h('h2', {}, 'Tarefas avulsas'), h('p', { class: 'muted' }, 'Ações pontuais que não fazem parte de uma meta maior.')),
+          h('button', { class: 'btn primary', onclick: () => taskForm() }, 'Nova tarefa'),
+        ),
+        loose.length
+          ? h('ul', { class: 'rows sortable-loose' }, loose.map((task) => taskRow(task, task.cat, true)))
+          : empty('Nenhuma tarefa avulsa. Você também pode adicionar tarefas dentro de uma meta.', h('button', { class: 'btn', onclick: () => taskForm() }, 'Criar tarefa avulsa')),
+      )
+    : null;
 
-  mount(
-    root,
-    h(
-      'header',
-      { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Metas'), h('p', { class: 'muted' }, 'Cada meta tem prazo, medida e tarefas. Meta sem medida vira desejo.')),
-      h('div', { class: 'head-actions' }, h('button', { class: 'btn', onclick: () => taskForm() }, 'Nova tarefa'), h('button', { class: 'btn primary', onclick: () => goalForm() }, 'Nova meta')),
+  mount(root,
+    h('header', { class: 'page-head row-head' },
+      h('div', {}, h('h1', {}, 'Metas e tarefas'), h('p', { class: 'muted' }, 'Defina um resultado, transforme-o em ações e acompanhe o avanço.')),
+      h('div', { class: 'head-actions' },
+        h('button', { class: 'btn', onclick: () => taskForm() }, 'Nova tarefa avulsa'),
+        h('button', { class: 'btn primary', onclick: () => goalForm() }, 'Nova meta'),
+      ),
+    ),
+    h('section', { class: 'concept-guide', 'aria-label': 'Diferença entre metas, tarefas e hábitos' },
+      h('div', {}, h('strong', {}, 'Meta'), h('p', {}, 'Um resultado maior que você quer alcançar. Ex.: conquistar uma medalha.')),
+      h('div', {}, h('strong', {}, 'Tarefa'), h('p', {}, 'Uma ação pontual que ajuda a avançar. Ex.: resolver uma prova antiga.')),
+      h('div', {}, h('strong', {}, 'Hábito'), h('p', {}, 'Uma ação que se repete em dias definidos. Ex.: estudar matemática toda manhã.')),
     ),
     filters,
-    sections.length || looseBlock ? [sections, looseBlock] : empty('Nenhuma meta nesta categoria ainda.', h('button', { class: 'btn primary', onclick: () => goalForm() }, 'Criar meta')),
+    sections.length || looseBlock
+      ? [sections, looseBlock]
+      : empty('Nenhuma meta nesta categoria. Crie um resultado que deseja alcançar.', h('button', { class: 'btn primary', onclick: () => goalForm() }, 'Criar meta')),
   );
+
   const saveOrder = (type) => (ids) => {
     const records = new Map(store.list(type).map((item) => [item.id, item]));
     ids.forEach((id, index) => {
