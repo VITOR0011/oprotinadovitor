@@ -295,12 +295,12 @@ function validYouTubeChannelUrl(value) {
   if (!href) return '';
   try {
     const url = new URL(href);
-    const host = url.hostname.toLowerCase().replace(/^www\\./, '').replace(/^m\\./, '');
+    const host = url.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
     if (host !== 'youtube.com') return '';
-    const path = url.pathname.replace(/\\/+$/, '');
-    const validPath = /^\\/@[a-zA-Z0-9._-]{2,50}$/.test(path)
-      || /^\\/channel\\/UC[a-zA-Z0-9_-]{20,30}$/.test(path)
-      || /^\\/(?:c|user)\\/[a-zA-Z0-9._-]{2,100}$/.test(path);
+    const path = url.pathname.replace(/\/+$/, '');
+    const validPath = /^\/@[a-zA-Z0-9._-]{2,50}$/.test(path)
+      || /^\/channel\/UC[a-zA-Z0-9_-]{20,30}$/.test(path)
+      || /^\/(?:c|user)\/[a-zA-Z0-9._-]{2,100}$/.test(path);
     if (!validPath) return '';
     return 'https://www.youtube.com' + path;
   } catch {
@@ -391,7 +391,7 @@ function videosTab(root) {
   const channelList = h('div', { class: 'youtube-channel-list' });
   const paintChannels = () => channelList.replaceChildren(...channels.map((channel) =>
     h('div', { class: 'youtube-channel-row' },
-      h('span', {}, channel.title || channel.url.replace(/^https?:\\/\\/(?:www\\.)?youtube\\.com\\//, '')),
+      h('span', {}, channel.title || channel.url.replace(/^https?:\/\/(?:www\.)?youtube\.com\//, '')),
       elButton('Editar', () => openChannelEditor(channel), 'btn small'),
     ),
   ));
