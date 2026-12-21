@@ -2566,3 +2566,5 @@ input:hover, select:hover, textarea:hover { border-color: var(--line-strong); }
   .habit-week-days .bubble { width: 21px; height: 21px; }
   .task-row { grid-template-columns: 30px 27px minmax(0,1fr); gap: 5px; }
 }
+
+.timer-duration-field[hidden] { display: none; }
