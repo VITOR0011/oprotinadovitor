@@ -1,6 +1,6 @@
 // Mantém o Rotinas disponível offline e recebe cliques nas notificações.
 // Os dados em si ficam no IndexedDB (veja js/db.js); a API nunca passa por aqui.
-const CACHE = 'rotinas-v14';
+const CACHE = 'rotinas-v15';
 const SHELL = ['/', '/index.html', '/styles.css', '/manifest.webmanifest', '/icon.svg', '/fonts/bricolage.woff2'];
 
 self.addEventListener('install', (event) => {
