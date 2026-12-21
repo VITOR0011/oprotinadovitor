@@ -236,46 +236,108 @@ function localClock(now = new Date()) {
   return { date, time: parts.hour + ':' + parts.minute, minute: Number(parts.hour) * 60 + Number(parts.minute), weekday: (new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7 };
 }
 function dueNow(time, minute) {
-  if (!/^\d{2}:\d{2}$/.test(time || '')) return false;
+  if (!/^\\d{2}:\\d{2}$/.test(time || '')) return false;
   const [h, m] = time.split(':').map(Number);
   const elapsed = minute - (h * 60 + m);
   return elapsed >= 0 && elapsed <= 2;
+}
+function addLocalDays(date, days) {
+  const d = new Date(date + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+function weekdayForDate(date) {
+  return (new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7;
+}
+function reminderTarget(date, time, lead = 0) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date || '') || !/^\\d{2}:\\d{2}$/.test(time || '')) return null;
+  const [h, m] = time.split(':').map(Number);
+  if (h > 23 || m > 59) return null;
+  const d = new Date(date + 'T00:00:00Z');
+  d.setUTCMinutes(h * 60 + m - Math.max(0, Math.min(60, Number(lead) || 0)));
+  return {
+    date: d.toISOString().slice(0, 10),
+    time: d.toISOString().slice(11, 16),
+  };
 }
 async function sendDueReminders(env) {
   await ensurePushTables(env);
   const subscriptions = (await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions').all()).results || [];
   if (!subscriptions.length) return;
   const clock = localClock(new Date());
+  const tomorrow = addLocalDays(clock.date, 1);
+  const scheduledDates = [clock.date, tomorrow];
   const rows = (await env.DB.prepare("SELECT id, type, data FROM records WHERE deleted = 0 AND type IN ('habit','task','evento','bloco','log')").all()).results || [];
   const due = [];
-  const completedHabits = new Set();
+  const completedByDate = new Map();
+
   for (const row of rows) {
-    let d;
-    try { d = JSON.parse(row.data); } catch { continue; }
-    if (row.type === 'log' && d.date === clock.date && d.done && d.habitId) completedHabits.add(d.habitId);
-  }
-  for (const row of rows) {
-    let d;
-    try { d = JSON.parse(row.data); } catch { continue; }
-    if (row.type === 'habit' && !completedHabits.has(row.id) && d.hora && (d.days ?? [0,1,2,3,4,5,6]).includes(clock.weekday) && dueNow(d.hora, clock.minute)) {
-      due.push({ id: row.id, time: d.hora, title: d.nome || 'Hábito', body: 'Está na hora do seu hábito.', url: '/#/hoje' });
-    } else if (row.type === 'task' && !d.done && d.prazo === clock.date && d.hora && dueNow(d.hora, clock.minute)) {
-      due.push({ id: row.id, time: d.hora, title: d.titulo || 'Tarefa', body: 'Sua tarefa está agendada para agora.', url: '/#/hoje' });
-    } else if (row.type === 'evento' && d.data === clock.date && d.hora && dueNow(d.hora, clock.minute)) {
-      due.push({ id: row.id, time: d.hora, title: d.titulo || 'Compromisso', body: 'Você tem um compromisso agora.', url: '/#/calendario' });
-    } else if (row.type === 'bloco' && d.inicio && (d.days ?? []).includes(clock.weekday) && dueNow(d.inicio, clock.minute)) {
-      due.push({ id: row.id, time: d.inicio, title: d.nome || 'Atividade', body: 'Um bloco da sua rotina está começando.', url: '/#/semana' });
+    if (row.type !== 'log') continue;
+    let data;
+    try { data = JSON.parse(row.data); } catch { continue; }
+    if (data.done && data.habitId && data.date) {
+      if (!completedByDate.has(data.date)) completedByDate.set(data.date, new Set());
+      completedByDate.get(data.date).add(data.habitId);
     }
   }
+
+  const addReminder = (row, data, date, time, url, defaultBody) => {
+    if (!time || data.notificar === false) return;
+    const lead = Math.max(0, Math.min(60, Number(data.alertaMinutos) || 0));
+    const target = reminderTarget(date, time, lead);
+    if (!target || target.date !== clock.date || !dueNow(target.time, clock.minute)) return;
+    const range = data.fim && data.fim > time ? ' · até ' + data.fim : '';
+    const body = lead
+      ? 'Começa em ' + lead + ' min, às ' + time + range + '.'
+      : (defaultBody || 'Está na hora.') + (range ? range + '.' : '');
+    due.push({
+      id: row.id,
+      scheduledDate: date,
+      time,
+      lead,
+      title: data.nome || data.titulo || 'Lembrete',
+      body,
+      url,
+      alarm: !!data.alarme,
+    });
+  };
+
+  for (const row of rows) {
+    if (row.type === 'log') continue;
+    let data;
+    try { data = JSON.parse(row.data); } catch { continue; }
+
+    if (row.type === 'habit') {
+      const days = Array.isArray(data.days) ? data.days : [0, 1, 2, 3, 4, 5, 6];
+      for (const date of scheduledDates) {
+        if (!days.includes(weekdayForDate(date))) continue;
+        if (completedByDate.get(date)?.has(row.id)) continue;
+        addReminder(row, data, date, data.hora, '/#/hoje', 'Seu hábito está previsto para agora.');
+      }
+    } else if (row.type === 'task' && !data.done && scheduledDates.includes(data.prazo)) {
+      addReminder(row, data, data.prazo, data.hora, '/#/hoje', 'Sua tarefa está agendada para agora.');
+    } else if (row.type === 'evento' && data.data === clock.date && data.hora && dueNow(data.hora, clock.minute)) {
+      due.push({ id: row.id, scheduledDate: data.data, time: data.hora, lead: 0, title: data.titulo || 'Compromisso', body: 'Compromisso agendado para agora.', url: '/#/calendario', alarm: false });
+    } else if (row.type === 'bloco' && data.inicio && (data.days ?? []).includes(clock.weekday) && dueNow(data.inicio, clock.minute)) {
+      due.push({ id: row.id, scheduledDate: clock.date, time: data.inicio, lead: 0, title: data.nome || 'Atividade', body: 'Um bloco da sua rotina semanal está começando.', url: '/#/semana', alarm: false });
+    }
+  }
+
   if (!due.length) return;
   const keys = await vapidKeys(env);
   for (const item of due) {
     for (const sub of subscriptions) {
-      const reminderKey = item.id + '|' + clock.date + '|' + item.time + '|' + sub.endpoint;
+      const reminderKey = [item.id, item.scheduledDate, item.time, item.lead, sub.endpoint].join('|');
       const claim = await env.DB.prepare('INSERT OR IGNORE INTO push_sent (reminder_key, sent_at) VALUES (?1, ?2)').bind(reminderKey, Date.now()).run();
       if (!(claim.meta?.changes > 0)) continue;
       try {
-        const response = await sendWebPush(env, sub, { title: item.title, body: item.body, url: item.url }, keys);
+        const response = await sendWebPush(env, sub, {
+          title: item.title,
+          body: item.body,
+          url: item.url,
+          alarm: item.alarm,
+          tag: reminderKey,
+        }, keys);
         if (!response.ok) {
           if (response.status === 404 || response.status === 410) {
             await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(sub.endpoint).run();
