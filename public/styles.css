@@ -1516,3 +1516,43 @@ button, a, input, select, textarea { touch-action: manipulation; }
   .overview-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .overview-metric { min-width: 0; overflow-wrap: anywhere; }
 }
+
+
+/* Reordenação por arrastar: alça independente dos controles do item */
+.drag-handle {
+  display: inline-grid;
+  flex: 0 0 38px;
+  place-items: center;
+  width: 38px;
+  min-width: 38px;
+  min-height: 40px;
+  padding: 0;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.drag-handle:active { cursor: grabbing; }
+.drag-handle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+[data-sort-item].is-dragging { opacity: .42; }
+.goal-head h3 { display: flex; align-items: center; gap: 9px; }
+.goal-head h3 .drag-handle { margin-right: 2px; }
+.habit-name > .drag-handle { margin-right: 5px; }
+.olimp > .drag-handle { margin-top: -5px; }
+.sortable-row { min-width: 0; }
+@media (max-width: 820px) {
+  .drag-handle {
+    flex-basis: 42px;
+    width: 42px;
+    min-width: 42px;
+    min-height: 44px;
+  }
+  .habit-card .habit-name { flex-wrap: wrap; }
+  .habit-card .habit-name strong { min-width: 0; flex: 1 1 calc(100% - 54px); }
+}
