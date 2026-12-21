@@ -2197,3 +2197,372 @@ input:hover, select:hover, textarea:hover { border-color: var(--line-strong); }
   .agenda-nav { grid-template-columns: 42px minmax(0,1fr) 42px 64px; gap: 6px; }
   .agenda-nav > .btn { padding-inline: 6px; }
 }
+
+
+/* =========================================================
+   Hábitos, metas, tarefas e contagem de estudo
+   Regras específicas por viewport para evitar remendos cruzados.
+   ========================================================= */
+
+/* Hábitos: tabela com colunas consistentes no computador. */
+.habits-table {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 0;
+  overflow: visible;
+}
+.habit-table-head,
+.habit-card {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(390px, 470px);
+  align-items: center;
+  column-gap: 18px;
+  width: 100%;
+  min-width: 0;
+}
+.habit-table-head {
+  padding: 0 8px 10px 4px;
+  border-bottom: 2px solid var(--ink);
+}
+.habit-head-label {
+  padding: 0 0 0 12px;
+  font-size: .86rem;
+  font-weight: 750;
+}
+.habit-week-head,
+.habit-week-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) 44px;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+.habit-week-head .dayhead {
+  min-width: 0;
+  padding: 5px 0;
+}
+.habit-week-head .dayhead b { font-size: .78rem; }
+.habit-week-head .dayhead small { font-size: .72rem; }
+.habit-week-head .streak-head { text-align: center; }
+.habit-card {
+  padding: 5px 8px 5px 4px;
+  border-bottom: 1px solid var(--line);
+  transition: background .14s;
+}
+.habit-card:hover { background: color-mix(in srgb, var(--ink) 2%, transparent); }
+.habit-name {
+  display: grid;
+  grid-template-columns: 38px minmax(0,1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 5px 10px;
+  min-width: 0;
+  padding: 10px 8px 10px 0;
+  border: 0;
+  border-left: 3px solid var(--tint);
+}
+.habit-name > .drag-handle {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 34px;
+  min-width: 34px;
+  min-height: 38px;
+}
+.habit-name-info {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.habit-name-info strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+  line-height: 1.3;
+}
+.habit-name-info small { color: var(--ink-2); font-size: .76rem; }
+.habit-name .habit-actions {
+  grid-column: 2;
+  grid-row: 2;
+  width: auto;
+  margin: 2px 0 0;
+  gap: 5px;
+}
+.habit-name .habit-actions .btn {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: .73rem;
+}
+.habit-week-days .cell { min-height: 52px; }
+.habit-week-days .bubble { width: 28px; height: 28px; }
+.habit-week-days .streak { font-size: .82rem; text-align: center; }
+.page-explainer {
+  max-width: 88ch;
+  margin: -10px 0 20px;
+  color: var(--ink-2);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.page-explainer strong { color: var(--ink); }
+
+/* Metas: cada resultado é um cartão; as tarefas ficam dentro dele. */
+.concept-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 0;
+  margin: 0 0 22px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.concept-guide > div {
+  min-width: 0;
+  padding: 3px 18px;
+  border-right: 1px solid var(--line);
+}
+.concept-guide > div:first-child { padding-left: 0; }
+.concept-guide > div:last-child { padding-right: 0; border-right: 0; }
+.concept-guide strong { display: block; margin-bottom: 3px; font-size: .9rem; }
+.concept-guide p { margin: 0; color: var(--ink-2); font-size: .82rem; line-height: 1.45; }
+.goal-category {
+  margin: 0 0 27px;
+  padding: 0;
+  border: 0;
+}
+.goal-category > h2 {
+  margin: 0 0 12px;
+  padding-left: 11px;
+  border-left: 3px solid var(--tint);
+  font-size: 1.05rem;
+}
+.goal-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.goal-card {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--goal-tint);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.goal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.goal-title-wrap { display: grid; gap: 5px; min-width: 0; }
+.goal-title-wrap h3 {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.goal-title-wrap h3 > span { min-width: 0; overflow-wrap: anywhere; }
+.goal-title-wrap .late,
+.goal-title-wrap .muted { font-size: .76rem; line-height: 1.35; }
+.goal-head > .btn { flex: 0 0 auto; margin: 0; }
+.goal-measure,
+.goal-notes {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: .84rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.goal-measure strong { color: var(--ink); }
+.goal-progress { display: flex; align-items: center; gap: 10px; margin: 0; }
+.goal-progress .bar { min-width: 40px; }
+.goal-progress .pct { min-width: auto; white-space: nowrap; font-size: .78rem; }
+.goal-task-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.goal-task-heading strong { font-size: .84rem; }
+.goal-no-tasks { margin: 0; font-size: .82rem; }
+.goal-card .rows { margin: 0; }
+.goal-card .goal-add-task { justify-self: start; margin: 0; }
+.loose-tasks-section {
+  min-width: 0;
+  margin: 28px 0 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.loose-tasks-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 13px;
+}
+.loose-tasks-heading h2 { margin: 0 0 3px; font-size: 1.08rem; }
+.loose-tasks-heading p { margin: 0; font-size: .82rem; }
+.loose-tasks-section .rows { margin: 0; }
+.task-row {
+  display: grid;
+  grid-template-columns: 36px 32px minmax(0,1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 2px;
+}
+.task-row .task-title { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.task-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; }
+.task-meta .time,
+.task-meta .late { white-space: nowrap; font-size: .76rem; }
+.task-meta .chip { white-space: nowrap; }
+.task-actions { display: flex; align-items: center; justify-content: flex-end; gap: 5px; min-width: 0; }
+.task-actions .btn { min-height: 34px; margin: 0; }
+
+/* Contagem: configuração e sessão ativa têm layouts separados. */
+.timer-setup { display: grid; gap: 14px; }
+.timer-config-grid {
+  display: grid;
+  grid-template-columns: minmax(150px,.85fr) minmax(210px,1.3fr) minmax(160px,.9fr) minmax(130px,.65fr);
+  align-items: end;
+  gap: 11px;
+}
+.timer-config-field { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.timer-config-field > span { color: var(--ink-2); font-size: .78rem; font-weight: 650; }
+.timer-config-field input,
+.timer-config-field select { width: 100%; min-width: 0; min-height: 46px; }
+.timer-setup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.timer-setup-footer p { max-width: 62ch; margin: 0; font-size: .83rem; }
+.timer-setup-footer .btn { flex: 0 0 auto; }
+.timer-active {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+.timer-active-readout { display: grid; gap: 5px; min-width: 0; }
+.timer-active-readout .clock { font-size: clamp(2.1rem, 5vw, 3rem); }
+.timer-active-readout p { margin: 0; overflow-wrap: anywhere; }
+.timer-mode-note { color: var(--ink-2); font-size: .78rem; }
+.timer-active-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.timer-active-actions .btn { min-height: 44px; }
+
+/* Metas e hábitos em ecrãs menores: cartões em largura total e sem overflow. */
+@media (max-width: 980px) {
+  .goal-list { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 820px) {
+  .habit-table-head {
+    grid-template-columns: minmax(0,1fr);
+    padding: 0 6px 8px;
+  }
+  .habit-head-label { display: none; }
+  .habit-week-head,
+  .habit-week-days { grid-template-columns: repeat(7,minmax(0,1fr)) 34px; gap: 1px; }
+  .habit-week-head .dayhead { padding: 4px 0; }
+  .habit-week-head .dayhead b { font-size: .7rem; }
+  .habit-week-head .dayhead small { font-size: .65rem; }
+  .habit-card {
+    grid-template-columns: minmax(0,1fr);
+    gap: 5px;
+    margin: 9px 0;
+    padding: 10px 9px 7px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--tint);
+    border-radius: 11px;
+    background: var(--surface);
+  }
+  .habit-card:hover { background: var(--surface); }
+  .habit-name {
+    grid-template-columns: 34px minmax(0,1fr);
+    grid-template-rows: auto auto;
+    gap: 4px 8px;
+    padding: 0 0 8px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .habit-name > .drag-handle {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: 32px;
+    min-width: 32px;
+    min-height: 36px;
+  }
+  .habit-name-info { grid-column: 2; grid-row: 1; }
+  .habit-name-info strong { font-size: .88rem; }
+  .habit-name .habit-actions {
+    grid-column: 2;
+    grid-row: 2;
+    width: auto;
+    margin: 0;
+    gap: 5px;
+  }
+  .habit-name .habit-actions .btn { min-height: 29px; padding: 4px 8px; }
+  .habit-week-days .cell { min-height: 38px; }
+  .habit-week-days .bubble { width: 24px; height: 24px; }
+  .habit-week-days .streak { font-size: .75rem; }
+  .page-explainer { margin: -7px 0 17px; font-size: .85rem; }
+  .concept-guide { grid-template-columns: minmax(0,1fr); margin-bottom: 17px; padding: 0; border: 1px solid var(--line); border-radius: 11px; }
+  .concept-guide > div,
+  .concept-guide > div:first-child,
+  .concept-guide > div:last-child {
+    padding: 10px 13px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .concept-guide > div:last-child { border-bottom: 0; }
+  .goal-card { padding: 15px; }
+  .goal-head { flex-wrap: wrap; align-items: flex-start; }
+  .goal-head > .btn { margin-left: auto; }
+  .task-row {
+    grid-template-columns: 34px 30px minmax(0,1fr);
+    gap: 6px;
+    padding: 10px 1px;
+  }
+  .task-row .task-title { grid-column: 3; }
+  .task-row .task-meta { grid-column: 3; grid-row: 2; }
+  .task-row .task-actions { grid-column: 3; grid-row: 3; justify-content: flex-start; }
+  .task-row .task-actions .btn { min-height: 36px; }
+  .loose-tasks-section { padding: 14px; }
+  .loose-tasks-heading { align-items: flex-start; flex-direction: column; }
+  .loose-tasks-heading > .btn { width: 100%; }
+  .timer-config-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .timer-active { align-items: stretch; flex-direction: column; gap: 14px; }
+  .timer-active-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .timer-active-actions .btn { width: 100%; min-width: 0; }
+}
+@media (max-width: 520px) {
+  .timer-config-grid { grid-template-columns: minmax(0,1fr); }
+  .timer-setup-footer { align-items: stretch; flex-direction: column; gap: 10px; }
+  .timer-setup-footer .btn { width: 100%; }
+  .timer-active-actions { grid-template-columns: minmax(0,1fr); }
+  .timer-active-readout .clock { font-size: 2.25rem; }
+  .goal-title-wrap h3 { font-size: .95rem; }
+  .goal-head > .btn { min-height: 38px; }
+  .goal-progress { gap: 8px; }
+  .goal-progress .pct { font-size: .72rem; }
+  .task-row .task-meta .chip { font-size: .7rem; }
+}
+@media (max-width: 360px) {
+  .habit-card { padding-inline: 7px; }
+  .habit-week-head,
+  .habit-week-days { grid-template-columns: repeat(7,minmax(0,1fr)) 29px; }
+  .habit-week-head .dayhead b { font-size: .65rem; }
+  .habit-week-days .bubble { width: 21px; height: 21px; }
+  .task-row { grid-template-columns: 30px 27px minmax(0,1fr); gap: 5px; }
+}
