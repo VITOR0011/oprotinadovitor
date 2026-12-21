@@ -26,20 +26,38 @@ function saveSent(ids) {
 function reminders(now = new Date()) {
   const date = ymd(now);
   const minute = now.getHours() * 60 + now.getMinutes();
+  const tomorrow = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
   const items = [];
-  const add = (id, title, time, url, detail = '') => {
-    if (!/^\d{2}:\d{2}$/.test(time || '')) return;
+
+  const add = (id, title, time, url, detail = '', options = {}, scheduledDate = date) => {
+    if (!/^\\d{2}:\\d{2}$/.test(time || '')) return;
     const [h, m] = time.split(':').map(Number);
-    if (h * 60 + m !== minute) return;
-    items.push({ id: date + ':' + id, title, body: detail || 'Está na hora.', url });
+    const lead = Math.max(0, Math.min(60, Number(options.antecedencia) || 0));
+    const target = new Date(scheduledDate + 'T' + time + ':00');
+    target.setMinutes(target.getMinutes() - lead);
+    if (ymd(target) !== date) return;
+    if (target.getHours() * 60 + target.getMinutes() !== minute) return;
+    const body = lead
+      ? 'Começa em ' + lead + ' min (' + time + '). ' + detail
+      : detail || 'Está na hora.';
+    items.push({
+      id: scheduledDate + ':' + id + ':' + time,
+      title,
+      body,
+      url,
+      alarm: !!options.alarme,
+    });
   };
 
-  habitsOn(date).filter((x) => !isDone(x.id, date) && x.hora).forEach((x) =>
-    add(x.id, x.nome, x.hora, '/#/hoje', 'Hábito previsto para agora.'),
-  );
-  store.list('task').filter((x) => x.prazo === date && !x.done && x.hora).forEach((x) =>
-    add(x.id, x.titulo, x.hora, '/#/hoje', 'Tarefa agendada para agora.'),
-  );
+  for (const scheduledDate of [date, tomorrow]) {
+    habitsOn(scheduledDate)
+      .filter((x) => !isDone(x.id, scheduledDate) && x.hora && x.notificar !== false)
+      .forEach((x) => add(x.id, x.nome, x.hora, '/#/hoje', x.fim ? 'Duração prevista até ' + x.fim + '.' : 'Hábito previsto para agora.', x, scheduledDate));
+    store.list('task')
+      .filter((x) => x.prazo === scheduledDate && !x.done && x.hora && x.notificar !== false)
+      .forEach((x) => add(x.id, x.titulo, x.hora, '/#/hoje', x.fim ? 'Duração prevista até ' + x.fim + '.' : 'Tarefa agendada para agora.', x, scheduledDate));
+  }
+
   store.list('evento').filter((x) => x.data === date && x.hora).forEach((x) =>
     add(x.id, x.titulo, x.hora, '/#/calendario', 'Compromisso agendado para agora.'),
   );
@@ -49,7 +67,6 @@ function reminders(now = new Date()) {
   );
   return items;
 }
-
 function preparePush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return Promise.reject(new Error('Push não disponível neste navegador.'));
   if (!pushPreparation) {
@@ -98,8 +115,9 @@ async function checkLocal() {
       badge: '/icon-192.png',
       tag: item.id,
       renotify: false,
-      requireInteraction: true,
-      vibrate: [200, 100, 200],
+      requireInteraction: !!item.alarm,
+      renotify: !!item.alarm,
+      vibrate: item.alarm ? [400, 150, 400, 150, 800] : [120, 60, 120],
       data: { url: item.url },
     });
     sent.add(item.id);
