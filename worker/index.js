@@ -340,8 +340,17 @@ async function ocr(request, env) {
   if (!env.AI) return json({ error: 'A leitura por foto ainda não está ativada no servidor.' }, 501);
   let body;
   try { body = await request.json(); } catch { return json({ error: 'Pedido inválido.' }, 400); }
-  const image = String(body.image || '');
-  if (!/^data:image\/(jpeg|png|webp);base64,/.test(image) || image.length > 3_000_000) return json({ error: 'Foto inválida ou grande demais.' }, 400);
+  const images = (Array.isArray(body.images) ? body.images : [body.image])
+    .map((value) => String(value || ''))
+    .filter(Boolean);
+  if (!images.length) return json({ error: 'Escolha pelo menos uma foto.' }, 400);
+  if (images.length > 4) return json({ error: 'Envie no máximo 4 fotos por leitura.' }, 400);
+  if (images.some((image) => !/^data:image\/(jpeg|png|webp);base64,/.test(image) || image.length > 3_000_000)) {
+    return json({ error: 'Uma das fotos é inválida ou grande demais.' }, 400);
+  }
+  if (images.reduce((total, image) => total + image.length, 0) > 10_000_000) {
+    return json({ error: 'O conjunto de fotos ficou grande demais. Remova uma imagem ou reduza a quantidade.' }, 413);
+  }
   const hoje = /^\d{4}-\d{2}-\d{2}$/.test(body.hoje || '') ? body.hoje : new Date().toISOString().slice(0, 10);
 
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS ocr_log (ts INTEGER)').run();
@@ -365,7 +374,10 @@ async function ocr(request, env) {
   const [y, m, d] = hoje.split('-').map(Number);
   const wd = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   const prompt = [
-    'Você está lendo uma foto de caderno escrita à mão, em português, com a rotina de um estudante.',
+    'Você está lendo ' + images.length + (images.length === 1 ? ' foto' : ' fotos') + ' do mesmo caderno, escritas à mão, em português, com a rotina de um estudante.',
+    'Todas as imagens pertencem à mesma leitura e devem ser analisadas em conjunto, como páginas ou partes consecutivas/recortadas da mesma rotina. Use todas as imagens antes de decidir o que extrair.',
+    'As fotos podem ter áreas sobrepostas. Se a mesma atividade aparecer em mais de uma imagem, registre-a somente uma vez. Não confunda sobreposição com duas atividades diferentes.',
+    'A ordem das imagens é a ordem em que o usuário as selecionou.',
     'Data de referência: ' + hoje + ' (' + wd + ').',
     'A página pode ser a rotina de um dia (inclusive só metade do dia ou o restante de um dia atípico) ou uma preparação resumida da semana.',
     'Hábitos já cadastrados (dados JSON com ID, nome, horário e dias): ' + JSON.stringify(suppliedHabits),
@@ -389,7 +401,7 @@ async function ocr(request, env) {
   let res;
   try {
     res = await env.AI.run(OCR_MODEL, {
-    messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }] }],
+    messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, ...images.map((image) => ({ type: 'image_url', image_url: { url: image } }))] }],
     max_tokens: 3500,
     temperature: 0.1,
     });
@@ -417,8 +429,9 @@ async function ocr(request, env) {
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
   };
   const habitById = new Map(suppliedHabits.map((habit) => [habit.id, habit]));
+  const seen = new Set();
   const items = (Array.isArray(parsed.items) ? parsed.items : [])
-    .slice(0, 80)
+    .slice(0, 120)
     .map((item) => {
       const habitId = String(item.habitId || '');
       const type = String(item.tipo || '').toLowerCase();
@@ -433,7 +446,14 @@ async function ocr(request, env) {
         cat: CATS.split(', ').includes(item.cat) ? item.cat : (matchedHabit?.cat || 'pessoal'),
       };
     })
-    .filter((item) => item.titulo);
+    .filter((item) => item.titulo)
+    .filter((item) => {
+      const normalizedTitle = item.titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim();
+      const key = [item.tipo, item.habitId || normalizedTitle, item.prazo, item.hora, item.fim].join('|');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   return json({ pageType: parsed.pageType === 'semana' ? 'semana' : 'dia', items });
 }
 
