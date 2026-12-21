@@ -116,7 +116,7 @@ export function render(root) {
   // ---------- folha do dia ----------
   // Sem horário primeiro (na ordem das categorias), depois os que têm horário marcado.
   const catIdx = (id) => CATS.findIndex((c) => c.id === id);
-  const habits = habitsOn(day).sort((a, b) => Number(!!a.hora) - Number(!!b.hora) || (a.hora && b.hora ? a.hora.localeCompare(b.hora) : catIdx(a.cat) - catIdx(b.cat)) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const habits = habitsOn(day).sort((a, b) => Number(a.ordem ?? Infinity) - Number(b.ordem ?? Infinity) || Number(!!a.hora) - Number(!!b.hora) || (a.hora && b.hora ? a.hora.localeCompare(b.hora) : catIdx(a.cat) - catIdx(b.cat)) || a.nome.localeCompare(b.nome, 'pt-BR'));
   const doneCount = habits.filter((x) => isDone(x.id, day)).length;
   const tasks = store
     .list('task')
@@ -131,7 +131,8 @@ export function render(root) {
     const done = isDone(x.id, day);
     return h(
       'li',
-      { class: 'row' + (done ? ' is-done' : '') },
+      { class: 'row' + (done ? ' is-done' : ''), 'data-sort-item': '', 'data-sort-id': x.id },
+      dragHandle('Reordenar hábito ' + x.nome),
       bubble({
         id: habitLogId(x.id, day),
         checked: done,
@@ -162,7 +163,7 @@ export function render(root) {
     'section',
     { class: 'block' },
     h('div', { class: 'block-head' }, h('h2', {}, 'Hábitos e tarefas'), h('span', { class: 'muted' }, habits.length ? `${doneCount} de ${habits.length}` : '')),
-    habits.length ? h('ul', { class: 'rows' }, habitRows) : empty('Nenhum hábito para hoje.', h('a', { class: 'btn', href: '#/habitos' }, 'Criar hábitos')),
+    habits.length ? h('ul', { class: 'rows today-habit-list' }, habitRows) : empty('Nenhum hábito para hoje.', h('a', { class: 'btn', href: '#/habitos' }, 'Criar hábitos')),
     taskRows.length ? [h('h3', {}, 'Tarefas do dia'), h('ul', { class: 'rows today-task-list' }, taskRows)] : null,
   );
 
@@ -250,6 +251,16 @@ export function render(root) {
     h('div', { class: 'cols' }, sheet, h('div', { class: 'stack' }, agenda)),
     rules,
   );
+
+  const habitList = root.querySelector('.today-habit-list');
+  if (habitList) sortable(habitList, (ids) => {
+    const records = new Map(habits.map((item) => [item.id, item]));
+    ids.forEach((id, index) => {
+      const item = records.get(id);
+      if (item) store.save('habit', { ...item, ordem: index + 1 }, id);
+    });
+    render(root);
+  });
 
   const taskList = root.querySelector('.today-task-list');
   if (taskList) sortable(taskList, (ids) => {
