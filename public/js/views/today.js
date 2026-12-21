@@ -150,7 +150,7 @@ export function render(root) {
           durationField,
         ),
         h('div', { class: 'timer-setup-footer' },
-          h('p', { class: 'muted' }, 'Só o tempo em execução entra na contagem. Você pode pausar sem perder o acumulado.'),
+          h('p', { class: 'muted' }, 'Só o tempo em execução entra na contagem. A régua soma OBMEP e OBM; outras áreas ficam no histórico. Você pode pausar sem perder o acumulado.'),
           h('button', { class: 'btn primary big', onclick: startTimer }, 'Iniciar estudo'),
         ),
       );
@@ -161,7 +161,7 @@ export function render(root) {
   const hero = h(
     'section',
     { class: 'hero' },
-    h('h2', { class: 'hero-title' }, 'Horas de estudo registradas hoje'),
+    h('h2', { class: 'hero-title' }, 'Horas efetivas de OBMEP e OBM'),
     big,
     h('div', { class: 'ruler-wrap' }, rulerLabels, ruler),
     note,
