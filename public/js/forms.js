@@ -17,25 +17,31 @@ const edit = (type, item, fields, extra = {}) => {
 };
 
 export function goalForm(item) {
+  const hasTasks = !!item?.id && store.list('task').some((task) => task.goalId === item.id);
+  const fields = [
+    { name: 'titulo', label: 'Resultado que quero alcançar', required: true, hint: 'Ex.: Conquistar uma medalha na OBMEP ou concluir um curso.' },
+    { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
+    { name: 'prazo', label: 'Prazo', type: 'date' },
+    { name: 'medida', label: 'Como vou saber que consegui?', hint: 'Defina um resultado verificável: medalha, prova concluída, nota, projeto entregue ou quantidade alcançada.' },
+  ];
+  if (!hasTasks) fields.push({
+    name: 'progresso',
+    label: 'Progresso manual (%)',
+    type: 'number',
+    min: 0,
+    max: 100,
+    hint: 'Quando você adicionar tarefas, o progresso passará a ser calculado automaticamente pela quantidade concluída.',
+  });
+  fields.push({ name: 'notas', label: 'Notas', type: 'textarea' });
   return edit(
     'goal',
     item,
-    [
-      { name: 'titulo', label: 'Resultado que quero alcançar', required: true, hint: 'Ex.: Conquistar uma medalha na OBMEP ou concluir um curso.' },
-      { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
-      { name: 'prazo', label: 'Prazo', type: 'date' },
-      { name: 'medida', label: 'Como vou saber que consegui?', hint: 'Defina um resultado verificável: medalha, prova concluída, nota, projeto entregue ou quantidade alcançada.' },
-      {
-        name: 'progresso',
-        label: 'Progresso manual (%)',
-        type: 'number',
-        min: 0,
-        max: 100,
-        hint: 'Use apenas enquanto a meta não tiver tarefas vinculadas. Ao adicionar tarefas, o progresso será calculado automaticamente pela quantidade concluída.',
-      },
-      { name: 'notas', label: 'Notas', type: 'textarea' },
-    ],
-    { title: item ? 'Editar meta' : 'Nova meta', defaults: { cat: 'obmep', progresso: 0 }, keep: (it) => ({ ordem: it?.ordem }) },
+    fields,
+    {
+      title: item ? 'Editar meta' : 'Nova meta',
+      defaults: { cat: 'obmep', progresso: 0 },
+      keep: (it) => ({ ordem: it?.ordem, ...(hasTasks ? { progresso: it?.progresso || 0 } : {}) }),
+    },
   );
 }
 
