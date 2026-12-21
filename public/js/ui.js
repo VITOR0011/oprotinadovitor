@@ -56,11 +56,12 @@ export function sortable(container, onChange) {
   container.dataset.sortableReady = 'true';
   let active = null;
   const items = () => [...container.querySelectorAll(':scope > [data-sort-item]')];
+  const notify = () => onChange(items().map((item) => item.dataset.sortId));
   const finish = () => {
     if (!active) return;
     active.classList.remove('is-dragging');
     active = null;
-    onChange(items().map((item) => item.dataset.sortId));
+    notify();
   };
   container.addEventListener('pointerdown', (event) => {
     const handle = event.target.closest('[data-drag-handle]');
@@ -93,7 +94,7 @@ export function sortable(container, onChange) {
     if (!target) return;
     event.preventDefault();
     container.insertBefore(item, event.key === 'ArrowUp' ? target : target.nextSibling);
-    finish();
+    notify();
     handle.focus();
   });
 }
