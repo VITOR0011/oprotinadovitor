@@ -86,7 +86,7 @@ export function render(root) {
         dragHandle('Reordenar hábito ' + item.nome),
         h('div', { class: 'habit-name-info' },
           h('strong', {}, item.nome),
-          item.hora ? h('small', {}, item.hora) : null,
+          item.hora ? h('small', {}, item.fim ? item.hora + '–' + item.fim : item.hora) : item.fim ? h('small', {}, 'até ' + item.fim) : null,
         ),
         actions,
       ),
