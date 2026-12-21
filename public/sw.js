@@ -1,6 +1,6 @@
 // Mantém o Rotinas disponível offline e recebe cliques nas notificações.
 // Os dados em si ficam no IndexedDB (veja js/db.js); a API nunca passa por aqui.
-const CACHE = 'rotinas-v29';
+const CACHE = 'rotinas-v30';
 const SHELL = ['/', '/index.html', '/styles.css', '/manifest.webmanifest', '/icon.svg', '/fonts/bricolage.woff2'];
 
 self.addEventListener('install', (event) => {
@@ -62,9 +62,9 @@ self.addEventListener('push', (event) => {
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: payload.tag || undefined,
-    renotify: false,
-    requireInteraction: true,
-    vibrate: [200, 100, 200],
+    renotify: !!payload.alarm,
+    requireInteraction: !!payload.alarm,
+    vibrate: payload.alarm ? [400, 150, 400, 150, 800] : [120, 60, 120],
     data: { url: payload.url || '/#/inicio' },
   }));
 });
