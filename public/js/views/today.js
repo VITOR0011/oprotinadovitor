@@ -1,4 +1,4 @@
-import { h, mount, bubble, chip, empty, toast, sortable, dragHandle } from '../ui.js';
+import { h, mount, bubble, chip, empty, toast } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catOptions } from '../cats.js';
 import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, dow, toMin, sum } from '../util.js';
@@ -216,99 +216,46 @@ export function render(root) {
       )
     : null;
 
-  // ---------- folha do dia ----------
-  // Sem horário primeiro (na ordem das categorias), depois os que têm horário marcado.
-  const catIdx = (id) => CATS.findIndex((c) => c.id === id);
-  const habits = habitsOn(day).sort((a, b) => Number(a.ordem ?? Infinity) - Number(b.ordem ?? Infinity) || Number(!!a.hora) - Number(!!b.hora) || (a.hora && b.hora ? a.hora.localeCompare(b.hora) : catIdx(a.cat) - catIdx(b.cat)) || a.nome.localeCompare(b.nome, 'pt-BR'));
-  const doneCount = habits.filter((x) => isDone(x.id, day)).length;
-  const tasks = store
-    .list('task')
-    .filter((t) => t.prazo === day)
-    .sort((a, b) => {
-      const ah = toMin(a.hora), bh = toMin(b.hora);
-      if (ah != null || bh != null) return (ah ?? 1440) - (bh ?? 1440);
-      return Number(a.ordemDia ?? a.ordem ?? 9999) - Number(b.ordemDia ?? b.ordem ?? 9999);
-    });
-
-  const habitRows = habits.map((x) => {
-    const done = isDone(x.id, day);
-    return h(
-      'li',
-      { class: 'row' + (done ? ' is-done' : ''), 'data-sort-item': '', 'data-sort-id': x.id },
-      dragHandle('Reordenar hábito ' + x.nome),
-      bubble({
-        id: habitLogId(x.id, day),
-        checked: done,
-        label: x.nome,
-        cat: x.cat,
-        disabled: day > today,
-        onToggle: (v) => store.save('log', { habitId: x.id, date: day, done: v }, habitLogId(x.id, day)),
-      }),
-      h('span', { class: 'grow' }, x.nome),
-      x.hora ? h('span', { class: 'time' }, x.fim ? x.hora + '–' + x.fim : x.hora) : x.fim ? h('span', { class: 'time' }, 'até ' + x.fim) : null,
-    );
+  // ---------- plano do dia: hábitos e tarefas numa lista só ----------
+  // Primeiro o que não tem horário (hábitos na ordem escolhida, depois tarefas); em seguida os itens com horário, do mais cedo ao mais tarde.
+  const timeLabel = (x) => (x.hora ? (x.fim ? x.hora + '–' + x.fim : x.hora) : x.fim ? 'até ' + x.fim : '');
+  const habits = habitsOn(day).map((x) => ({ kind: 'habit', x, id: x.id, nome: x.nome, cat: x.cat, hora: x.hora, fim: x.fim, order: Number(x.ordem ?? 9999), done: isDone(x.id, day) }));
+  const tasks = store.list('task').filter((t) => t.prazo === day).map((t) => ({ kind: 'task', x: t, id: t.id, nome: t.titulo, cat: t.cat, hora: t.hora, fim: t.fim, order: Number(t.ordemDia ?? t.ordem ?? 9999) + 10000, done: !!t.done }));
+  const plan = [...habits, ...tasks].sort((a, b) => {
+    const am = toMin(a.hora), bm = toMin(b.hora);
+    if (am == null && bm == null) return a.order - b.order || a.nome.localeCompare(b.nome, 'pt-BR');
+    if (am == null) return -1;
+    if (bm == null) return 1;
+    return am - bm || a.order - b.order;
   });
-  const untimedTasks = tasks.filter((t) => !t.hora);
-  const taskRows = tasks.map((t) =>
+  const doneCount = plan.filter((i) => i.done).length;
+  const planRows = plan.map((i) =>
     h(
       'li',
-      { class: 'row' + (t.hora ? '' : ' sortable-row'), ...(t.hora ? {} : { 'data-sort-item': '', 'data-sort-id': t.id }) },
-      !t.hora ? dragHandle('Reordenar tarefa ' + t.titulo) : null,
-      bubble({ id: t.id, checked: !!t.done, label: t.titulo, cat: t.cat, onToggle: (v) => store.patch(t.id, { done: v }) }),
-      h('button', { class: 'grow linklike', onclick: () => taskForm(t) }, t.titulo),
-      t.hora ? h('span', { class: 'time' }, t.fim ? t.hora + '–' + t.fim : t.hora) : t.fim ? h('span', { class: 'time' }, 'até ' + t.fim) : null,
-      chip(t.cat),
-      
+      { class: 'row plan-row' + (i.done ? ' is-done' : '') },
+      bubble({
+        id: i.kind === 'habit' ? habitLogId(i.id, day) : i.id,
+        checked: i.done,
+        label: i.nome,
+        cat: i.cat,
+        disabled: i.kind === 'habit' && day > today,
+        onToggle: (v) => (i.kind === 'habit'
+          ? store.save('log', { habitId: i.id, date: day, done: v }, habitLogId(i.id, day))
+          : store.patch(i.id, { done: v })),
+      }),
+      i.kind === 'task'
+        ? h('button', { class: 'grow linklike', onclick: () => taskForm(i.x) }, i.nome)
+        : h('span', { class: 'grow' }, i.nome, h('small', { class: 'muted plan-kind' }, ' hábito')),
+      timeLabel(i) ? h('span', { class: 'time' }, timeLabel(i)) : null,
+      i.kind === 'task' ? chip(i.cat) : null,
     ),
   );
 
-  const sheet = h(
-    'section',
-    { class: 'block' },
-    h('div', { class: 'block-head' }, h('h2', {}, 'Hábitos e tarefas'), h('span', { class: 'muted' }, habits.length ? `${doneCount} de ${habits.length}` : '')),
-    habits.length ? h('ul', { class: 'rows today-habit-list' }, habitRows) : empty('Nenhum hábito para hoje.', h('a', { class: 'btn', href: '#/habitos' }, 'Criar hábitos')),
-    taskRows.length ? [h('h3', {}, 'Tarefas do dia'), h('ul', { class: 'rows today-task-list' }, taskRows)] : null,
-  );
-
-  // ---------- agenda do dia (com navegação) ----------
-  const agendaList = h('div', {});
-  const dayLabel = h('strong', { class: 'grow' });
-  const paintAgenda = () => {
-    const isToday = day === today;
-    dayLabel.textContent = isToday ? 'Hoje' : fmtLong(parseYmd(day));
-    const wd = dow(parseYmd(day));
-    const items = [
-      ...store.list('bloco').filter((b) => (b.days ?? []).includes(wd)).map((b) => ({ kind: 'bloco', ini: b.inicio, fim: b.fim, nome: b.nome, cat: b.cat })),
-      ...store.list('task').filter((t) => t.prazo === day).map((t) => ({ kind: 'task', t, ini: t.hora, fim: t.fim, nome: t.titulo, cat: t.cat })),
-      ...store.list('evento').filter((e) => e.data === day).map((e) => ({ kind: 'evento', e, ini: e.hora, fim: '', nome: e.titulo, cat: e.cat })),
-    ].sort((a, b) => (toMin(a.ini) ?? 1e4) - (toMin(b.ini) ?? 1e4));
-    const rows = items.map((it) =>
-      h(
-        'li',
-        { class: 'row' + (it.t?.done ? ' is-done' : '') },
-        it.kind === 'task' ? bubble({ id: it.t.id, checked: !!it.t.done, label: it.nome, cat: it.cat, onToggle: (v) => store.patch(it.t.id, { done: v }) }) : null,
-        h('span', { class: 'time' }, it.ini ? (it.fim ? `${it.ini} a ${it.fim}` : it.ini) : 'dia todo'),
-        it.kind === 'task'
-          ? h('button', { class: 'grow linklike', onclick: () => taskForm(it.t) }, it.nome)
-          : it.kind === 'evento'
-            ? h('button', { class: 'grow linklike', onclick: () => eventoForm(it.e) }, it.nome)
-            : h('span', { class: 'grow' }, it.nome),
-        chip(it.cat),
-      ),
-    );
-    agendaList.replaceChildren(
-      rows.length ? h('ul', { class: 'rows' }, rows) : empty(isToday ? 'Nada marcado para hoje.' : 'Nada marcado neste dia.', h('a', { class: 'btn', href: '#/semana' }, 'Montar a semana')),
-    );
-  };
-  const go = (n) => {
-    const nextDay = n === 0 ? today : ymd(addDays(parseYmd(day), n));
-    location.hash = '#/hoje?data=' + nextDay;
-  };
-  const quick = h('input', { type: 'text', placeholder: 'Ex.: amanhã 14h-15h30 Ler CIC', 'aria-label': 'Adicionar tarefa em uma linha', maxlength: 160 });
+  const quick = h('input', { type: 'text', placeholder: 'Nova tarefa. Ex.: amanhã 14h-15h30 Ler CIC', 'aria-label': 'Adicionar tarefa em uma linha', maxlength: 160 });
   const quickForm = h(
     'form',
     {
-      class: 'timer-row',
+      class: 'timer-row quick-add',
       onsubmit: (e) => {
         e.preventDefault();
         const q = parseQuick(quick.value, parseYmd(day));
@@ -324,19 +271,46 @@ export function render(root) {
     quick,
     h('button', { class: 'btn primary', type: 'submit' }, 'Adicionar'),
   );
+
+  const sheet = h(
+    'section',
+    { class: 'block' },
+    h('div', { class: 'block-head' }, h('h2', {}, 'Hábitos e tarefas'), h('span', { class: 'muted' }, plan.length ? `${doneCount} de ${plan.length}` : '')),
+    quickForm,
+    plan.length
+      ? h('ul', { class: 'rows today-plan-list' }, planRows)
+      : empty('Nada para este dia ainda.', h('a', { class: 'btn', href: '#/habitos' }, 'Criar hábitos')),
+    h('p', { class: 'muted small-text' }, 'Para mudar a ordem dos hábitos, use a página Hábitos.'),
+  );
+
+  // ---------- agenda: só os compromissos fixos do dia (blocos da semana e compromissos) ----------
+  const wd = dow(parseYmd(day));
+  const agendaItems = [
+    ...store.list('bloco').filter((b) => (b.days ?? []).includes(wd)).map((b) => ({ ini: b.inicio, fim: b.fim, nome: b.nome, cat: b.cat })),
+    ...store.list('evento').filter((e) => e.data === day).map((e) => ({ e, ini: e.hora, fim: '', nome: e.titulo, cat: e.cat })),
+  ].sort((a, b) => (toMin(a.ini) ?? 1e4) - (toMin(b.ini) ?? 1e4));
+  const agendaRows = agendaItems.map((it) =>
+    h(
+      'li',
+      { class: 'row' },
+      h('span', { class: 'time' }, it.ini ? (it.fim ? `${it.ini} a ${it.fim}` : it.ini) : 'dia todo'),
+      it.e ? h('button', { class: 'grow linklike', onclick: () => eventoForm(it.e) }, it.nome) : h('span', { class: 'grow' }, it.nome),
+      chip(it.cat),
+    ),
+  );
   const agenda = h(
     'section',
     { class: 'block' },
-    h('div', { class: 'block-head agenda-head' }, h('h2', {}, 'Agenda'), h('div', { class: 'agenda-nav' }, h('button', { class: 'btn small', 'aria-label': 'Dia anterior', onclick: () => go(-1) }, '‹'), dayLabel, h('button', { class: 'btn small', 'aria-label': 'Próximo dia', onclick: () => go(1) }, '›'), h('button', { class: 'btn small', onclick: () => go(0) }, 'Hoje'))),
-    quickForm,
-    agendaList,
-    h('div', { class: 'head-actions' },
-      h('button', { class: 'btn small', onclick: () => taskForm(null, { prazo: day }) }, 'Nova tarefa'),
-      h('button', { class: 'btn small', onclick: () => eventoForm(null, { data: day }) }, 'Novo compromisso'),
-      h('a', { class: 'btn small', href: '#/caderno' }, 'Importar do caderno'),
-    ),
+    h('div', { class: 'block-head' }, h('h2', {}, 'Agenda'), h('button', { class: 'btn small', onclick: () => eventoForm(null, { data: day }) }, 'Novo compromisso')),
+    agendaRows.length
+      ? h('ul', { class: 'rows' }, agendaRows)
+      : empty(isToday ? 'Nenhum compromisso fixo hoje.' : 'Nenhum compromisso fixo neste dia.', h('a', { class: 'btn', href: '#/semana' }, 'Montar a semana')),
+    h('p', { class: 'muted small-text' }, 'Mostra os blocos da Semana e os compromissos do dia. Tarefas e hábitos ficam na lista ao lado.'),
   );
-  paintAgenda();
+
+  const go = (n) => {
+    location.hash = '#/hoje?data=' + (n === 0 ? today : ymd(addDays(parseYmd(day), n)));
+  };
 
   // ---------- princípios pessoais ----------
   const rules = S.regras?.length
@@ -346,8 +320,13 @@ export function render(root) {
   mount(
     root,
     h('header', { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Folha do dia'), h('p', { class: 'muted' }, fmtLong(parseYmd(day)))),
-      h('div', { class: 'head-actions' }, h('a', { class: 'btn small', href: '#/inicio' }, 'Visão geral'), h('a', { class: 'btn small', href: '#/calendario' }, 'Calendário')),
+      h('div', {}, h('h1', {}, 'Folha do dia'), h('p', { class: 'muted' }, isToday ? 'Hoje, ' + fmtLong(parseYmd(day)) : fmtLong(parseYmd(day)))),
+      h('div', { class: 'head-actions day-nav' },
+        h('button', { class: 'btn small', 'aria-label': 'Dia anterior', onclick: () => go(-1) }, '‹'),
+        h('button', { class: 'btn small', disabled: isToday, onclick: () => go(0) }, 'Hoje'),
+        h('button', { class: 'btn small', 'aria-label': 'Próximo dia', onclick: () => go(1) }, '›'),
+        h('a', { class: 'btn small', href: '#/caderno' }, 'Importar caderno'),
+      ),
     ),
     hero,
     sessionList ? h('section', { class: 'block' }, h('h2', {}, 'Sessões de estudo'), sessionList) : null,
@@ -355,24 +334,5 @@ export function render(root) {
     rules,
   );
 
-  const habitList = root.querySelector('.today-habit-list');
-  if (habitList) sortable(habitList, (ids) => {
-    const records = new Map(habits.map((item) => [item.id, item]));
-    ids.forEach((id, index) => {
-      const item = records.get(id);
-      if (item) store.save('habit', { ...item, ordem: index + 1 }, id);
-    });
-    render(root);
-  });
-
-  const taskList = root.querySelector('.today-task-list');
-  if (taskList) sortable(taskList, (ids) => {
-    const records = new Map(untimedTasks.map((item) => [item.id, item]));
-    ids.forEach((id, index) => {
-      const item = records.get(id);
-      if (item) store.save('task', { ...item, ordemDia: index + 1 }, id);
-    });
-    render(root);
-  });
   return () => clearInterval(tick);
 }
