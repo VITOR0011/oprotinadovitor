@@ -2215,9 +2215,9 @@ input:hover, select:hover, textarea:hover { border-color: var(--line-strong); }
 .habit-table-head,
 .habit-card {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(390px, 470px);
+  grid-template-columns: minmax(170px, 1fr) minmax(320px, 470px);
   align-items: center;
-  column-gap: 18px;
+  column-gap: 12px;
   width: 100%;
   min-width: 0;
 }
