@@ -2568,3 +2568,78 @@ input:hover, select:hover, textarea:hover { border-color: var(--line-strong); }
 }
 
 .timer-duration-field[hidden] { display: none; }
+
+
+/* Reordenação: item elevado, vizinhos deslizando e pouso suave. */
+.drag-handle {
+  position: relative;
+  z-index: 1;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms cubic-bezier(.2,.75,.25,1),
+    box-shadow 150ms ease;
+  cursor: grab;
+}
+.drag-handle:hover {
+  color: var(--ink);
+  background: var(--control-hover);
+  border-color: var(--line-strong);
+}
+.drag-handle:active {
+  cursor: grabbing;
+  transform: scale(.94);
+}
+.drag-handle[aria-grabbed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--ink) 20%, transparent);
+}
+[data-sort-item].is-dragging {
+  position: relative;
+  z-index: 40;
+  opacity: 1 !important;
+  pointer-events: none;
+  transform: translate3d(0,-4px,0) scale(1.012);
+  border-color: var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow:
+    0 14px 30px color-mix(in srgb, var(--ink) 18%, transparent),
+    0 3px 8px color-mix(in srgb, var(--ink) 9%, transparent);
+  transition:
+    transform 130ms cubic-bezier(.2,.75,.25,1),
+    box-shadow 130ms ease,
+    border-color 130ms ease;
+  will-change: transform, box-shadow;
+}
+[data-sort-item].is-dragging .drag-handle {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+  cursor: grabbing;
+}
+[data-sort-item].is-settling {
+  animation: sort-settle 210ms cubic-bezier(.2,.75,.25,1) both;
+}
+@keyframes sort-settle {
+  0% {
+    transform: translate3d(0,-3px,0) scale(1.008);
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--ink) 13%, transparent);
+  }
+  65% { transform: translate3d(0,1px,0) scale(.998); }
+  100% { transform: translate3d(0,0,0) scale(1); box-shadow: none; }
+}
+@media (hover: none) {
+  .drag-handle { min-width: 42px; min-height: 44px; }
+  [data-sort-item].is-dragging {
+    transform: translate3d(0,-3px,0) scale(1.006);
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--ink) 17%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drag-handle, [data-sort-item].is-dragging { transition: none !important; }
+  [data-sort-item].is-settling { animation: none !important; }
+}
