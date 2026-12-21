@@ -178,7 +178,7 @@ export function sortable(container, onChange) {
     drag.moved = true;
 
     const left = event.clientX - drag.offsetX;
-    const top = event.clientY - drag.offsetY;
+    const top = Math.max(4, event.clientY - drag.offsetY - drag.liftY);
     drag.ghost.style.left = left + 'px';
     drag.ghost.style.top = top + 'px';
 
@@ -220,6 +220,7 @@ export function sortable(container, onChange) {
   container.addEventListener('pointerdown', (event) => {
     const handle = event.target.closest('[data-drag-handle]');
     if (!handle || !container.contains(handle)) return;
+    if (event.isPrimary === false) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
     const item = handle.closest('[data-sort-item]');
@@ -227,6 +228,7 @@ export function sortable(container, onChange) {
     event.preventDefault();
 
     const rect = item.getBoundingClientRect();
+    const liftY = event.pointerType === 'touch' ? Math.min(54, Math.max(42, rect.height * 0.16)) : 0;
     const computed = getComputedStyle(item);
     try { container.setPointerCapture(event.pointerId); } catch { /* fallback para navegadores sem captura */ }
     const placeholder = item.cloneNode(false);
@@ -256,7 +258,7 @@ export function sortable(container, onChange) {
     Object.assign(ghost.style, {
       position: 'fixed',
       left: rect.left + 'px',
-      top: rect.top + 'px',
+      top: Math.max(8, rect.top - liftY) + 'px',
       width: rect.width + 'px',
       height: rect.height + 'px',
       margin: '0',
@@ -275,6 +277,7 @@ export function sortable(container, onChange) {
     drag = {
       item, handle, ghost, placeholder, originalPrevious, originalNext,
       pointerId: event.pointerId,
+      liftY,
       startX: event.clientX,
       startY: event.clientY,
       offsetX: event.clientX - rect.left,
