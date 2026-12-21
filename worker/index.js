@@ -456,13 +456,13 @@ async function ocr(request, env) {
     'PREPARAÇÃO SEMANAL: associe cada atividade ao dia indicado pelo título, coluna ou seção. Se houver datas explícitas, respeite-as. Caso contrário, converta o dia da semana para sua próxima ocorrência a partir da data de referência.',
     'Na preparação semanal, atividades sem horário continuam sem horário. Não distribua atividades em horários que não foram escritos. Uma atividade sem hora sob um dia deve ser extraída para aquele dia.',
     'Categorias permitidas: ' + CATS + '.',
-  ].join('\\n');
+  ].join('\n');
 
   let parsedParts;
   try {
     parsedParts = await Promise.all(images.map(async (image, index) => {
       const response = await env.AI.run(OCR_MODEL, {
-        messages: [{ role: 'user', content: [{ type: 'text', text: prompt + '\\nEsta é a foto ' + (index + 1) + ' de ' + images.length + '. Analise apenas o que aparece nesta foto.' }, { type: 'image_url', image_url: { url: image } }] }],
+        messages: [{ role: 'user', content: [{ type: 'text', text: prompt + '\nEsta é a foto ' + (index + 1) + ' de ' + images.length + '. Analise apenas o que aparece nesta foto.' }, { type: 'image_url', image_url: { url: image } }] }],
         max_tokens: 3000,
         temperature: 0.1,
       });
