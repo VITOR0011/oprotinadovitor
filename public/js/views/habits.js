@@ -8,8 +8,13 @@ import { habitForm } from '../forms.js';
 let offset = 0;
 
 function baseSort(a, b) {
-  const categoryOrder = (id) => { const index = CATS.findIndex((cat) => cat.id === id); return index < 0 ? 999 : index; };
-  return categoryOrder(a.cat) - categoryOrder(b.cat) || (a.hora || '99').localeCompare(b.hora || '99') || a.nome.localeCompare(b.nome, 'pt-BR');
+  const categoryOrder = (id) => {
+    const index = CATS.findIndex((cat) => cat.id === id);
+    return index < 0 ? 999 : index;
+  };
+  return categoryOrder(a.cat) - categoryOrder(b.cat)
+    || (a.hora || '99').localeCompare(b.hora || '99')
+    || a.nome.localeCompare(b.nome, 'pt-BR');
 }
 function orderHabits(list) {
   return [...list].sort((a, b) => {
@@ -18,46 +23,88 @@ function orderHabits(list) {
     return ao - bo || baseSort(a, b);
   });
 }
-function persistOrder(list) { list.forEach((item, i) => store.save('habit', { ...item, ordem: i + 1 }, item.id)); }
+function persistOrder(list) {
+  list.forEach((item, i) => store.save('habit', { ...item, ordem: i + 1 }, item.id));
+}
 
 export function render(root) {
   const start = addDays(weekStart(new Date()), offset * 7);
   const days = weekDays(start);
   const todayStr = ymd();
   const habits = orderHabits(store.list('habit'));
-  let planned = 0, done = 0;
-  const head = h('div', { class: 'sheet-grid head' },
-    h('span', { class: 'habit-head-label' }, 'Hábito'),
-    days.map((d, i) => h('span', { class: 'dayhead' + (ymd(d) === todayStr ? ' today' : '') }, h('b', {}, DIAS[i]), h('small', {}, String(d.getDate())))),
-    h('span', { class: 'dayhead' }, h('b', {}, 'Seq.')),
+  let planned = 0;
+  let done = 0;
+
+  const dayHead = h('div', { class: 'habit-week-head' },
+    days.map((d, i) => h('span', {
+      class: 'dayhead' + (ymd(d) === todayStr ? ' today' : ''),
+    }, h('b', {}, DIAS[i]), h('small', {}, String(d.getDate())))),
+    h('span', { class: 'dayhead streak-head' }, h('b', {}, 'Seq.')),
   );
-  const rows = habits.map((x, index) => {
-    const sched = x.days ?? [0,1,2,3,4,5,6];
-    const cells = days.map((d, i) => {
-      const ds = ymd(d);
-      if (!sched.includes(i)) return h('span', { class: 'cell off', 'aria-hidden': 'true' }, '–');
-      const future = ds > todayStr, checked = isDone(x.id, ds);
-      if (!future) { planned++; if (checked) done++; }
-      return h('span', { class: 'cell' }, bubble({ id: habitLogId(x.id, ds), checked, label: x.nome + ', ' + DIAS[i] + ' ' + d.getDate(), cat: x.cat, disabled: future, onToggle: (v) => store.save('log', { habitId: x.id, date: ds, done: v }, habitLogId(x.id, ds)) }));
+
+  const rows = habits.map((item) => {
+    const scheduled = item.days ?? [0, 1, 2, 3, 4, 5, 6];
+    const cells = days.map((date, i) => {
+      const dateKey = ymd(date);
+      if (!scheduled.includes(i)) return h('span', { class: 'cell off', 'aria-hidden': 'true' }, '–');
+      const future = dateKey > todayStr;
+      const checked = isDone(item.id, dateKey);
+      if (!future) {
+        planned++;
+        if (checked) done++;
+      }
+      return h('span', { class: 'cell' }, bubble({
+        id: habitLogId(item.id, dateKey),
+        checked,
+        label: item.nome + ', ' + DIAS[i] + ' ' + date.getDate(),
+        cat: item.cat,
+        disabled: future,
+        onToggle: (value) => store.save('log', { habitId: item.id, date: dateKey, done: value }, habitLogId(item.id, dateKey)),
+      }));
     });
+
     const actions = h('div', { class: 'habit-actions' },
-      h('button', { class: 'btn ghost small', onclick: () => habitForm(x) }, 'Editar'),
-      h('button', { class: 'btn ghost small danger-text', onclick: () => {
-        if (!confirm('Apagar o hábito “' + x.nome + '”? Os registros antigos dele também serão removidos.')) return;
-        store.list('log').filter((log) => log.habitId === x.id).forEach((log) => store.remove(log.id));
-        store.remove(x.id); toast('Hábito apagado.');
-      } }, 'Apagar'),
+      h('button', { class: 'btn ghost small', onclick: () => habitForm(item) }, 'Editar'),
+      h('button', {
+        class: 'btn ghost small danger-text',
+        onclick: () => {
+          if (!confirm('Apagar o hábito "' + item.nome + '"? Os registros antigos dele também serão removidos.')) return;
+          store.list('log').filter((log) => log.habitId === item.id).forEach((log) => store.remove(log.id));
+          store.remove(item.id);
+          toast('Hábito apagado.');
+        },
+      }, 'Apagar'),
     );
-    return h('div', { class: 'sheet-grid habit-card', 'data-sort-item': '', 'data-sort-id': x.id },
-      h('div', { class: 'habit-name', vars: { '--tint': 'var(--c-' + x.cat + ')' } }, dragHandle('Reordenar hábito ' + x.nome), h('strong', {}, x.nome), x.hora ? h('small', {}, x.hora) : null, actions),
-      cells, h('span', { class: 'cell streak' }, String(streak(x))),
+
+    return h('article', {
+      class: 'habit-card',
+      'data-sort-item': '',
+      'data-sort-id': item.id,
+      vars: { '--tint': 'var(--c-' + item.cat + ')' },
+    },
+      h('div', { class: 'habit-name' },
+        dragHandle('Reordenar hábito ' + item.nome),
+        h('div', { class: 'habit-name-info' },
+          h('strong', {}, item.nome),
+          item.hora ? h('small', {}, item.hora) : null,
+        ),
+        actions,
+      ),
+      h('div', { class: 'habit-week-days' },
+        cells,
+        h('span', { class: 'cell streak' }, String(streak(item))),
+      ),
     );
   });
+
   const pct = planned ? Math.round(done / planned * 100) : 0;
   const label = fmtDate(ymd(days[0])) + ' a ' + fmtDate(ymd(days[6]));
   mount(root,
     h('header', { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Hábitos'), h('p', { class: 'muted' }, 'Semana de ' + label + '. ' + (planned ? pct + '% concluído até hoje.' : ''))),
+      h('div', {},
+        h('h1', {}, 'Hábitos'),
+        h('p', { class: 'muted' }, 'Semana de ' + label + '. ' + (planned ? pct + '% concluído até hoje.' : '')),
+      ),
       h('div', { class: 'head-actions' },
         h('button', { class: 'btn', onclick: () => ((offset -= 1), render(root)) }, 'Anterior'),
         offset !== 0 ? h('button', { class: 'btn', onclick: () => ((offset = 0), render(root)) }, 'Esta semana') : null,
@@ -65,10 +112,23 @@ export function render(root) {
         h('button', { class: 'btn primary', onclick: () => habitForm() }, 'Novo hábito'),
       ),
     ),
-    habits.length ? h('div', { class: 'sheet-wrap' }, head, rows) : empty('Nenhum hábito cadastrado.', h('button', { class: 'btn primary', onclick: () => habitForm() }, 'Criar hábito')),
-    h('p', { class: 'muted note' }, 'Arraste a alça ao lado do nome para organizar. Toque em Editar para alterar nome, categoria, horário ou dias; Apagar remove também os registros desse hábito.'),
+    h('p', { class: 'page-explainer' },
+      h('strong', {}, 'Hábito é uma ação que se repete. '),
+      'Defina os dias em que pretende fazê-la e marque cada dia quando concluir. Tarefas pontuais ficam em Metas.',
+    ),
+    habits.length
+      ? h('div', { class: 'sheet-wrap habits-table' },
+          h('div', { class: 'habit-table-head' },
+            h('span', { class: 'habit-head-label' }, 'Hábito'),
+            dayHead,
+          ),
+          rows,
+        )
+      : empty('Nenhum hábito cadastrado. Crie uma rotina que queira repetir.', h('button', { class: 'btn primary', onclick: () => habitForm() }, 'Criar primeiro hábito')),
+    h('p', { class: 'muted note' }, 'Use a alça para reordenar. A sequência considera apenas os dias programados para cada hábito.'),
   );
-  const list = root.querySelector('.sheet-wrap');
+
+  const list = root.querySelector('.habits-table');
   if (list) sortable(list, (ids) => {
     const byId = new Map(habits.map((item) => [item.id, item]));
     persistOrder(ids.map((id) => byId.get(id)).filter(Boolean));
