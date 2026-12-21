@@ -1,16 +1,14 @@
 import { h, mount } from '../ui.js';
 
 const sections = [
-  ['Comece pela Visão geral', 'A página inicial resume o dia: tarefas, hábitos, estudo e próximos compromissos. Use “Abrir folha diária” para planejar ou executar um dia específico.'],
-  ['Folha diária', 'É o centro da execução. Navegue entre datas, registre tarefas, compromissos, hábitos e sessões de estudo. O cronômetro registra o tempo real e sincroniza entre aparelhos.'],
-  ['Agenda e semana', 'A Agenda mostra os itens de uma data; Semana mostra os blocos recorrentes. O Calendário oferece a visão mensal. São visualizações dos mesmos registros, não listas separadas.'],
-  ['Hábitos e organização', 'Marque os hábitos nos dias previstos. Use as setas para mudar a ordem; Editar altera nome, categoria, horário e dias; Apagar remove o hábito e seus registros. Metas, tarefas e olimpíadas também têm controles de ordem. Blocos e compromissos com horário aparecem em ordem cronológica.'],
-  ['Metas e tarefas', 'Crie objetivos, defina prazo e medida, e divida-os em tarefas. Edite qualquer item pelo botão “Editar”; a opção “Apagar” fica no formulário.'],
-  ['Estudo e Olimpíadas', 'Use o cronômetro para registrar sessões. Na área Olimpíadas, ajuste prioridades, datas e estágio de preparação.'],
+  ['Navegação principal', 'Início resume o que está acontecendo. Semana organiza seus blocos e permite abrir a folha de qualquer dia. Estudo reúne o acompanhamento da preparação. Central guarda materiais e registros por área. No menu Mais ficam as ferramentas de planejamento, competições e configurações.'],
+  ['Semana e folha diária', 'Comece pela Semana para escolher o dia que deseja organizar. Em cada coluna, use “Abrir dia” para entrar na folha correspondente. A Folha de hoje também pode ser aberta pela Visão geral ou pelo menu Mais.'],
+  ['Hábitos, metas e calendário', 'Em Mais → Planejamento você encontra hábitos, metas e calendário. Marque hábitos nos dias previstos, ajuste a ordem pela alça e acompanhe objetivos e prazos.'],
+  ['Estudo e Olimpíadas', 'A página Estudo acompanha as horas registradas e o caderno de erros. Em Mais → Competições e revisão você encontra a lista de olimpíadas e o balanço semanal.'],
+  ['Central', 'Escolha uma área — Espiritual, OBMEP e OBM, outras olimpíadas, Escola, CTC, Corpo ou Pessoal. Dentro dela, guarde links e vídeos, faça anotações, organize planos e registre revisões.'],
   ['Caderno', 'Fotografe ou cole sua programação para transformar o conteúdo em tarefas. Confira cada item antes de salvar: a leitura automática pode interpretar algo errado.'],
-  ['Balanço semanal', 'Consulte os dados da semana e responda às perguntas de reflexão. A ideia não é dar uma nota para você: é identificar o que funcionou, o que precisa mudar e escolher um ajuste concreto para testar na semana seguinte.'],
   ['Sincronização e backup', 'Os dados ficam no aparelho e são sincronizados com o servidor quando há internet. Baixe um backup periodicamente; ele é uma cópia independente.'],
-  ['Lembretes', 'Em Configurações, ative as notificações em cada aparelho. Com push habilitado, o servidor pode enviar avisos de hábitos, tarefas, compromissos e blocos com horário mesmo com o Rotinas fechado. No iPhone/iPad, use o Rotinas instalado na Tela de Início (iOS/iPadOS 16.4 ou superior). Se o navegador não oferecer push, os avisos locais exigem que o site esteja aberto.'],
+  ['Lembretes e configurações', 'Em Mais → Sistema → Configurações, ajuste metas, princípios e notificações. Ative os lembretes em cada aparelho. O push pode funcionar com o Rotinas fechado; notificações locais exigem que o site esteja aberto.'],
 ];
 
 export function render(root) {
