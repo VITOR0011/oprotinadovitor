@@ -93,7 +93,7 @@ export function render(root) {
 
   const reminder = h('section', { class: 'settings-panel' },
     h('h2', {}, 'Notificações e lembretes'),
-    h('p', { class: 'muted' }, 'O Rotinas pode lembrar você sobre hábitos, tarefas, compromissos e blocos semanais que tenham horário definido.'),
+    h('p', { class: 'muted' }, 'O Rotinas pode lembrar você sobre hábitos, tarefas, compromissos e blocos semanais que tenham horário definido. Nos formulários de hábitos e tarefas, configure o aviso no horário ou com 5, 10, 15 ou 30 minutos de antecedência. O modo alarme mantém o aviso destacado e solicita vibração mais longa, conforme o suporte do aparelho.'),
     pushState,
     h('p', { class: 'hint' }, 'No Android e no computador, permita as notificações no navegador. No iPhone/iPad, o Rotinas precisa estar instalado na Tela de Início (iOS/iPadOS 16.4 ou superior) e a permissão deve ser concedida dentro do aplicativo instalado. Se o navegador não oferecer push, os avisos locais só funcionam enquanto o Rotinas estiver aberto.'),
     h('div', { class: 'head-actions' }, enablePush, testPush, disablePush),
