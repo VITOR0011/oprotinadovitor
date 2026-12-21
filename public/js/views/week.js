@@ -60,8 +60,11 @@ export function render(root) {
     h(
       'header',
       { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Semana'), h('p', { class: 'muted' }, 'Organize seus horários recorrentes em blocos. O Rotinas avisa quando dois blocos se chocam.')),
-      h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Novo bloco'),
+      h('div', {}, h('h1', {}, 'Semana'), h('p', { class: 'muted' }, 'Organize os horários da semana. Abra qualquer dia para entrar na respectiva folha diária.')),
+      h('div', { class: 'head-actions' },
+        h('a', { class: 'btn', href: '#/hoje?data=' + ymd(new Date()), 'data-route': 'hoje' }, 'Folha de hoje'),
+        h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Novo bloco'),
+      ),
     ),
     blocos.length ? null : empty('Nenhum bloco ainda. Comece pelos compromissos fixos e depois encaixe as demais atividades.', h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Criar o primeiro bloco')),
     h('div', { class: 'week-grid' }, columns),
