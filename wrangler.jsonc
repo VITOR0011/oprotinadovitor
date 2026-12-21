@@ -11,7 +11,13 @@
       "/sw.js",
       "/js/ui.js",
       "/js/views/central.js",
-      "/js/views/caderno.js"
+      "/js/views/caderno.js",
+      "/js/forms.js",
+      "/js/notifications.js",
+      "/js/views/habits.js",
+      "/js/views/goals.js",
+      "/js/views/today.js",
+      "/js/views/settings.js"
     ]
   },
   "ai": {
