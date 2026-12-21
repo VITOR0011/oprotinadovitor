@@ -11,7 +11,10 @@ const edit = (type, item, fields, extra = {}) => {
     fields,
     values: item || extra.defaults || {},
     submit: isNew ? 'Criar' : 'Salvar',
-    onSubmit: (v) => store.save(type, { ...(extra.keep ? extra.keep(item) : {}), ...v }, item?.id),
+    onSubmit: (v) => {
+      if (extra.validate && extra.validate(v) === false) return false;
+      return store.save(type, { ...(extra.keep ? extra.keep(item) : {}), ...v }, item?.id);
+    },
     onDelete: isNew ? null : () => (extra.onDelete ? extra.onDelete(item) : store.remove(item.id)),
   });
 };
@@ -46,34 +49,84 @@ export function goalForm(item) {
 }
 
 export function taskForm(item, defaults = {}) {
+  const current = item ? {
+    ...item,
+    notificar: item.notificar !== false,
+    alarme: !!item.alarme,
+    alertaMinutos: String(item.alertaMinutos ?? 0),
+  } : null;
+  const validate = (v) => {
+    if (v.fim && !v.hora) {
+      toast('Informe o horário de início antes do término.');
+      return false;
+    }
+    if (v.hora && v.fim && v.fim <= v.hora) {
+      toast('O término precisa ser posterior ao início.');
+      return false;
+    }
+    return true;
+  };
   return edit(
     'task',
-    item,
+    current,
     [
       { name: 'titulo', label: 'Próxima ação', required: true, hint: 'Uma atividade concreta, que você consegue executar e marcar como concluída.' },
       { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
       { name: 'prazo', label: 'Dia', type: 'date' },
-      { name: 'hora', label: 'Começa (opcional)', type: 'time' },
-      { name: 'fim', label: 'Termina (opcional)', type: 'time' },
+      { name: 'hora', label: 'Horário de início (opcional)', type: 'time' },
+      { name: 'fim', label: 'Horário de término (opcional)', type: 'time' },
+      { name: 'notificar', label: 'Enviar notificação no horário', type: 'check', hint: 'O aparelho precisa estar inscrito nas notificações do Rotinas.' },
+      { name: 'alertaMinutos', label: 'Avisar com antecedência', type: 'select', options: [['0', 'No horário'], ['5', '5 minutos antes'], ['10', '10 minutos antes'], ['15', '15 minutos antes'], ['30', '30 minutos antes']] },
+      { name: 'alarme', label: 'Usar modo alarme', type: 'check', hint: 'Mantém a notificação destacada e solicita vibração mais longa, conforme o suporte do aparelho.' },
     ],
-    { title: item ? 'Editar tarefa' : 'Nova tarefa', defaults: { cat: 'obmep', ...defaults }, keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '', ordem: it?.ordem, ordemDia: it?.ordemDia }) },
+    {
+      title: item ? 'Editar tarefa' : 'Nova tarefa',
+      defaults: { cat: 'obmep', notificar: true, alarme: false, alertaMinutos: '0', ...defaults },
+      keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '', ordem: it?.ordem, ordemDia: it?.ordemDia }),
+      validate,
+    },
   );
 }
-
 export function habitForm(item) {
+  const current = item ? {
+    ...item,
+    notificar: item.notificar !== false,
+    alarme: !!item.alarme,
+    alertaMinutos: String(item.alertaMinutos ?? 0),
+  } : null;
+  const validate = (v) => {
+    if (v.fim && !v.hora) {
+      toast('Informe o horário de início antes do término.');
+      return false;
+    }
+    if (v.hora && v.fim && v.fim <= v.hora) {
+      toast('O término precisa ser posterior ao início.');
+      return false;
+    }
+    return true;
+  };
   return edit(
     'habit',
-    item,
+    current,
     [
       { name: 'nome', label: 'Ação que quero repetir', required: true, hint: 'Ex.: Ler a Bíblia, revisar matemática ou treinar. Escolha os dias em que isso deve acontecer.' },
       { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
-      { name: 'hora', label: 'Horário (opcional)', type: 'time' },
+      { name: 'hora', label: 'Horário de início (opcional)', type: 'time' },
+      { name: 'fim', label: 'Horário de término (opcional)', type: 'time' },
       { name: 'days', label: 'Dias da semana', type: 'days' },
+      { name: 'notificar', label: 'Enviar notificação no horário', type: 'check', hint: 'O aparelho precisa estar inscrito nas notificações do Rotinas.' },
+      { name: 'alertaMinutos', label: 'Avisar com antecedência', type: 'select', options: [['0', 'No horário'], ['5', '5 minutos antes'], ['10', '10 minutos antes'], ['15', '15 minutos antes'], ['30', '30 minutos antes']] },
+      { name: 'alarme', label: 'Usar modo alarme', type: 'check', hint: 'Mantém a notificação destacada e solicita vibração mais longa, conforme o suporte do aparelho.' },
     ],
-    { title: item ? 'Editar hábito' : 'Novo hábito', defaults: { cat: 'pessoal' }, keep: (it) => ({ ordem: it?.ordem }), onDelete: (it) => { store.list('log').filter((log) => log.habitId === it.id).forEach((log) => store.remove(log.id)); store.remove(it.id); } },
+    {
+      title: item ? 'Editar hábito' : 'Novo hábito',
+      defaults: { cat: 'pessoal', notificar: true, alarme: false, alertaMinutos: '0' },
+      keep: (it) => ({ ordem: it?.ordem }),
+      validate,
+      onDelete: (it) => { store.list('log').filter((log) => log.habitId === it.id).forEach((log) => store.remove(log.id)); store.remove(it.id); },
+    },
   );
 }
-
 export function blocoForm(item, defaults = {}) {
   return edit(
     'bloco',
