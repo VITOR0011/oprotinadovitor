@@ -35,6 +35,7 @@ function taskRow(task, cat, loose = false) {
       task.prazo ? h('span', {
         class: !task.done && task.prazo < ymd() ? 'late' : 'time',
       }, fmtDate(task.prazo)) : null,
+      task.hora ? h('span', { class: 'time' }, task.fim ? task.hora + '–' + task.fim : task.hora) : task.fim ? h('span', { class: 'time' }, 'até ' + task.fim) : null,
       loose ? chip(task.cat) : null,
     ),
     h('div', { class: 'task-actions' },
