@@ -98,29 +98,70 @@ function statusLabel() {
 }
 
 function showApp() {
-  const links = (list) => list.map(([id, nome]) => h('a', { href: `#/${id}`, 'data-route': id }, nome));
+  const route = (id) => ROUTES.find((item) => item[0] === id);
+  const makeLinks = (ids) => ids.map((id) => {
+    const item = route(id);
+    return h('a', { href: '#/' + id, 'data-route': id }, item[1]);
+  });
+  const status = () => h('div', { class: 'nav-status' }, statusEl);
+  const group = (label, ids, open = false, className = 'side-group') =>
+    h('details', { class: className, open },
+      h('summary', {}, label),
+      h('nav', { 'aria-label': label }, makeLinks(ids)),
+    );
+
   statusEl = h('p', { class: 'sync' });
   paintStatus();
-
   main = h('main', { id: 'main', tabindex: '-1' });
-  const bottomIds = new Set(['inicio', 'hoje', 'habitos', 'central']);
-  const bottomLinks = [['inicio', 'Início'], ['hoje', 'Hoje'], ['habitos', 'Hábitos'], ['central', 'Central']].map(([id, label]) => h('a', { href: `#/${id}`, 'data-route': id }, label));
-  const more = h(
-    'details',
-    { class: 'more' },
-    h('summary', {}, 'Mais'),
-    h('div', { class: 'more-menu' }, links(ROUTES.filter((r) => !bottomIds.has(r[0]))), h('div', { class: 'sync' }, statusLabel())),
-  );
-  more.addEventListener('click', (e) => e.target.closest('a') && more.removeAttribute('open'));
 
-  mount(
-    app,
-    h(
-      'div',
-      { class: 'shell' },
-      h('nav', { class: 'side', 'aria-label': 'Principal' }, h('div', { class: 'brand' }, 'Rotinas'), h('a', { class: 'tutorial-shortcut', href: '#/tutorial', 'data-route': 'tutorial' }, 'Como usar o Rotinas'), links(ROUTES.filter((r) => r[0] !== 'tutorial')), statusEl),
+  const primaryIds = ['inicio', 'semana', 'estudo', 'central'];
+  const secondaryGroups = [
+    { label: 'Planejamento', ids: ['hoje', 'habitos', 'metas', 'calendario'] },
+    { label: 'Competições e revisão', ids: ['olimpiadas', 'caderno', 'revisao'] },
+    { label: 'Sistema', ids: ['ajustes', 'tutorial'] },
+  ];
+  const primaryLinks = makeLinks(primaryIds);
+  const sideGroups = secondaryGroups.map((g) => group(g.label, g.ids));
+  const side = h('nav', { class: 'side', 'aria-label': 'Navegação principal' },
+    h('div', { class: 'side-brand' },
+      h('div', { class: 'brand-mark' }, 'R'),
+      h('div', {}, h('strong', {}, 'Rotinas'), h('span', {}, 'Seu espaço de organização')),
+    ),
+    h('p', { class: 'side-section-label' }, 'PRINCIPAL'),
+    h('div', { class: 'side-primary' }, primaryLinks),
+    h('p', { class: 'side-section-label side-section-label-secondary' }, 'ÁREAS'),
+    ...sideGroups,
+    status(),
+  );
+
+  const moreSummary = h('summary', { 'aria-label': 'Abrir outras áreas' }, 'Mais');
+  const more = h('details', { class: 'more' }, moreSummary,
+    h('div', { class: 'more-menu' },
+      ...secondaryGroups.map((g) =>
+        h('section', { class: 'more-group' },
+          h('p', { class: 'more-group-title' }, g.label),
+          makeLinks(g.ids),
+        ),
+      ),
+      h('div', { class: 'more-status' }, statusLabel()),
+    ),
+  );
+  more.addEventListener('click', (e) => {
+    if (e.target.closest('a')) more.removeAttribute('open');
+  });
+
+  const bottomLinks = [
+    ['inicio', 'Início'],
+    ['semana', 'Semana'],
+    ['estudo', 'Estudo'],
+    ['central', 'Central'],
+  ].map(([id, label]) => h('a', { href: '#/' + id, 'data-route': id }, label));
+
+  mount(app,
+    h('div', { class: 'shell' },
+      side,
       main,
-      h('nav', { class: 'bottom', 'aria-label': 'Principal' }, bottomLinks, more),
+      h('nav', { class: 'bottom', 'aria-label': 'Navegação principal' }, bottomLinks, more),
     ),
   );
 
@@ -171,6 +212,15 @@ function show(navigated) {
   const [id, nome] = currentRoute();
   document.title = `${nome} | Rotinas`;
   document.querySelectorAll('[data-route]').forEach((a) => (id === a.dataset.route ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  document.querySelectorAll('.side-group').forEach((group) => {
+    group.open = !!group.querySelector('[data-route="' + id + '"]');
+  });
+  const primary = ['inicio', 'semana', 'estudo', 'central'];
+  const moreSummary = document.querySelector('.more > summary');
+  if (moreSummary) {
+    if (primary.includes(id)) moreSummary.removeAttribute('aria-current');
+    else moreSummary.setAttribute('aria-current', 'page');
+  }
   rerender();
   if (navigated && routeId !== id) {
     routeId = id;
