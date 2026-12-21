@@ -10,7 +10,43 @@ export const DEFAULTS = {
 
 export const settings = () => ({ ...DEFAULTS, ...(store.get('settings:main') || {}) });
 
-export const timer = () => store.get('settings:timer') || { running: false };
+// Lê o cronômetro atual e converte automaticamente registros antigos para o novo formato.
+export function timer() {
+  const raw = store.get('settings:timer') || {};
+  if (raw.active) return {
+    ...raw,
+    running: !!raw.running,
+    mode: raw.mode === 'countdown' ? 'countdown' : 'stopwatch',
+    startedAt: Number(raw.startedAt || raw.start || Date.now()),
+    runStartedAt: raw.running ? Number(raw.runStartedAt || raw.start || Date.now()) : null,
+    elapsedMs: Math.max(0, Number(raw.elapsedMs) || 0),
+    plannedMs: Math.max(0, Number(raw.plannedMs) || 0),
+  };
+  if (raw.running && raw.start) {
+    return {
+      ...raw,
+      active: true,
+      mode: 'stopwatch',
+      startedAt: Number(raw.start),
+      runStartedAt: Number(raw.start),
+      elapsedMs: 0,
+      plannedMs: 0,
+    };
+  }
+  return { active: false, running: false, mode: 'stopwatch', elapsedMs: 0, plannedMs: 0 };
+}
+
+export function timerElapsedMs(value = timer(), now = Date.now()) {
+  const t = value || timer();
+  return Math.max(0, Number(t.elapsedMs) || 0) + (t.active && t.running && t.runStartedAt
+    ? Math.max(0, now - Number(t.runStartedAt))
+    : 0);
+}
+
+export function timerRemainingMs(value = timer(), now = Date.now()) {
+  const t = value || timer();
+  return Math.max(0, (Number(t.plannedMs) || 0) - timerElapsedMs(t, now));
+}
 
 // "Horas efetivas" = tempo cronometrado em OBMEP e OBM.
 export const EFETIVA = 'obmep';
@@ -25,14 +61,13 @@ export function sessionMinutes(date, cat = null) {
 }
 
 export function runningMinutes(now = Date.now()) {
-  const t = timer();
-  return t.running ? Math.max(0, (now - t.start) / 60000) : 0;
+  return timerElapsedMs(timer(), now) / 60000;
 }
 
 export function effectiveMinutes(date, now = Date.now()) {
   let total = sessionMinutes(date, EFETIVA);
   const t = timer();
-  if (t.running && t.cat === EFETIVA && ymd(new Date(t.start)) === date) total += runningMinutes(now);
+  if (t.active && t.cat === EFETIVA && ymd(new Date(t.startedAt)) === date) total += runningMinutes(now);
   return total;
 }
 
