@@ -3507,6 +3507,25 @@ textarea:hover {
   min-width: 0;
   min-height: 46px;
 }
+.timer-window {
+  display: grid;
+  gap: 8px;
+}
+.timer-window[hidden] {
+  display: none;
+}
+.timer-window-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 11px;
+}
+.timer-window-info {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
 .timer-setup-footer {
   display: flex;
   align-items: center;
@@ -3703,7 +3722,8 @@ textarea:hover {
   .loose-tasks-heading > .btn {
     width: 100%;
   }
-  .timer-config-grid {
+  .timer-config-grid,
+  .timer-window-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .timer-active {
@@ -3773,10 +3793,6 @@ textarea:hover {
     grid-template-columns: 30px 27px minmax(0, 1fr);
     gap: 5px;
   }
-}
-
-.timer-duration-field[hidden] {
-  display: none;
 }
 
 /* Reordenação: item elevado, vizinhos deslizando e pouso suave. */
