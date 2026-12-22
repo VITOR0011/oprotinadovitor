@@ -1,4 +1,4 @@
-import { h, mount, chip, empty } from '../ui.js';
+import { h, mount, chip, empty, info } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catVar } from '../cats.js';
 import { DIAS, DIAS_LONGOS, dow, fmtH, toMin, sum, ymd, addDays, weekStart } from '../util.js';
@@ -60,7 +60,7 @@ export function render(root) {
     h(
       'header',
       { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Semana'), h('p', { class: 'muted' }, 'Organize os horários da semana. Abra qualquer dia para entrar na respectiva folha diária.')),
+      h('div', {}, h('h1', {}, 'Semana', info('Organize os horários da semana. Abra qualquer dia para entrar na respectiva folha diária.'))),
       h('div', { class: 'head-actions' },
         h('a', { class: 'btn', href: '#/hoje?data=' + ymd(new Date()), 'data-route': 'hoje' }, 'Folha de hoje'),
         h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Novo bloco'),

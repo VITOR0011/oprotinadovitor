@@ -17,7 +17,7 @@ import * as review from './views/review.js';
 import * as settings from './views/settings.js';
 import * as tutorial from './views/tutorial.js';
 import * as notifications from './notifications.js';
-import { taskForm, eventoForm, habitForm, blocoForm, goalForm } from './forms.js';
+import { taskForm, eventoForm, lembreteForm, habitForm, blocoForm, goalForm } from './forms.js';
 
 const ROUTES = [
   ['inicio', 'Visão geral', dashboard, true],
@@ -160,6 +160,7 @@ function showApp() {
 
   const quickItems = [
     ['Tarefa', () => taskForm(null, { prazo: ymd() })],
+    ['Lembrete', () => lembreteForm(null, { data: ymd() })],
     ['Compromisso', () => eventoForm(null, { data: ymd() })],
     ['Hábito', () => habitForm()],
     ['Bloco da semana', () => blocoForm()],

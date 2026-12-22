@@ -1,4 +1,4 @@
-import { h, mount, bubble, chip, bar, empty, sortable, dragHandle } from '../ui.js';
+import { h, mount, bubble, chip, bar, empty, sortable, dragHandle, info } from '../ui.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 import { ymd, parseYmd, fmtDate } from '../util.js';
@@ -145,7 +145,7 @@ export function render(root) {
   const looseBlock = filter === 'todas'
     ? h('section', { class: 'loose-tasks-section' },
         h('div', { class: 'loose-tasks-heading' },
-          h('div', {}, h('h2', {}, 'Tarefas avulsas'), h('p', { class: 'muted' }, 'Ações pontuais que não fazem parte de uma meta maior.')),
+          h('div', {}, h('h2', {}, 'Tarefas avulsas', info('Ações pontuais que não fazem parte de uma meta maior.'))),
           h('button', { class: 'btn primary', onclick: () => taskForm() }, 'Nova tarefa'),
         ),
         loose.length
@@ -156,7 +156,7 @@ export function render(root) {
 
   mount(root,
     h('header', { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Metas e tarefas'), h('p', { class: 'muted' }, 'Defina um resultado, transforme-o em ações e acompanhe o avanço.')),
+      h('div', {}, h('h1', {}, 'Metas e tarefas', info('Defina um resultado, transforme-o em ações e acompanhe o avanço.'))),
       h('div', { class: 'head-actions' },
         h('button', { class: 'btn', onclick: () => taskForm() }, 'Nova tarefa avulsa'),
         h('button', { class: 'btn primary', onclick: () => goalForm() }, 'Nova meta'),

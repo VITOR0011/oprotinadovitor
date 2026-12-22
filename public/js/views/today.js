@@ -1,10 +1,11 @@
-import { h, mount, bubble, chip, empty, toast, sortable, dragHandle } from '../ui.js';
+import { h, mount, bubble, chip, empty, toast, sortable, dragHandle, info } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catOptions } from '../cats.js';
 import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, dow, toMin, sum } from '../util.js';
 import { parseQuick } from '../parse.js';
 import { settings, timer, timerElapsedMs, timerRemainingMs, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
 import { taskForm, eventoForm, sessionForm, habitForm } from '../forms.js';
+import { pickerField } from '../pickers.js';
 import { dayPlan, saveDayOrder, resetDayOrder } from '../plan.js';
 
 let viewDay = ymd();
@@ -56,15 +57,15 @@ export function render(root) {
   );
   const MAX_MIN = 600;
   const durationIn = h('input', {
-    type: 'number', min: 1, max: MAX_MIN, step: 5, value: 50,
+    type: 'number', min: 1, max: MAX_MIN, step: 5, value: 60,
     'aria-label': 'Duração do temporizador em minutos',
   });
   const startSel = h('select', { 'aria-label': 'Quando começa' },
     h('option', { value: 'now' }, 'Agora'),
     h('option', { value: 'at' }, 'Outro horário'),
   );
-  const startIn = h('input', { type: 'time', 'aria-label': 'Horário de início' });
-  const endIn = h('input', { type: 'time', 'aria-label': 'Horário de término' });
+  const startIn = pickerField('time', { label: 'Horário de início', required: true });
+  const endIn = pickerField('time', { label: 'Horário de término', required: true });
   const windowInfo = h('p', { class: 'timer-window-info', 'aria-live': 'polite' });
   const windowBox = h('div', { class: 'timer-window', hidden: true },
     h('div', { class: 'timer-window-grid' },
@@ -72,6 +73,10 @@ export function render(root) {
       h('label', { class: 'timer-config-field' }, h('span', {}, 'Horário de início'), startIn),
       h('label', { class: 'timer-config-field' }, h('span', {}, 'Término'), endIn),
       h('label', { class: 'timer-config-field' }, h('span', {}, 'Duração (min)'), durationIn),
+    ),
+    h('div', { class: 'timer-presets', role: 'group', 'aria-label': 'Durações rápidas' },
+      [[30, '30min'], [60, '1h'], [90, '1h30'], [120, '2h'], [180, '3h']].map(([m, t]) =>
+        h('button', { type: 'button', class: 'chip-btn', onclick: () => { durationIn.value = m; last = 'dur'; showWindow(); } }, t)),
     ),
     windowInfo,
   );
@@ -264,7 +269,7 @@ export function render(root) {
         ),
         windowBox,
         h('div', { class: 'timer-setup-footer' },
-          h('p', { class: 'muted' }, 'Só o tempo em execução entra na contagem. A régua soma OBMEP e OBM; outras áreas ficam no histórico. Você pode pausar sem perder o acumulado.'),
+          info('Só o tempo em execução entra na contagem. A régua soma OBMEP e OBM; outras áreas ficam no histórico. Você pode pausar sem perder o acumulado. Com início em outro horário futuro, o temporizador começa sozinho (com o app aberto).'),
           h('button', { class: 'btn primary big', onclick: startTimer }, 'Iniciar estudo'),
         ),
       );
@@ -392,12 +397,12 @@ export function render(root) {
   const sheet = h(
     'section',
     { class: 'block' },
-    h('div', { class: 'block-head' }, h('h2', {}, 'Hábitos e tarefas'), h('span', { class: 'muted' }, plan.length ? `${doneCount} de ${plan.length}` : '')),
+    h('div', { class: 'block-head' }, h('h2', {}, 'Hábitos e tarefas', info('Arraste pela alça para reordenar hábitos e tarefas deste dia. Toque no nome para editar.')), h('span', { class: 'muted' }, plan.length ? `${doneCount} de ${plan.length}` : '')),
     quickForm,
     plan.length
       ? h('ul', { class: 'rows today-plan-list' }, planRows)
       : empty('Nada para este dia ainda.', h('a', { class: 'btn', href: '#/habitos' }, 'Criar hábitos')),
-    h('p', { class: 'muted small-text' }, 'Arraste pela alça para reordenar hábitos e tarefas deste dia. Toque no nome para editar.', customOrder ? [' ', h('button', { class: 'linklike', onclick: () => resetDayOrder(day) }, 'Voltar à ordem automática')] : null),
+    customOrder ? h('p', { class: 'muted small-text' }, h('button', { class: 'linklike', onclick: () => resetDayOrder(day) }, 'Voltar à ordem automática')) : null,
   );
 
   // ---------- agenda: só os compromissos fixos do dia (blocos da semana e compromissos) ----------
@@ -418,11 +423,10 @@ export function render(root) {
   const agenda = h(
     'section',
     { class: 'block' },
-    h('div', { class: 'block-head' }, h('h2', {}, 'Agenda'), h('button', { class: 'btn small', onclick: () => eventoForm(null, { data: day }) }, 'Novo compromisso')),
+    h('div', { class: 'block-head' }, h('h2', {}, 'Agenda', info('Mostra os blocos da Semana e os compromissos do dia. Tarefas e hábitos ficam na outra lista.')), h('button', { class: 'btn small', onclick: () => eventoForm(null, { data: day }) }, 'Novo compromisso')),
     agendaRows.length
       ? h('ul', { class: 'rows' }, agendaRows)
       : empty(isToday ? 'Nenhum compromisso fixo hoje.' : 'Nenhum compromisso fixo neste dia.', h('a', { class: 'btn', href: '#/semana' }, 'Montar a semana')),
-    h('p', { class: 'muted small-text' }, 'Mostra os blocos da Semana e os compromissos do dia. Tarefas e hábitos ficam na lista ao lado.'),
   );
 
   const go = (n) => {

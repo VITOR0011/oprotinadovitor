@@ -4744,3 +4744,236 @@ main > .home-panel {
     right: 28px;
   }
 }
+
+/* Seletores próprios de hora e data */
+.picker-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.picker-btn.empty {
+  color: var(--ink-3, var(--ink-2));
+}
+.picker-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.picker-dialog {
+  width: min(380px, calc(100vw - 24px));
+}
+.picker {
+  display: grid;
+  gap: 12px;
+}
+.picker h2 {
+  margin: 0;
+}
+.picker-sub {
+  margin: 10px 0 6px;
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.picker-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.picker-big,
+.picker-month {
+  font-size: 1.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.picker-month {
+  font-size: 1.05rem;
+}
+.picker-grid,
+.picker-cal {
+  display: grid;
+  gap: 6px;
+}
+.picker-grid.hours {
+  grid-template-columns: repeat(6, 1fr);
+}
+.picker-grid.mins {
+  grid-template-columns: repeat(6, 1fr);
+}
+.picker-cal {
+  grid-template-columns: repeat(7, 1fr);
+  margin-top: 8px;
+}
+.picker-dow {
+  color: var(--ink-2);
+  font-size: 0.72rem;
+  text-align: center;
+}
+.picker-grid button,
+.picker-cal button {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.picker-cal button.dim {
+  opacity: 0.4;
+}
+.picker-cal button.today {
+  border-color: var(--ink);
+}
+.picker-grid button.on,
+.picker-cal button.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+/* Durações rápidas do temporizador */
+.timer-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip-btn:hover {
+  border-color: var(--ink);
+}
+
+/* Calendário: navegação e painel do dia */
+.nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.nav-group .btn {
+  min-width: 40px;
+  min-height: 38px;
+  border-color: transparent;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.nav-group .month {
+  min-width: 9.5em;
+  text-align: center;
+}
+.calendar .day {
+  cursor: pointer;
+}
+.day-sheet {
+  display: grid;
+  gap: 12px;
+  min-width: min(420px, 80vw);
+}
+.day-sheet h2 {
+  margin: 0;
+}
+.day-sheet h2::first-letter,
+.picker-month::first-letter {
+  text-transform: uppercase;
+}
+.day-list:focus {
+  outline: none;
+}
+.day-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 50vh;
+  overflow: auto;
+}
+.day-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--tint, var(--line));
+  border-radius: 6px;
+  background: var(--surface);
+}
+.day-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.linklike {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Botão de informação */
+.info {
+  position: relative;
+  display: inline-block;
+  margin-left: 8px;
+  vertical-align: middle;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.info-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: italic 700 0.8rem/1 Georgia, serif;
+  cursor: pointer;
+}
+.info-btn:hover,
+.info-btn[aria-expanded='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.info-note {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -8px;
+  z-index: 30;
+  width: min(320px, 78vw);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  text-transform: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.info-note[hidden] {
+  display: none;
+}

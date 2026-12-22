@@ -1,4 +1,4 @@
-import { h, mount, bubble, chip, bar, empty } from '../ui.js';
+import { h, mount, bubble, chip, bar, empty, info } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, TEMAS, TIPOS_ERRO } from '../cats.js';
 import { ymd, addDays, weekStart, DIAS, fmtH, fmtDate, sum } from '../util.js';
@@ -57,10 +57,9 @@ export function render(root) {
     'section',
     { class: 'block' },
     h('div', { class: 'block-head' }, h('h2', {}, 'Horas da semana'), h('span', { class: 'muted' }, `${fmtDate(ymd(days[0]))} a ${fmtDate(ymd(days[6]))}`)),
-    h('p', { class: 'lead' }, `${fmtH(weekTotal)} de ${fmtH(weekMeta)} na OBMEP e OBM. `, h('span', { class: 'muted' }, 'A meta semanal conta 6 dias: domingo é livre.')),
+    h('p', { class: 'lead' }, `${fmtH(weekTotal)} de ${fmtH(weekMeta)} na OBMEP e OBM. `, info(`A meta semanal conta 6 dias: domingo é livre. A linha tracejada marca a meta de ${S.meta}h por dia.`)),
     bars,
-    h('p', { class: 'muted small-text' }, `A linha tracejada marca a meta de ${S.meta}h por dia.`),
-    byCat.length ? h('div', { class: 'chips' }, byCat.map(([c, m]) => h('span', { class: 'chip-line' }, chip(c.id), ` ${fmtH(m)}`))) : h('p', { class: 'muted' }, 'Nenhuma sessão cronometrada nesta semana. Use o cronômetro na tela Hoje.'),
+        byCat.length ? h('div', { class: 'chips' }, byCat.map(([c, m]) => h('span', { class: 'chip-line' }, chip(c.id), ` ${fmtH(m)}`))) : h('p', { class: 'muted' }, 'Nenhuma sessão cronometrada nesta semana. Use o cronômetro na tela Hoje.'),
   );
 
   // ---------- caderno de erros ----------
@@ -116,7 +115,7 @@ export function render(root) {
     h(
       'header',
       { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Estudo'), h('p', { class: 'muted' }, 'OBMEP e OBM: horas efetivas e caderno de erros.')),
+      h('div', {}, h('h1', {}, 'Estudo', info('OBMEP e OBM: horas efetivas e caderno de erros.'))),
       h('div', { class: 'head-actions' }, h('button', { class: 'btn', onclick: () => ((offset -= 1), render(root)) }, 'Anterior'), offset ? h('button', { class: 'btn', onclick: () => ((offset = 0), render(root)) }, 'Esta semana') : null, h('button', { class: 'btn', onclick: () => ((offset += 1), render(root)) }, 'Próxima')),
     ),
     weekBlock,

@@ -1,4 +1,5 @@
-import { h, mount, empty, toast } from '../ui.js';
+import { h, mount, empty, toast, info } from '../ui.js';
+import { pickerField } from '../pickers.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 
@@ -67,7 +68,7 @@ function openEditor(area, kind, item = null) {
   const description = h('textarea', { rows: kind === 'note' ? 9 : 4, maxlength: 12000, placeholder: kind === 'material' ? 'Para que este material serve? O que vale observar?' : 'Escreva aqui…', value: values.body || '' });
   const url = h('input', { type: 'url', value: values.url || '', placeholder: 'https://…', inputmode: 'url' });
   const resourceType = h('select', { value: values.resourceType || 'site' }, TYPE_OPTIONS.map(([v, label]) => h('option', { value: v }, label)));
-  const due = h('input', { type: 'date', value: values.due || '' });
+  const due = pickerField('date', { value: values.due || '', label: 'Prazo' });
   const wins = h('textarea', { rows: 3, maxlength: 5000, placeholder: 'O que funcionou bem?', value: values.wins || '' });
   const gaps = h('textarea', { rows: 3, maxlength: 5000, placeholder: 'O que ainda precisa melhorar ou ser entendido?', value: values.gaps || '' });
   const next = h('textarea', { rows: 3, maxlength: 5000, placeholder: 'Qual será o próximo passo?', value: values.next || '' });
@@ -227,7 +228,7 @@ function areaIndex(root) {
   const all = store.list('area_item');
   mount(root,
     h('header', { class: 'page-head central-page-head' },
-      h('div', {}, h('h1', {}, 'Central'), h('p', { class: 'muted' }, 'Materiais, anotações e planos separados por área.')),
+      h('div', {}, h('h1', {}, 'Central', info('Materiais, anotações e planos separados por área.'))),
     ),
     h('div', { class: 'central-section-heading' },
       h('h2', {}, 'Áreas'),
@@ -255,7 +256,7 @@ function overview(root, area, items) {
     h('div', { class: 'central-overview-grid' },
       h('section', { class: 'central-overview-main' },
         h('section', { class: 'central-start-panel' },
-          h('div', {}, h('h2', {}, 'Adicionar à área'), h('p', { class: 'muted' }, 'Salve uma referência, registre uma ideia ou organize o próximo passo.')),
+          h('div', {}, h('h2', {}, 'Adicionar à área', info('Salve uma referência, registre uma ideia ou organize o próximo passo.'))),
           h('div', { class: 'central-quick-actions' },
             addButton('material', area.id),
             addButton('note', area.id),
@@ -270,8 +271,8 @@ function overview(root, area, items) {
           ),
           recent.length
             ? h('div', { class: 'central-recent-list' }, recent.map((item) =>
-                h('a', { class: 'central-recent-item', href: tabUrl(area.id, tabsFor[item.kind] || 'overview') },
-                  h('span', { class: 'central-recent-kind' }, KIND_LABELS[item.kind] || 'Item'),
+                h('a', /^https?:\/\//i.test(item.url || '') ? { class: 'central-recent-item', href: item.url, target: '_blank', rel: 'noopener noreferrer' } : { class: 'central-recent-item', href: tabUrl(area.id, tabsFor[item.kind] || 'overview') },
+                  h('span', { class: 'central-recent-kind' }, (KIND_LABELS[item.kind] || 'Item') + (/^https?:\/\//i.test(item.url || '') ? ' ↗' : '')),
                   h('strong', {}, item.title),
                   h('span', { class: 'muted small-text' }, dateLabel(new Date(item.updatedAt || Date.now()).toISOString().slice(0, 10))),
                 ),
@@ -439,7 +440,7 @@ function videosTab(root) {
   mount(root,
     h('section', { class: 'central-tab-content youtube-tab' },
       h('div', { class: 'central-tab-heading' },
-        h('div', {}, h('h2', {}, 'Vídeos novos'), h('p', { class: 'muted' }, 'Acompanhe as publicações dos canais que você escolher.')),
+        h('div', {}, h('h2', {}, 'Vídeos novos', info('Acompanhe as publicações dos canais que você escolher.'))),
         h('div', { class: 'youtube-tab-actions' }, refresh, add),
       ),
       status,
@@ -459,7 +460,7 @@ function readingsTab(root) {
   }).format(new Date());
   mount(root,
     h('section', { class: 'central-tab-content readings-tab' },
-      h('div', {}, h('h2', {}, 'Leituras do dia'), h('p', { class: 'muted' }, today)),
+      h('div', {}, h('h2', {}, 'Leituras do dia', info(today))),
       h('article', { class: 'readings-card' },
         h('div', { class: 'readings-card-copy' },
           h('span', { class: 'central-type' }, 'IGREJA EM ORAÇÃO · EDIÇÕES CNBB'),
@@ -492,7 +493,7 @@ function contentForTab(kind, items, area) {
   search.addEventListener('input', paint);
   paint();
   return h('section', { class: 'central-tab-content' },
-    h('div', { class: 'central-tab-heading' }, h('div', {}, h('h2', {}, config[0]), h('p', { class: 'muted' }, config[1])), addButton(kind, area.id)),
+    h('div', { class: 'central-tab-heading' }, h('div', {}, h('h2', {}, config[0], info(config[1]))), addButton(kind, area.id)),
     search,
     grid,
   );
@@ -515,8 +516,7 @@ function areaWorkspace(root, area, tab) {
     h('header', { class: 'page-head central-workspace-head' },
       h('div', { class: 'central-back-row' }, link('← Central', '#/central', 'central-back-link')),
       h('div', { class: 'central-area-heading', vars: { '--area-color': 'var(--c-' + area.id + ')' } },
-        h('h1', {}, area.nome),
-        h('p', { class: 'muted' }, INTRO[area.id] || 'Materiais, anotações e planos.'),
+        h('h1', {}, area.nome, info(INTRO[area.id] || 'Materiais, anotações e planos.')),
       ),
     ),
     nav,

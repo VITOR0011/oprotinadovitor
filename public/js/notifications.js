@@ -58,9 +58,11 @@ function reminders(now = new Date()) {
       .forEach((x) => add(x.id, x.titulo, x.hora, '/#/hoje', x.fim ? 'Duração prevista até ' + x.fim + '.' : 'Tarefa agendada para agora.', x, scheduledDate));
   }
 
-  store.list('evento').filter((x) => x.data === date && x.hora).forEach((x) =>
-    add(x.id, x.titulo, x.hora, '/#/calendario', 'Compromisso agendado para agora.'),
-  );
+  for (const scheduledDate of [date, tomorrow]) {
+    store.list('evento').filter((x) => x.data === scheduledDate && x.hora && x.notificar !== false).forEach((x) =>
+      add(x.id, x.titulo, x.hora, '/#/calendario', 'Compromisso agendado para agora.', x, scheduledDate),
+    );
+  }
   const weekday = dow(now);
   store.list('bloco').filter((x) => (x.days || []).includes(weekday) && x.inicio).forEach((x) =>
     add(x.id, x.nome, x.inicio, '/#/semana', 'Bloco da sua rotina semanal.'),

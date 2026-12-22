@@ -1,4 +1,4 @@
-import { h, mount, bar } from '../ui.js';
+import { h, mount, bar, info } from '../ui.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 import { ymd, addDays, weekStart, fmtH, fmtDate, sum } from '../util.js';
@@ -53,8 +53,7 @@ export function render(root) {
       })) : h('p', { class: 'muted' }, 'Ainda não há hábitos previstos para esta semana.'),
     ),
     h('section', { class: 'block' },
-      h('h2', {}, 'Reflexão'),
-      h('p', { class: 'muted' }, 'Responda com honestidade. Uma resposta curta e concreta já é suficiente.'),
+      h('h2', {}, 'Reflexão', info('Responda com honestidade. Uma resposta curta e concreta já é suficiente.')),
       QUESTIONS.map(([key, question]) => h('label', { class: 'field' }, h('span', { class: 'field-label' }, question), h('textarea', { rows: 3, value: saved[key] || '', onblur: (e) => saveAnswer(key, e.target.value.trim()) }))),
     ),
   );

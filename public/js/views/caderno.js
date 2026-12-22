@@ -1,4 +1,5 @@
-import { h, mount, toast, empty } from '../ui.js';
+import { h, mount, toast, empty, info } from '../ui.js';
+import { pickerField } from '../pickers.js';
 import * as store from '../store.js';
 import { catOptions } from '../cats.js';
 import { ymd } from '../util.js';
@@ -49,7 +50,7 @@ export function render(root) {
     readBtn.disabled = state.photos.length === 0;
     readBtn.textContent = state.photos.length > 1 ? 'Analisar ' + state.photos.length + ' fotos' : 'Analisar foto';
   };
-  const refIn = h('input', { type: 'date', value: state.ref, onchange: (e) => (state.ref = e.target.value || ymd()) });
+  const refIn = pickerField('date', { value: state.ref, label: 'Dia de referência', required: true, onChange: (v) => (state.ref = v || ymd()) });
 
   const paintPhotos = () => {
     const cards = state.photos.map((photo, index) => {
@@ -139,9 +140,9 @@ export function render(root) {
         h(
           'div',
           { class: 'fields' },
-          h('input', { type: 'date', value: it.prazo, 'aria-label': 'Dia', onchange: (e) => (it.prazo = e.target.value) }),
-          h('input', { type: 'time', value: it.hora, 'aria-label': 'Começa', onchange: (e) => (it.hora = e.target.value) }),
-          h('input', { type: 'time', value: it.fim, 'aria-label': 'Termina', onchange: (e) => (it.fim = e.target.value) }),
+          pickerField('date', { value: it.prazo, label: 'Dia', onChange: (v) => (it.prazo = v) }),
+          pickerField('time', { value: it.hora, label: 'Começa', onChange: (v) => (it.hora = v) }),
+          pickerField('time', { value: it.fim, label: 'Termina', onChange: (v) => (it.fim = v) }),
           h('input', { type: 'text', value: it.titulo, 'aria-label': 'Atividade', onchange: (e) => (it.titulo = e.target.value) }),
           h('select', { 'aria-label': 'Categoria', onchange: (e) => (it.cat = e.target.value) }, catOptions.map(([v, n]) => h('option', { value: v, selected: v === it.cat }, n))),
         ),
@@ -266,8 +267,7 @@ export function render(root) {
   mount(
     root,
     h('header', { class: 'page-head' },
-      h('h1', {}, 'Caderno'),
-      h('p', { class: 'muted' }, 'Selecione até 4 fotos da mesma página ou rotina. Você pode adicionar fotos em etapas, reordená-las e girá-las antes da leitura. Os hábitos cadastrados serão separados das atividades extras.'),
+      h('h1', {}, 'Caderno', info('Selecione até 4 fotos da mesma página ou rotina. Você pode adicionar fotos em etapas, reordená-las e girá-las antes da leitura. Os hábitos cadastrados serão separados das atividades extras.')),
     ),
     h(
       'section',
@@ -280,8 +280,7 @@ export function render(root) {
     h(
       'section',
       { class: 'block' },
-      h('h2', {}, 'Ou cole o texto'),
-      h('p', { class: 'muted' }, 'Funciona sem internet. Linhas com data (12/12/2026 ou “Domingo”) mudam o dia; linhas com horário viram atividades. A separação automática de hábitos é feita na leitura da foto.'),
+      h('h2', {}, 'Ou cole o texto', info('Funciona sem internet. Linhas com data (12/12/2026 ou “Domingo”) mudam o dia; linhas com horário viram atividades. A separação automática de hábitos é feita na leitura da foto.')),
       area,
       h('button', { class: 'btn', onclick: () => setItems(parseNotebook(area.value, new Date(state.ref + 'T12:00:00'))) }, 'Ler texto'),
     ),

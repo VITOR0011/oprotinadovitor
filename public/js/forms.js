@@ -142,19 +142,33 @@ export function blocoForm(item, defaults = {}) {
   );
 }
 
-export function eventoForm(item, defaults = {}) {
+const ALERT_OPTS = [['0', 'No horário'], ['5', '5 minutos antes'], ['10', '10 minutos antes'], ['15', '15 minutos antes'], ['30', '30 minutos antes'], ['60', '1 hora antes']];
+
+export function eventoForm(item, defaults = {}, { lembrete = false } = {}) {
+  const current = item ? {
+    ...item,
+    notificar: item.notificar !== false,
+    alarme: !!item.alarme,
+    alertaMinutos: String(item.alertaMinutos ?? 0),
+  } : null;
+  const nome = lembrete ? 'Lembrete' : 'Evento';
   return edit(
     'evento',
-    item,
+    current,
     [
-      { name: 'titulo', label: 'Evento', required: true },
+      { name: 'titulo', label: nome, required: true },
       { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
       { name: 'data', label: 'Data', type: 'date', required: true },
-      { name: 'hora', label: 'Horário (opcional)', type: 'time' },
+      { name: 'hora', label: lembrete ? 'Horário' : 'Horário (opcional)', type: 'time', required: lembrete },
+      { name: 'notificar', label: 'Notificar no horário', type: 'check' },
+      { name: 'alertaMinutos', label: 'Avisar com antecedência', type: 'select', options: ALERT_OPTS },
+      { name: 'alarme', label: 'Modo alarme (notificação insistente)', type: 'check' },
     ],
-    { title: item ? 'Editar evento' : 'Novo evento', defaults: { cat: 'pessoal', data: ymd(), ...defaults } },
+    { title: item ? 'Editar ' + nome.toLowerCase() : 'Novo ' + nome.toLowerCase(), defaults: { cat: 'pessoal', data: ymd(), notificar: true, alarme: false, alertaMinutos: '0', ...defaults } },
   );
 }
+
+export const lembreteForm = (item, defaults = {}) => eventoForm(item, { alarme: true, ...defaults }, { lembrete: true });
 
 export const ESTUDO = [
   ['nao', 'Não comecei'],

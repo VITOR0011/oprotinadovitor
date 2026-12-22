@@ -1,4 +1,4 @@
-import { h, mount, chip, empty, sortable, dragHandle } from '../ui.js';
+import { h, mount, chip, empty, sortable, dragHandle, info } from '../ui.js';
 import * as store from '../store.js';
 import { ymd, parseYmd, fmtDate } from '../util.js';
 import { olimpForm, ESTUDO } from '../forms.js';
@@ -21,7 +21,7 @@ export function render(root) {
     h(
       'header',
       { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Olimpíadas'), h('p', { class: 'muted' }, 'Em ordem de prioridade. Cada uma começa com 2 a 3 dias de estudo básico, só para entender a prova e o conteúdo mínimo.')),
+      h('div', {}, h('h1', {}, 'Olimpíadas', info('Em ordem de prioridade. Cada uma começa com 2 a 3 dias de estudo básico, só para entender a prova e o conteúdo mínimo.'))),
       h('button', { class: 'btn primary', onclick: () => olimpForm() }, 'Nova olimpíada'),
     ),
     estudando.length > 1 ? h('p', { class: 'warn', role: 'status' }, `Você marcou ${estudando.length} olimpíadas em estudo ao mesmo tempo (${estudando.map((o) => o.nome).join(', ')}). A regra é uma por vez.`) : null,

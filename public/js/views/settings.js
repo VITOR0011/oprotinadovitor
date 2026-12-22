@@ -1,4 +1,4 @@
-import { h, mount, toast } from '../ui.js';
+import { h, mount, toast, info } from '../ui.js';
 import * as store from '../store.js';
 import * as auth from '../auth.js';
 import * as notifications from '../notifications.js';
@@ -22,11 +22,10 @@ export function render(root) {
     store.save('settings', clean, 'settings:main');
     msg('Metas de estudo salvas.');
   } },
-    h('h2', {}, 'Metas de estudo'),
-    h('p', { class: 'muted' }, 'Esses valores controlam a régua de horas efetivas na Folha do dia.'),
+    h('h2', {}, 'Metas de estudo', info('Esses valores controlam a régua de horas efetivas na Folha do dia.')),
     h('div', { class: 'inline-fields' },
-      num('meta', 'Meta diária (horas)', 'Tempo cronometrado em OBMEP e OBM.'),
-      num('teto', 'Limite máximo (horas)', 'Um limite para evitar exageros.'),
+      num('meta', 'Meta diária (horas)'),
+      num('teto', 'Limite máximo (horas)'),
     ),
     h('button', { class: 'btn primary', type: 'submit' }, 'Salvar metas'),
   );
@@ -39,8 +38,7 @@ export function render(root) {
     store.save('settings', clean, 'settings:main');
     msg('Princípios salvos.');
   } },
-    h('h2', {}, 'Princípios pessoais'),
-    h('p', { class: 'muted' }, 'Escreva apenas princípios que realmente orientam suas decisões. Um por linha. Eles aparecem na Folha do dia.'),
+    h('h2', {}, 'Princípios pessoais', info('Escreva apenas princípios que realmente orientam suas decisões. Um por linha. Eles aparecem na Folha do dia.')),
     h('label', { class: 'field' },
       h('span', { class: 'field-label' }, 'Meus princípios'),
       h('textarea', { name: 'regras', rows: 5 }, (S.regras || []).filter((x) => !/sem telas|tempo de tela|celular fora/i.test(x)).join('\n')),
@@ -92,11 +90,39 @@ export function render(root) {
   updatePushState();
 
   const reminder = h('section', { class: 'settings-panel' },
-    h('h2', {}, 'Notificações e lembretes'),
-    h('p', { class: 'muted' }, 'O Rotinas pode lembrar você sobre hábitos, tarefas, compromissos e blocos semanais que tenham horário definido. Nos formulários de hábitos e tarefas, configure o aviso no horário ou com 5, 10, 15 ou 30 minutos de antecedência. O modo alarme mantém o aviso destacado e solicita vibração mais longa, conforme o suporte do aparelho.'),
+    h('h2', {}, 'Notificações e lembretes', info('O Rotinas pode lembrar você sobre hábitos, tarefas, compromissos e blocos semanais que tenham horário definido. Nos formulários de hábitos e tarefas, configure o aviso no horário ou com 5, 10, 15 ou 30 minutos de antecedência. O modo alarme mantém o aviso destacado e solicita vibração mais longa, conforme o suporte do aparelho.' + ' ' + 'No Android e no computador, permita as notificações no navegador. No iPhone/iPad, o Rotinas precisa estar instalado na Tela de Início (iOS/iPadOS 16.4 ou superior) e a permissão deve ser concedida dentro do aplicativo instalado. Se o navegador não oferecer push, os avisos locais só funcionam enquanto o Rotinas estiver aberto.')),
     pushState,
-    h('p', { class: 'hint' }, 'No Android e no computador, permita as notificações no navegador. No iPhone/iPad, o Rotinas precisa estar instalado na Tela de Início (iOS/iPadOS 16.4 ou superior) e a permissão deve ser concedida dentro do aplicativo instalado. Se o navegador não oferecer push, os avisos locais só funcionam enquanto o Rotinas estiver aberto.'),
     h('div', { class: 'head-actions' }, enablePush, testPush, disablePush),
+  );
+
+  const ntfyCfg = store.get('settings:ntfy') || {};
+  const ntfyTopic = h('input', { type: 'text', value: ntfyCfg.topic || '', placeholder: 'ex.: rotinas-vitor-x7k2p9', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, 'aria-label': 'Tópico do ntfy' });
+  const ntfyOn = h('input', { type: 'checkbox', checked: !!ntfyCfg.enabled });
+  const ntfyTopicValue = () => ntfyTopic.value.trim();
+  const ntfyValid = () => /^[A-Za-z0-9_-]{6,64}$/.test(ntfyTopicValue());
+  const ntfy = h('section', { class: 'settings-panel' },
+    h('h2', {}, 'Celular (Android) com ntfy', info('Instale o app gratuito "ntfy" (Play Store ou F-Droid), toque em + e assine o mesmo tópico escrito aqui. O Rotinas envia cada lembrete para esse tópico, mesmo com o navegador fechado. Em "Modo alarme" a prioridade é máxima. Para tocar como alarme, no app ntfy ative a opção de ignorar Não perturbe para essa prioridade. Quem souber o tópico pode ler seus lembretes: use um nome longo e difícil de adivinhar.')),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Tópico'), ntfyTopic),
+    h('label', { class: 'field field-check' }, ntfyOn, h('span', { class: 'field-label' }, 'Enviar lembretes pelo ntfy')),
+    h('div', { class: 'head-actions' },
+      h('button', { type: 'button', class: 'btn', onclick: () => {
+        const abc = 'abcdefghijkmnpqrstuvwxyz23456789';
+        ntfyTopic.value = 'rotinas-' + Array.from(crypto.getRandomValues(new Uint8Array(14)), (n) => abc[n % abc.length]).join('');
+      } }, 'Gerar tópico'),
+      h('button', { type: 'button', class: 'btn primary', onclick: () => {
+        if (ntfyOn.checked && !ntfyValid()) return msg('Tópico inválido. Use 6 a 64 letras, números, - ou _.');
+        store.save('settings', { topic: ntfyTopicValue(), enabled: ntfyOn.checked, server: '' }, 'settings:ntfy');
+        msg('Ntfy salvo.');
+      } }, 'Salvar'),
+      h('button', { type: 'button', class: 'btn', onclick: async () => {
+        if (!ntfyValid()) return msg('Escreva um tópico válido primeiro.');
+        try {
+          const r = await fetch('/api/ntfy/test', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'painel' }, body: JSON.stringify({ topic: ntfyTopicValue() }) });
+          const d = await r.json().catch(() => ({}));
+          msg(r.ok ? 'Teste enviado. Veja o celular.' : d.error || 'Falha no teste.');
+        } catch { msg('Sem conexão para testar.'); }
+      } }, 'Testar'),
+    ),
   );
 
   const syncStatus = {
@@ -108,9 +134,8 @@ export function render(root) {
   }[store.sync.status] || 'Estado de sincronização indisponível.';
 
   const sync = h('section', { class: 'settings-panel' },
-    h('h2', {}, 'Sincronização'),
+    h('h2', {}, 'Sincronização', info('Os dados ficam guardados neste aparelho e são sincronizados com a nuvem quando há internet.')),
     h('p', {}, syncStatus, store.sync.syncedAt ? ' Última sincronização às ' + fmtTime(store.sync.syncedAt) + '.' : ''),
-    h('p', { class: 'muted' }, 'Os dados ficam guardados neste aparelho e são sincronizados com a nuvem quando há internet.'),
     h('button', { class: 'btn', onclick: async () => msg((await store.syncNow()) === 'ok' ? 'Sincronização concluída.' : 'Não foi possível sincronizar agora.') }, 'Sincronizar agora'),
   );
 
@@ -121,8 +146,7 @@ export function render(root) {
     .catch(() => { feed.placeholder = 'Disponível quando estiver online'; });
 
   const calendar = h('section', { class: 'settings-panel' },
-    h('h2', {}, 'Calendário externo'),
-    h('p', { class: 'muted' }, 'Use este endereço privado para assinar tarefas, compromissos, blocos e hábitos com horário em um aplicativo de calendário. Não compartilhe o link. A atualização depende da frequência com que o aplicativo consulta o calendário.'),
+    h('h2', {}, 'Calendário externo', info('Use este endereço privado para assinar tarefas, compromissos, blocos e hábitos com horário em um aplicativo de calendário. Não compartilhe o link. A atualização depende da frequência com que o aplicativo consulta o calendário.' + ' ' + 'O HabitNow não oferece uma integração pública confirmada com este site. A assinatura de calendário é uma alternativa, mas não sincroniza a conclusão dos hábitos de volta para o Rotinas.')),
     feed,
     h('div', { class: 'head-actions' },
       h('button', { class: 'btn', onclick: async () => {
@@ -131,12 +155,10 @@ export function render(root) {
         catch { feed.select(); msg('Selecione e copie o endereço.'); }
       } }, 'Copiar endereço'),
     ),
-    h('p', { class: 'hint' }, 'O HabitNow não oferece uma integração pública confirmada com este site. A assinatura de calendário é uma alternativa, mas não sincroniza a conclusão dos hábitos de volta para o Rotinas.'),
   );
 
   const backup = h('section', { class: 'settings-panel' },
-    h('h2', {}, 'Backup e restauração'),
-    h('p', { class: 'muted' }, 'Exporte uma cópia independente dos seus dados antes de mudanças importantes. Guarde o arquivo em local seguro.'),
+    h('h2', {}, 'Backup e restauração', info('Exporte uma cópia independente dos seus dados antes de mudanças importantes. Guarde o arquivo em local seguro.')),
     h('div', { class: 'head-actions' },
       h('button', { class: 'btn', onclick: () => {
         const blob = new Blob([JSON.stringify(store.exportAll(), null, 2)], { type: 'application/json' });
@@ -159,8 +181,7 @@ export function render(root) {
   );
 
   const account = h('section', { class: 'settings-panel' },
-    h('h2', {}, 'Conta e privacidade'),
-    h('p', { class: 'muted' }, 'O acesso ao Rotinas é protegido por senha. Evite compartilhar links privados de calendário ou arquivos de backup.'),
+    h('h2', {}, 'Conta e privacidade', info('O acesso ao Rotinas é protegido por senha. Evite compartilhar links privados de calendário ou arquivos de backup.')),
     h('div', { class: 'head-actions' },
       h('button', { class: 'btn', onclick: async () => { await auth.logout(); location.reload(); } }, 'Sair da conta'),
       h('button', { class: 'btn danger', onclick: async () => {
@@ -176,11 +197,11 @@ export function render(root) {
   );
   mount(root,
     h('header', { class: 'page-head settings-page-head' },
-      h('div', {}, h('h1', {}, 'Configurações'), h('p', { class: 'muted' }, 'Preferências, lembretes e manutenção dos seus dados.')),
+      h('div', {}, h('h1', {}, 'Configurações', info('Preferências, lembretes e manutenção dos seus dados.'))),
     ),
     h('div', { class: 'settings-layout' },
       group('Rotina e estudo', [preferences, rules]),
-      group('Lembretes', [reminder], true),
+      group('Lembretes', [reminder, ntfy], true),
       group('Dados e sincronização', [sync, calendar, backup]),
       group('Conta', [account], true),
     ),

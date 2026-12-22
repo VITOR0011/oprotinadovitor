@@ -1,6 +1,7 @@
 // Peças de interface. Tudo é montado com createElement (nunca innerHTML),
 // então texto digitado pelo usuário nunca vira código.
 import { catById } from './cats.js';
+import { pickerField } from './pickers.js';
 import { DIAS } from './util.js';
 
 export function h(tag, props = {}, ...kids) {
@@ -355,6 +356,8 @@ export function form({ title, fields, values = {}, submit = 'Salvar', onSubmit, 
       input = h('div', { class: 'days' }, boxes);
     } else if (f.type === 'check') {
       input = h('input', { type: 'checkbox', checked: !!v });
+    } else if (f.type === 'date' || f.type === 'time') {
+      input = pickerField(f.type, { value: v ?? '', label: f.label, required: !!f.required });
     } else {
       input = h('input', {
         type: f.type || 'text',
@@ -395,6 +398,8 @@ export function form({ title, fields, values = {}, submit = 'Salvar', onSubmit, 
       method: 'dialog',
       onsubmit: (e) => {
         e.preventDefault();
+        const miss = fields.find((x) => x.required && (x.type === 'date' || x.type === 'time') && !inputs[x.name].value);
+        if (miss) { inputs[miss.name].focus(); return toast('Preencha: ' + miss.label.toLowerCase() + '.'); }
         const result = onSubmit(read());
         if (result === false) return;
         dlg.close();
@@ -446,3 +451,25 @@ export function bar(pct, cat, label) {
 }
 
 export const empty = (text, action) => h('div', { class: 'empty' }, h('p', {}, text), action || null);
+
+// Botão pequeno "i" que abre uma nota curta. Substitui textos explicativos soltos na tela.
+export function info(text) {
+  const note = h('span', { class: 'info-note', role: 'note', hidden: true }, text);
+  const btn = h('button', { type: 'button', class: 'info-btn', 'aria-label': 'Mais informações', 'aria-expanded': 'false' }, 'i');
+  const box = h('span', { class: 'info' }, btn, note);
+  const close = (e) => {
+    if (e && box.contains(e.target)) return;
+    note.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('click', close, true);
+  };
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!note.hidden) return close();
+    note.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('click', close, true);
+  });
+  return box;
+}
