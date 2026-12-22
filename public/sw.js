@@ -1,6 +1,6 @@
 // Mantém o Rotinas disponível offline e recebe cliques nas notificações.
 // Os dados em si ficam no IndexedDB (veja js/db.js); a API nunca passa por aqui.
-const CACHE = 'rotinas-vinicio3';
+const CACHE = 'rotinas-v7';
 const SHELL = ['/', '/index.html', '/styles.css', '/manifest.webmanifest', '/icon.svg', '/fonts/bricolage.woff2'];
 
 self.addEventListener('install', (event) => {
@@ -42,13 +42,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Arquivos do site: rede primeiro (sempre a versão mais nova); o cache só vale offline.
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(req, { ignoreSearch: true });
-      if (cached) return cached;
-      const res = await fetch(req);
-      if (res.ok) await cache.put(req, res.clone());
-      return res;
+      try {
+        const res = await fetch(req);
+        if (res.ok) await cache.put(req, res.clone());
+        return res;
+      } catch {
+        const cached = await cache.match(req, { ignoreSearch: true });
+        return cached || Response.error();
+      }
     }),
   );
 });

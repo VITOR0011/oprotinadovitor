@@ -2,7 +2,7 @@ import * as store from './store.js';
 import * as auth from './auth.js';
 import { h, mount } from './ui.js';
 import { seedIfNeeded } from './seed.js';
-import { fmtTime } from './util.js';
+import { fmtTime, ymd } from './util.js';
 import * as today from './views/today.js';
 import * as dashboard from './views/dashboard.js';
 import * as goals from './views/goals.js';
@@ -17,6 +17,7 @@ import * as review from './views/review.js';
 import * as settings from './views/settings.js';
 import * as tutorial from './views/tutorial.js';
 import * as notifications from './notifications.js';
+import { taskForm, eventoForm, habitForm, blocoForm, goalForm } from './forms.js';
 
 const ROUTES = [
   ['inicio', 'Visão geral', dashboard, true],
@@ -157,10 +158,26 @@ function showApp() {
     ['central', 'Central'],
   ].map(([id, label]) => h('a', { href: '#/' + id, 'data-route': id }, label));
 
+  const quickItems = [
+    ['Tarefa', () => taskForm(null, { prazo: ymd() })],
+    ['Compromisso', () => eventoForm(null, { data: ymd() })],
+    ['Hábito', () => habitForm()],
+    ['Bloco da semana', () => blocoForm()],
+    ['Meta', () => goalForm()],
+  ];
+  const quick = h('details', { class: 'quick-new' },
+    h('summary', { 'aria-label': 'Adicionar novo item' }, '+'),
+    h('div', { class: 'quick-new-menu' },
+      quickItems.map(([label, run]) => h('button', { type: 'button', onclick: () => { quick.removeAttribute('open'); run(); } }, label)),
+    ),
+  );
+  document.addEventListener('click', (e) => { if (quick.open && !quick.contains(e.target)) quick.removeAttribute('open'); });
+
   mount(app,
     h('div', { class: 'shell' },
       side,
       main,
+      quick,
       h('nav', { class: 'bottom', 'aria-label': 'Navegação principal' }, bottomLinks, more),
     ),
   );

@@ -4667,3 +4667,64 @@ main > .home-panel {
   width: 100%;
   max-width: none;
 }
+
+/* ---------- Botão "+" global ---------- */
+.quick-new {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  z-index: 40;
+}
+.quick-new > summary {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  font-size: 1.8rem;
+  line-height: 1;
+  list-style: none;
+  cursor: pointer;
+  color: var(--paper);
+  background: var(--ink);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.quick-new > summary::-webkit-details-marker {
+  display: none;
+}
+.quick-new[open] > summary {
+  transform: rotate(45deg);
+}
+.quick-new-menu {
+  position: absolute;
+  right: 0;
+  bottom: 62px;
+  display: grid;
+  min-width: 190px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.quick-new-menu button {
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.quick-new-menu button:hover,
+.quick-new-menu button:focus-visible {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+@media (min-width: 821px) {
+  .quick-new {
+    bottom: 28px;
+    right: 28px;
+  }
+}
