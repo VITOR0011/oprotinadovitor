@@ -1,10 +1,11 @@
-import { h, mount, bubble, chip, empty, toast } from '../ui.js';
+import { h, mount, bubble, chip, empty, toast, sortable, dragHandle } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catOptions } from '../cats.js';
 import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, dow, toMin, sum } from '../util.js';
 import { parseQuick } from '../parse.js';
 import { settings, timer, timerElapsedMs, timerRemainingMs, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
-import { taskForm, eventoForm, sessionForm } from '../forms.js';
+import { taskForm, eventoForm, sessionForm, habitForm } from '../forms.js';
+import { dayPlan, saveDayOrder, resetDayOrder } from '../plan.js';
 
 let viewDay = ymd();
 
@@ -216,23 +217,15 @@ export function render(root) {
       )
     : null;
 
-  // ---------- plano do dia: hábitos e tarefas numa lista só ----------
-  // Primeiro o que não tem horário (hábitos na ordem escolhida, depois tarefas); em seguida os itens com horário, do mais cedo ao mais tarde.
+  // ---------- plano do dia: hábitos e tarefas numa lista só, com ordem editável ----------
   const timeLabel = (x) => (x.hora ? (x.fim ? x.hora + '–' + x.fim : x.hora) : x.fim ? 'até ' + x.fim : '');
-  const habits = habitsOn(day).map((x) => ({ kind: 'habit', x, id: x.id, nome: x.nome, cat: x.cat, hora: x.hora, fim: x.fim, order: Number(x.ordem ?? 9999), done: isDone(x.id, day) }));
-  const tasks = store.list('task').filter((t) => t.prazo === day).map((t) => ({ kind: 'task', x: t, id: t.id, nome: t.titulo, cat: t.cat, hora: t.hora, fim: t.fim, order: Number(t.ordemDia ?? t.ordem ?? 9999) + 10000, done: !!t.done }));
-  const plan = [...habits, ...tasks].sort((a, b) => {
-    const am = toMin(a.hora), bm = toMin(b.hora);
-    if (am == null && bm == null) return a.order - b.order || a.nome.localeCompare(b.nome, 'pt-BR');
-    if (am == null) return -1;
-    if (bm == null) return 1;
-    return am - bm || a.order - b.order;
-  });
+  const { items: plan, custom: customOrder } = dayPlan(day);
   const doneCount = plan.filter((i) => i.done).length;
   const planRows = plan.map((i) =>
     h(
       'li',
-      { class: 'row plan-row' + (i.done ? ' is-done' : '') },
+      { class: 'row plan-row' + (i.done ? ' is-done' : ''), 'data-sort-item': '', 'data-sort-id': i.id },
+      dragHandle('Reordenar ' + i.nome),
       bubble({
         id: i.kind === 'habit' ? habitLogId(i.id, day) : i.id,
         checked: i.done,
@@ -243,9 +236,7 @@ export function render(root) {
           ? store.save('log', { habitId: i.id, date: day, done: v }, habitLogId(i.id, day))
           : store.patch(i.id, { done: v })),
       }),
-      i.kind === 'task'
-        ? h('button', { class: 'grow linklike', onclick: () => taskForm(i.x) }, i.nome)
-        : h('span', { class: 'grow' }, i.nome, h('small', { class: 'muted plan-kind' }, ' hábito')),
+      h('button', { class: 'grow linklike', onclick: () => (i.kind === 'task' ? taskForm(i.x) : habitForm(i.x)) }, i.nome, i.kind === 'habit' ? h('small', { class: 'muted plan-kind' }, ' hábito') : null),
       timeLabel(i) ? h('span', { class: 'time' }, timeLabel(i)) : null,
       i.kind === 'task' ? chip(i.cat) : null,
     ),
@@ -280,7 +271,7 @@ export function render(root) {
     plan.length
       ? h('ul', { class: 'rows today-plan-list' }, planRows)
       : empty('Nada para este dia ainda.', h('a', { class: 'btn', href: '#/habitos' }, 'Criar hábitos')),
-    h('p', { class: 'muted small-text' }, 'Para mudar a ordem dos hábitos, use a página Hábitos.'),
+    h('p', { class: 'muted small-text' }, 'Arraste pela alça para reordenar hábitos e tarefas deste dia. Toque no nome para editar.', customOrder ? [' ', h('button', { class: 'linklike', onclick: () => resetDayOrder(day) }, 'Voltar à ordem automática')] : null),
   );
 
   // ---------- agenda: só os compromissos fixos do dia (blocos da semana e compromissos) ----------
@@ -319,6 +310,7 @@ export function render(root) {
 
   mount(
     root,
+    h('div', { class: 'today-page' },
     h('header', { class: 'page-head row-head' },
       h('div', {}, h('h1', {}, 'Folha do dia'), h('p', { class: 'muted' }, isToday ? 'Hoje, ' + fmtLong(parseYmd(day)) : fmtLong(parseYmd(day)))),
       h('div', { class: 'head-actions day-nav' },
@@ -333,7 +325,10 @@ export function render(root) {
     sessionList ? h('section', { class: 'block' }, h('h2', {}, 'Sessões de estudo'), sessionList) : null,
     h('div', { class: 'cols' }, sheet, h('div', { class: 'stack' }, agenda)),
     rules,
+    ),
   );
 
+  const list = root.querySelector('.today-plan-list');
+  if (list) sortable(list, (ids) => { saveDayOrder(day, ids); });
   return () => clearInterval(tick);
 }

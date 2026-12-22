@@ -30,7 +30,7 @@ function reminders(now = new Date()) {
   const items = [];
 
   const add = (id, title, time, url, detail = '', options = {}, scheduledDate = date) => {
-    if (!/^\\d{2}:\\d{2}$/.test(time || '')) return;
+    if (!/^\d{2}:\d{2}$/.test(time || '')) return;
     const [h, m] = time.split(':').map(Number);
     const lead = Math.max(0, Math.min(60, Number(options.antecedencia) || 0));
     const target = new Date(scheduledDate + 'T' + time + ':00');

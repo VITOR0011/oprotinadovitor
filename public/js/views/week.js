@@ -1,6 +1,6 @@
 import { h, mount, chip, empty } from '../ui.js';
 import * as store from '../store.js';
-import { CATS } from '../cats.js';
+import { CATS, catVar } from '../cats.js';
 import { DIAS, DIAS_LONGOS, dow, fmtH, toMin, sum, ymd, addDays, weekStart } from '../util.js';
 import { blocoForm } from '../forms.js';
 
@@ -42,7 +42,7 @@ export function render(root) {
         ? list.map((b) =>
             h(
               'button',
-              { class: 'block-card' + (clash.has(`${d}:${b.id}`) ? ' clash' : ''), vars: { '--tint': `var(--c-${b.cat})` }, onclick: () => blocoForm(b), 'aria-label': `Editar ${b.nome}, ${b.inicio} a ${b.fim}` },
+              { class: 'block-card' + (clash.has(`${d}:${b.id}`) ? ' clash' : ''), vars: { '--tint': catVar(b.cat) }, onclick: () => blocoForm(b), 'aria-label': `Editar ${b.nome}, ${b.inicio} a ${b.fim}` },
               h('b', {}, `${b.inicio} a ${b.fim}`),
               h('span', {}, b.nome),
               clash.has(`${d}:${b.id}`) ? h('small', { class: 'late' }, 'Choca com outro bloco') : null,

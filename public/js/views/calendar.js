@@ -1,3 +1,4 @@
+import { catVar } from '../cats.js';
 import { h, mount } from '../ui.js';
 import * as store from '../store.js';
 import { ymd, pad, addDays, dow, DIAS } from '../util.js';
@@ -35,8 +36,8 @@ export function render(root) {
       h('button', { class: 'day-add', onclick: () => eventoForm(null, { data: ds }), 'aria-label': `Novo evento em ${d.getDate()}` }, '+'),
       list.slice(0, 4).map((it) =>
         it.edit
-          ? h('button', { class: 'tag' + (it.strong ? ' strong' : ''), vars: { '--tint': `var(--c-${it.cat})` }, onclick: () => eventoForm(it.edit) }, it.text)
-          : h('span', { class: 'tag' + (it.strong ? ' strong' : ''), vars: { '--tint': `var(--c-${it.cat})` } }, it.text),
+          ? h('button', { class: 'tag' + (it.strong ? ' strong' : ''), vars: { '--tint': catVar(it.cat) }, onclick: () => eventoForm(it.edit) }, it.text)
+          : h('span', { class: 'tag' + (it.strong ? ' strong' : ''), vars: { '--tint': catVar(it.cat) } }, it.text),
       ),
       list.length > 4 ? h('small', { class: 'muted' }, `mais ${list.length - 4}`) : null,
     );

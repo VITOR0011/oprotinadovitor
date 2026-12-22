@@ -1,6 +1,6 @@
 import { h, mount, bubble, empty, toast, sortable, dragHandle } from '../ui.js';
 import * as store from '../store.js';
-import { CATS } from '../cats.js';
+import { CATS, catVar } from '../cats.js';
 import { ymd, addDays, weekStart, DIAS, fmtDate } from '../util.js';
 import { habitLogId, isDone, streak, weekDays } from '../stats.js';
 import { habitForm } from '../forms.js';
@@ -80,7 +80,7 @@ export function render(root) {
       class: 'habit-card',
       'data-sort-item': '',
       'data-sort-id': item.id,
-      vars: { '--tint': 'var(--c-' + item.cat + ')' },
+      vars: { '--tint': catVar(item.cat) },
     },
       h('div', { class: 'habit-name' },
         dragHandle('Reordenar hábito ' + item.nome),

@@ -2,7 +2,8 @@ import { h, mount, chip, bar, bubble, empty } from '../ui.js';
 import * as store from '../store.js';
 import { ymd, parseYmd, fmtLong, fmtDate, fmtH, toMin, dow } from '../util.js';
 import { habitsOn, habitLogId, isDone, effectiveMinutes, settings } from '../stats.js';
-import { taskForm } from '../forms.js';
+import { taskForm, habitForm } from '../forms.js';
+import { dayPlan } from '../plan.js';
 
 const timeLabel = (x) => (x.hora ? (x.fim ? x.hora + '–' + x.fim : x.hora) : '');
 
@@ -13,17 +14,8 @@ export function render(root) {
   const overdue = tasks.filter((t) => !t.done && t.prazo && t.prazo < today).sort((a, b) => a.prazo.localeCompare(b.prazo));
   const wd = dow(new Date());
 
-  // Hábitos e tarefas de hoje numa lista só: sem horário primeiro, depois por horário.
-  const plan = [
-    ...habitsOn(today).map((x) => ({ kind: 'habit', x, id: x.id, nome: x.nome, cat: x.cat, hora: x.hora, fim: x.fim, order: Number(x.ordem ?? 9999), done: isDone(x.id, today) })),
-    ...tasks.filter((t) => t.prazo === today).map((t) => ({ kind: 'task', x: t, id: t.id, nome: t.titulo, cat: t.cat, hora: t.hora, fim: t.fim, order: 10000 + Number(t.ordemDia ?? t.ordem ?? 9999), done: !!t.done })),
-  ].sort((a, b) => {
-    const am = toMin(a.hora), bm = toMin(b.hora);
-    if (am == null && bm == null) return a.order - b.order;
-    if (am == null) return -1;
-    if (bm == null) return 1;
-    return am - bm;
-  });
+  // Mesma lista e mesma ordem da Folha do dia.
+  const { items: plan } = dayPlan(today);
   const done = plan.filter((i) => i.done).length;
   const pct = plan.length ? Math.round((done / plan.length) * 100) : 0;
   // Pendentes primeiro; concluídos descem para não ocupar o topo.
@@ -56,7 +48,7 @@ export function render(root) {
         ? store.save('log', { habitId: i.id, date: today, done: v }, habitLogId(i.id, today))
         : store.patch(i.id, { done: v })),
     }),
-    i.kind === 'task' ? h('button', { class: 'grow linklike', onclick: () => taskForm(i.x) }, i.nome) : h('span', { class: 'grow' }, i.nome),
+    h('button', { class: 'grow linklike', onclick: () => (i.kind === 'task' ? taskForm(i.x) : habitForm(i.x)) }, i.nome),
     timeLabel(i) ? h('span', { class: 'time' }, timeLabel(i)) : null,
   ));
 

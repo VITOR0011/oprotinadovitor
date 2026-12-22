@@ -1,0 +1,38 @@
+// Plano do dia: hábitos e tarefas na mesma lista, com ordem editável por dia.
+import * as store from './store.js';
+import { toMin, ymd, parseYmd, addDays } from './util.js';
+import { habitsOn, isDone } from './stats.js';
+
+const orderId = (day) => 'dayorder:' + day;
+
+export function dayPlan(day) {
+  const items = [
+    ...habitsOn(day).map((x) => ({ kind: 'habit', x, id: x.id, nome: x.nome, cat: x.cat, hora: x.hora, fim: x.fim, base: Number(x.ordem ?? 9999), done: isDone(x.id, day) })),
+    ...store.list('task').filter((t) => t.prazo === day).map((t) => ({ kind: 'task', x: t, id: t.id, nome: t.titulo, cat: t.cat, hora: t.hora, fim: t.fim, base: 10000 + Number(t.ordemDia ?? t.ordem ?? 9999), done: !!t.done })),
+  ];
+  // Ordem automática: sem horário primeiro, depois por horário.
+  items.sort((a, b) => {
+    const am = toMin(a.hora), bm = toMin(b.hora);
+    if (am == null && bm == null) return a.base - b.base || a.nome.localeCompare(b.nome, 'pt-BR');
+    if (am == null) return -1;
+    if (bm == null) return 1;
+    return am - bm || a.base - b.base;
+  });
+  const custom = store.get(orderId(day))?.ids;
+  if (!Array.isArray(custom) || !custom.length) return { items, custom: false };
+  const pos = new Map(custom.map((id, i) => [id, i]));
+  const known = items.filter((i) => pos.has(i.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id));
+  const fresh = items.filter((i) => !pos.has(i.id));
+  return { items: [...known, ...fresh], custom: true };
+}
+
+export function saveDayOrder(day, ids) {
+  store.save('dayorder', { ids }, orderId(day));
+  // Limpa ordens de dias antigos para não acumular registros.
+  const limit = ymd(addDays(new Date(), -14));
+  store.list('dayorder').forEach((r) => { if (r.id.slice(9) < limit) store.remove(r.id); });
+}
+
+export function resetDayOrder(day) {
+  if (store.get(orderId(day))) store.remove(orderId(day));
+}
