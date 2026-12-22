@@ -51,18 +51,36 @@ function reminders(now = new Date()) {
 
   for (const scheduledDate of [date, tomorrow]) {
     habitsOn(scheduledDate)
-      .filter((x) => !isDone(x.id, scheduledDate) && x.hora && x.notificar !== false)
+      .filter((x) => !Array.isArray(x.lembretes) && !isDone(x.id, scheduledDate) && x.hora && x.notificar !== false)
       .forEach((x) => add(x.id, x.nome, x.hora, '/#/hoje', x.fim ? 'Duração prevista até ' + x.fim + '.' : 'Hábito previsto para agora.', x, scheduledDate));
     store.list('task')
-      .filter((x) => x.prazo === scheduledDate && !x.done && x.hora && x.notificar !== false)
+      .filter((x) => !Array.isArray(x.lembretes) && x.prazo === scheduledDate && !x.done && x.hora && x.notificar !== false)
       .forEach((x) => add(x.id, x.titulo, x.hora, '/#/hoje', x.fim ? 'Duração prevista até ' + x.fim + '.' : 'Tarefa agendada para agora.', x, scheduledDate));
   }
 
   for (const scheduledDate of [date, tomorrow]) {
-    store.list('evento').filter((x) => x.data === scheduledDate && x.hora && x.notificar !== false).forEach((x) =>
+    store.list('evento').filter((x) => !Array.isArray(x.lembretes) && x.data === scheduledDate && x.hora && x.notificar !== false).forEach((x) =>
       add(x.id, x.titulo, x.hora, '/#/calendario', 'Compromisso agendado para agora.', x, scheduledDate),
     );
   }
+  // Vários lembretes por item (hora, tipo e cronograma), como no HabitNow.
+  const multi = (x, occ, title, url, fallback) => (x.lembretes || []).forEach((r, i) => {
+    if (!r || r.tipo === 'off' || !/^\d{2}:\d{2}$/.test(r.hora || '')) return;
+    const antes = r.modo === 'antes' ? Math.max(1, Math.min(30, Number(r.antes) || 1)) : 0;
+    const occDay = new Date(occ + 'T12:00:00');
+    if (r.modo === 'dias' && !(r.dias || []).includes(dow(occDay))) return;
+    if (ymd(new Date(occDay.getTime() - antes * 86400000)) !== date) return;
+    const [hh, mm] = r.hora.split(':').map(Number);
+    if (hh * 60 + mm !== minute) return;
+    items.push({ id: occ + ':' + x.id + ':' + i + ':' + r.hora, title, body: antes ? 'Em ' + antes + (antes === 1 ? ' dia.' : ' dias.') : fallback, url, alarm: r.tipo === 'alarme' });
+  });
+  for (let n = 0; n < 31; n++) {
+    const occ = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n));
+    habitsOn(occ).filter((x) => Array.isArray(x.lembretes) && !isDone(x.id, occ)).forEach((x) => multi(x, occ, x.nome, '/#/hoje', 'Hábito previsto para agora.'));
+    store.list('task').filter((x) => Array.isArray(x.lembretes) && x.prazo === occ && !x.done).forEach((x) => multi(x, occ, x.titulo, '/#/hoje', 'Tarefa agendada para agora.'));
+    store.list('evento').filter((x) => Array.isArray(x.lembretes) && x.data === occ).forEach((x) => multi(x, occ, x.titulo, '/#/calendario', 'Compromisso agendado para agora.'));
+  }
+
   const weekday = dow(now);
   store.list('bloco').filter((x) => (x.days || []).includes(weekday) && x.inicio).forEach((x) =>
     add(x.id, x.nome, x.inicio, '/#/semana', 'Bloco da sua rotina semanal.'),

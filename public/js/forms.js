@@ -4,6 +4,15 @@ import { form, toast } from './ui.js';
 import { catOptions, TEMAS, TIPOS_ERRO } from './cats.js';
 import { ymd, fmtTime } from './util.js';
 
+// Converte os campos antigos (notificar, alertaMinutos, alarme) em uma lista de lembretes.
+const remList = (item) => {
+  if (Array.isArray(item.lembretes)) return item.lembretes;
+  if (!item.hora || item.notificar === false) return [];
+  const [h, m] = item.hora.split(':').map(Number);
+  const t = Math.max(0, h * 60 + m - (Number(item.alertaMinutos) || 0));
+  return [{ hora: `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`, tipo: item.alarme ? 'alarme' : 'notif', modo: 'sempre', dias: [], antes: 1 }];
+};
+
 const edit = (type, item, fields, extra = {}) => {
   const isNew = !item?.id;
   return form({
@@ -51,9 +60,7 @@ export function goalForm(item) {
 export function taskForm(item, defaults = {}) {
   const current = item ? {
     ...item,
-    notificar: item.notificar !== false,
-    alarme: !!item.alarme,
-    alertaMinutos: String(item.alertaMinutos ?? 0),
+    lembretes: remList(item),
   } : null;
   const validate = (v) => {
     if (v.fim && !v.hora) {
@@ -75,13 +82,11 @@ export function taskForm(item, defaults = {}) {
       { name: 'prazo', label: 'Dia', type: 'date' },
       { name: 'hora', label: 'Horário de início (opcional)', type: 'time' },
       { name: 'fim', label: 'Horário de término (opcional)', type: 'time' },
-      { name: 'notificar', label: 'Enviar notificação no horário', type: 'check', hint: 'O aparelho precisa estar inscrito nas notificações do Rotinas.' },
-      { name: 'alertaMinutos', label: 'Avisar com antecedência', type: 'select', options: [['0', 'No horário'], ['5', '5 minutos antes'], ['10', '10 minutos antes'], ['15', '15 minutos antes'], ['30', '30 minutos antes']] },
-      { name: 'alarme', label: 'Usar modo alarme', type: 'check', hint: 'Mantém a notificação destacada e solicita vibração mais longa, conforme o suporte do aparelho.' },
+      { name: 'lembretes', label: 'Lembretes', type: 'lembretes' },
     ],
     {
       title: item ? 'Editar tarefa' : 'Nova tarefa',
-      defaults: { cat: 'obmep', notificar: true, alarme: false, alertaMinutos: '0', ...defaults },
+      defaults: { cat: 'obmep', lembretes: [], ...defaults },
       keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '', ordem: it?.ordem, ordemDia: it?.ordemDia }),
       validate,
     },
@@ -90,9 +95,7 @@ export function taskForm(item, defaults = {}) {
 export function habitForm(item) {
   const current = item ? {
     ...item,
-    notificar: item.notificar !== false,
-    alarme: !!item.alarme,
-    alertaMinutos: String(item.alertaMinutos ?? 0),
+    lembretes: remList(item),
   } : null;
   const validate = (v) => {
     if (v.fim && !v.hora) {
@@ -114,13 +117,11 @@ export function habitForm(item) {
       { name: 'hora', label: 'Horário de início (opcional)', type: 'time' },
       { name: 'fim', label: 'Horário de término (opcional)', type: 'time' },
       { name: 'days', label: 'Dias da semana', type: 'days' },
-      { name: 'notificar', label: 'Enviar notificação no horário', type: 'check', hint: 'O aparelho precisa estar inscrito nas notificações do Rotinas.' },
-      { name: 'alertaMinutos', label: 'Avisar com antecedência', type: 'select', options: [['0', 'No horário'], ['5', '5 minutos antes'], ['10', '10 minutos antes'], ['15', '15 minutos antes'], ['30', '30 minutos antes']] },
-      { name: 'alarme', label: 'Usar modo alarme', type: 'check', hint: 'Mantém a notificação destacada e solicita vibração mais longa, conforme o suporte do aparelho.' },
+      { name: 'lembretes', label: 'Lembretes', type: 'lembretes' },
     ],
     {
       title: item ? 'Editar hábito' : 'Novo hábito',
-      defaults: { cat: 'pessoal', notificar: true, alarme: false, alertaMinutos: '0' },
+      defaults: { cat: 'pessoal', lembretes: [] },
       keep: (it) => ({ ordem: it?.ordem }),
       validate,
       onDelete: (it) => { store.list('log').filter((log) => log.habitId === it.id).forEach((log) => store.remove(log.id)); store.remove(it.id); },
@@ -142,14 +143,11 @@ export function blocoForm(item, defaults = {}) {
   );
 }
 
-const ALERT_OPTS = [['0', 'No horário'], ['5', '5 minutos antes'], ['10', '10 minutos antes'], ['15', '15 minutos antes'], ['30', '30 minutos antes'], ['60', '1 hora antes']];
 
 export function eventoForm(item, defaults = {}, { lembrete = false } = {}) {
   const current = item ? {
     ...item,
-    notificar: item.notificar !== false,
-    alarme: !!item.alarme,
-    alertaMinutos: String(item.alertaMinutos ?? 0),
+    lembretes: remList(item),
   } : null;
   const nome = lembrete ? 'Lembrete' : 'Evento';
   return edit(
@@ -160,15 +158,17 @@ export function eventoForm(item, defaults = {}, { lembrete = false } = {}) {
       { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
       { name: 'data', label: 'Data', type: 'date', required: true },
       { name: 'hora', label: lembrete ? 'Horário' : 'Horário (opcional)', type: 'time', required: lembrete },
-      { name: 'notificar', label: 'Notificar no horário', type: 'check' },
-      { name: 'alertaMinutos', label: 'Avisar com antecedência', type: 'select', options: ALERT_OPTS },
-      { name: 'alarme', label: 'Modo alarme (notificação insistente)', type: 'check' },
+      { name: 'lembretes', label: 'Lembretes', type: 'lembretes' },
     ],
-    { title: item ? 'Editar ' + nome.toLowerCase() : 'Novo ' + nome.toLowerCase(), defaults: { cat: 'pessoal', data: ymd(), notificar: true, alarme: false, alertaMinutos: '0', ...defaults } },
+    { title: item ? 'Editar ' + nome.toLowerCase() : 'Novo ' + nome.toLowerCase(), defaults: { cat: 'pessoal', data: ymd(), lembretes: [], ...defaults } },
   );
 }
 
-export const lembreteForm = (item, defaults = {}) => eventoForm(item, { alarme: true, ...defaults }, { lembrete: true });
+export const lembreteForm = (item, defaults = {}) => {
+  const n = new Date();
+  const hora = `${String(n.getHours()).padStart(2, '0')}:${String(Math.ceil(n.getMinutes() / 5) * 5 % 60).padStart(2, '0')}`;
+  return eventoForm(item, { lembretes: [{ hora, tipo: 'alarme', modo: 'sempre', dias: [], antes: 1 }], ...defaults }, { lembrete: true });
+};
 
 export const ESTUDO = [
   ['nao', 'Não comecei'],

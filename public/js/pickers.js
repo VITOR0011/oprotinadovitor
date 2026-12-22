@@ -116,3 +116,68 @@ export function pickerField(type, { value = '', label = '', required = false, on
   paint();
   return btn;
 }
+
+// ---------- Lembretes de um item (vários, com hora, tipo e cronograma) ----------
+const TIPOS = [['off', 'Não ative'], ['notif', 'Notificação'], ['alarme', 'Alarme']];
+const MODOS = [['sempre', 'Sempre ativo'], ['dias', 'Alguns dias da semana'], ['antes', 'Dias antes']];
+
+function openReminder(current, onOk) {
+  const r = { hora: '', tipo: 'notif', modo: 'sempre', dias: [], antes: 1, ...(current || {}) };
+  if (!r.hora) {
+    const n = new Date();
+    r.hora = `${pad(n.getHours())}:${pad(Math.ceil(n.getMinutes() / 5) * 5 % 60)}`;
+  }
+  const time = pickerField('time', { value: r.hora, label: 'Hora do lembrete', required: true, onChange: (v) => (r.hora = v) });
+  const tipoBox = h('div', { class: 'seg', role: 'group', 'aria-label': 'Tipo de lembrete' });
+  const modoBox = h('div', { class: 'rem-modes' });
+  const extra = h('div', { class: 'rem-extra' });
+  const paint = () => {
+    tipoBox.replaceChildren(...TIPOS.map(([v, t]) => h('button', { type: 'button', class: r.tipo === v ? 'on' : '', onclick: () => { r.tipo = v; paint(); } }, t)));
+    modoBox.replaceChildren(...MODOS.map(([v, t]) => h('label', { class: 'rem-radio' },
+      h('input', { type: 'radio', name: 'rem-modo', checked: r.modo === v, onchange: () => { r.modo = v; paint(); } }), h('span', {}, t))));
+    if (r.modo === 'dias') {
+      extra.replaceChildren(h('div', { class: 'days' }, DIAS.map((d, i) => h('label', { class: 'day-pick' },
+        h('input', { type: 'checkbox', checked: r.dias.includes(i), onchange: (e) => { r.dias = e.target.checked ? [...new Set([...r.dias, i])] : r.dias.filter((x) => x !== i); } }), h('span', {}, d)))));
+    } else if (r.modo === 'antes') {
+      extra.replaceChildren(h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Quantos dias antes'),
+        h('input', { type: 'number', min: 1, max: 30, value: r.antes, onchange: (e) => { r.antes = Math.max(1, Math.min(30, Number(e.target.value) || 1)); e.target.value = r.antes; } })));
+    } else extra.replaceChildren();
+  };
+  paint();
+  const dlg = sheet('Novo lembrete',
+    h('div', { class: 'rem-form' },
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Hora do lembrete'), time),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Tipo de lembrete'), tipoBox),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Cronograma'), modoBox, extra),
+    ),
+    h('div', { class: 'actions' },
+      h('span', { class: 'grow' }),
+      h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'Cancelar'),
+      h('button', { type: 'button', class: 'btn primary', onclick: () => {
+        if (!r.hora) return;
+        if (r.modo === 'dias' && !r.dias.length) r.dias = [0, 1, 2, 3, 4, 5, 6];
+        onOk({ hora: r.hora, tipo: r.tipo, modo: r.modo, dias: r.dias, antes: r.antes });
+        dlg.close();
+      } }, 'Confirmar'),
+    ));
+}
+
+export function remindersField(initial) {
+  let list = (Array.isArray(initial) ? initial : []).map((r) => ({ ...r }));
+  const box = h('div', { class: 'rem-field' });
+  const tipoText = (r) => (r.tipo === 'alarme' ? 'Alarme' : r.tipo === 'off' ? 'Desativado' : 'Notificação');
+  const modoText = (r) => (r.modo === 'dias' ? (r.dias || []).map((i) => DIAS[i]).join(', ') : r.modo === 'antes' ? `${r.antes} ${r.antes === 1 ? 'dia' : 'dias'} antes` : 'Sempre ativo');
+  const paint = () => {
+    list.sort((a, b) => a.hora.localeCompare(b.hora));
+    box.replaceChildren(
+      ...list.map((r, i) => h('div', { class: 'rem-row' },
+        h('button', { type: 'button', class: 'rem-main', onclick: () => openReminder(r, (n) => { list[i] = n; paint(); }) },
+          h('strong', {}, r.hora), h('span', {}, `${tipoText(r)} · ${modoText(r)}`)),
+        h('button', { type: 'button', class: 'btn', 'aria-label': 'Remover lembrete', onclick: () => { list.splice(i, 1); paint(); } }, '×'))),
+      h('button', { type: 'button', class: 'btn', onclick: () => openReminder(null, (n) => { list.push(n); paint(); }) }, '+ Novo lembrete'),
+    );
+  };
+  Object.defineProperty(box, 'value', { get: () => list.map((r) => ({ ...r })) });
+  paint();
+  return box;
+}

@@ -1,7 +1,7 @@
 // Peças de interface. Tudo é montado com createElement (nunca innerHTML),
 // então texto digitado pelo usuário nunca vira código.
 import { catById } from './cats.js';
-import { pickerField } from './pickers.js';
+import { pickerField, remindersField } from './pickers.js';
 import { DIAS } from './util.js';
 
 export function h(tag, props = {}, ...kids) {
@@ -356,6 +356,8 @@ export function form({ title, fields, values = {}, submit = 'Salvar', onSubmit, 
       input = h('div', { class: 'days' }, boxes);
     } else if (f.type === 'check') {
       input = h('input', { type: 'checkbox', checked: !!v });
+    } else if (f.type === 'lembretes') {
+      input = remindersField(v);
     } else if (f.type === 'date' || f.type === 'time') {
       input = pickerField(f.type, { value: v ?? '', label: f.label, required: !!f.required });
     } else {
@@ -372,7 +374,7 @@ export function form({ title, fields, values = {}, submit = 'Salvar', onSubmit, 
     }
     inputs[f.name] = input;
     return h(
-      'label',
+      f.type === 'lembretes' ? 'div' : 'label',
       { class: 'field' + (f.type === 'check' ? ' field-check' : '') },
       h('span', { class: 'field-label' }, f.label),
       input,
@@ -385,6 +387,7 @@ export function form({ title, fields, values = {}, submit = 'Salvar', onSubmit, 
     for (const f of fields) {
       const el = inputs[f.name];
       if (f.type === 'days') out[f.name] = [...el.querySelectorAll('input:checked')].map((i) => Number(i.value));
+      else if (f.type === 'lembretes') out[f.name] = el.value;
       else if (f.type === 'check') out[f.name] = el.checked;
       else if (f.type === 'number') out[f.name] = el.value === '' ? null : Number(el.value);
       else out[f.name] = el.value.trim();

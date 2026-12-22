@@ -4977,3 +4977,98 @@ main > .home-panel {
 .info-note[hidden] {
   display: none;
 }
+
+/* Lembretes de um item */
+.rem-field {
+  display: grid;
+  gap: 8px;
+}
+.rem-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.rem-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rem-main strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.rem-main span {
+  color: var(--ink-2);
+  font-size: 0.82rem;
+}
+.rem-form {
+  display: grid;
+  gap: 14px;
+}
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.seg button {
+  min-height: 42px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+.seg button.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+.rem-modes {
+  display: grid;
+  gap: 4px;
+}
+.rem-radio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  cursor: pointer;
+}
+.rem-extra:empty {
+  display: none;
+}
+
+/* Com mouse, o "i" mostra a nota só de passar por cima */
+@media (hover: hover) {
+  .info:hover .info-note[hidden],
+  .info:focus-within .info-note[hidden] {
+    display: block;
+  }
+}
+.rem-radio {
+  justify-content: flex-start;
+  text-align: left;
+}
+.rem-radio input {
+  flex: none;
+  width: 20px;
+  min-height: 0;
+  height: 20px;
+  margin: 0;
+}
+.rem-radio span {
+  flex: 1;
+}
