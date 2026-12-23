@@ -218,7 +218,7 @@ export function sessionForm(item, defaults = {}) {
       { name: 'data', label: 'Data', type: 'date', required: true },
       { name: 'inicio', label: 'Início', type: 'time', required: true },
       { name: 'fim', label: 'Fim', type: 'time', required: true },
-      { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
+      { name: 'cat', label: 'Tipo', type: 'select', options: catOptions },
       { name: 'label', label: 'O que estudou', placeholder: 'Assunto ou atividade' },
     ],
     values: item ? {

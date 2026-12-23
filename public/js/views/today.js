@@ -263,7 +263,7 @@ export function render(root) {
       )
     : h('div', { class: 'timer-setup' },
         h('div', { class: 'timer-config-grid' },
-          h('label', { class: 'timer-config-field' }, h('span', {}, 'Categoria'), catSel),
+          h('label', { class: 'timer-config-field' }, h('span', {}, 'Tipo'), catSel),
           h('label', { class: 'timer-config-field' }, h('span', {}, 'O que vai estudar?'), labelIn),
           h('label', { class: 'timer-config-field' }, h('span', {}, 'Contagem'), modeSel),
         ),
@@ -280,7 +280,8 @@ export function render(root) {
   const hero = h(
     'section',
     { class: 'hero' },
-    h('h2', { class: 'hero-title' }, 'Horas efetivas de OBMEP e OBM'),
+    h('h2', { class: 'hero-title' }, 'Registrar tempo', info('Escolha o tipo (OBMEP e OBM, espiritual etc.) e use o cronômetro, o temporizador ou "Registrar manualmente". O marcador grande soma só as horas efetivas de OBMEP e OBM; os outros tipos aparecem no Estudo, na tabela por tipo.')),
+    h('p', { class: 'hero-sub' }, 'Horas efetivas de OBMEP e OBM'),
     big,
     h('div', { class: 'ruler-wrap' }, rulerLabels, ruler),
     note,
@@ -347,6 +348,10 @@ export function render(root) {
         ),
       )
     : null;
+  hero.append(
+    h('div', { class: 'hero-manual' }, h('button', { class: 'btn', onclick: () => sessionForm(null, { data: day }) }, 'Registrar manualmente')),
+    sessions.length ? h('details', { class: 'hero-sessions' }, h('summary', {}, `Sessões do dia (${sessions.length})`), sessionList) : null,
+  );
 
   // ---------- plano do dia: hábitos e tarefas numa lista só, com ordem editável ----------
   const timeLabel = (x) => (x.hora ? (x.fim ? x.hora + '–' + x.fim : x.hora) : x.fim ? 'até ' + x.fim : '');
@@ -452,10 +457,6 @@ export function render(root) {
       ),
     ),
     hero,
-    h('section', { class: 'block' },
-      h('div', { class: 'block-head' }, h('h2', {}, 'Tempo de estudo e rotina', info('Registre aqui o tempo de cada tipo (OBMEP e OBM, espiritual etc.). O cronômetro e o temporizador acima também salvam sessões neste dia.')), h('button', { class: 'btn small', onclick: () => sessionForm(null, { data: day }) }, 'Registrar tempo')),
-      sessionList || h('p', { class: 'muted' }, 'Nenhum tempo registrado neste dia.'),
-    ),
     h('div', { class: 'cols' }, sheet, h('div', { class: 'stack' }, agenda)),
     rules,
     ),
