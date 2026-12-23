@@ -1,3 +1,4 @@
+// Sincroniza a configuração do servidor ntfy com a validação da interface.
 // API do painel: login por senha única, sessão em cookie e sincronização de registros no D1.
 // Os arquivos do site (pasta public) são servidos pelo próprio Worker.
 
