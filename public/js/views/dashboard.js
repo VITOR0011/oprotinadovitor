@@ -7,6 +7,32 @@ import { dayPlan } from '../plan.js';
 
 const timeLabel = (x) => (x.hora ? (x.fim ? x.hora + '–' + x.fim : x.hora) : '');
 
+function openOverdue() {
+  const dlg = h('dialog', { class: 'sheet overdue-dialog' });
+  const paint = () => {
+    const today = ymd();
+    const list = store.list('task').filter((t) => !t.done && t.prazo && t.prazo < today).sort((a, b) => a.prazo.localeCompare(b.prazo));
+    if (!list.length) return dlg.close();
+    dlg.replaceChildren(h('div', { class: 'day-sheet' },
+      h('h2', {}, `${list.length} tarefa${list.length > 1 ? 's' : ''} atrasada${list.length > 1 ? 's' : ''}`),
+      h('ul', { class: 'overdue-list' }, list.map((t) => h('li', {},
+        h('div', { class: 'grow' }, h('strong', {}, t.titulo), h('small', { class: 'muted' }, ` era para ${fmtDate(t.prazo)}${t.hora ? ' às ' + t.hora : ''}`)),
+        h('div', { class: 'overdue-actions' },
+          h('button', { class: 'btn small primary', onclick: () => { store.patch(t.id, { done: true }); paint(); } }, 'Concluir'),
+          h('button', { class: 'btn small', onclick: () => { store.patch(t.id, { prazo: ymd() }); paint(); } }, 'Para hoje'),
+          h('button', { class: 'btn small', onclick: () => { dlg.close(); taskForm(t); } }, 'Editar'),
+          h('button', { class: 'btn small danger', onclick: () => { if (confirm('Apagar "' + t.titulo + '"?')) { store.remove(t.id); paint(); } } }, 'Apagar'),
+        )))),
+      h('div', { class: 'actions' }, h('span', { class: 'grow' }), h('button', { class: 'btn', onclick: () => dlg.close() }, 'Fechar')),
+    ));
+  };
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  document.body.append(dlg);
+  paint();
+  if (dlg.isConnected && !dlg.open) dlg.showModal();
+}
+
 export function render(root) {
   const today = ymd();
   const S = settings();
@@ -62,7 +88,7 @@ export function render(root) {
     ),
     overdue.length ? h('section', { class: 'overview-alert' },
       h('div', {}, h('strong', {}, `${overdue.length} tarefa${overdue.length > 1 ? 's' : ''} atrasada${overdue.length > 1 ? 's' : ''}`), h('p', { class: 'muted' }, 'Conclua, mude a data ou apague.')),
-      h('a', { class: 'btn small', href: '#/hoje' }, 'Resolver'),
+      h('button', { class: 'btn small', onclick: () => openOverdue() }, 'Resolver'),
     ) : null,
     h('div', { class: 'home-grid' },
       h('section', { class: 'home-panel' },

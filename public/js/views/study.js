@@ -42,8 +42,8 @@ export function render(root) {
     { class: 'columns', role: 'img', vars: { '--meta': `${(S.meta / scale) * 100}%` }, 'aria-label': `Horas efetivas por dia: ${perDay.map((m, i) => `${DIAS[i]} ${fmtH(m)}`).join(', ')}` },
     perDay.map((m, i) =>
       h(
-        'div',
-        { class: 'col' + (ymd(days[i]) === ymd() ? ' today' : '') },
+        'a',
+        { class: 'col' + (ymd(days[i]) === ymd() ? ' today' : ''), href: '#/hoje?data=' + ymd(days[i]), title: 'Abrir a folha do dia', 'aria-label': `Abrir a folha de ${DIAS[i]}, ${fmtDate(ymd(days[i]))}` },
         h('div', { class: 'col-bar' }, h('div', { class: 'col-fill' + (m / 60 > S.teto ? ' over' : m / 60 >= S.meta ? ' done' : ''), vars: { '--h': `${Math.min(100, (m / 60 / scale) * 100)}%` } })),
         h('b', {}, DIAS[i]),
         h('small', {}, m ? fmtH(m) : '–'),
@@ -53,13 +53,22 @@ export function render(root) {
 
   const byCat = CATS.map((c) => [c, sum(sessions.filter((s) => s.cat === c.id && days.some((d) => ymd(d) === s.date)).map((s) => s.min))]).filter(([, m]) => m > 0);
 
+  // tempo por tipo (categoria) em cada dia da semana
+  const perCat = CATS.map((c) => [c, days.map((d) => sum(sessions.filter((s) => s.cat === c.id && s.date === ymd(d)).map((s) => s.min)))]).filter(([, row]) => sum(row) > 0);
+  const timeTable = perCat.length
+    ? h('div', { class: 'time-table-wrap' }, h('table', { class: 'time-table' },
+        h('thead', {}, h('tr', {}, h('th', {}, 'Tipo'), days.map((d, i) => h('th', {}, h('a', { href: '#/hoje?data=' + ymd(d), title: 'Abrir a folha do dia' }, DIAS[i]))), h('th', {}, 'Total'))),
+        h('tbody', {}, perCat.map(([c, row]) => h('tr', {}, h('th', { scope: 'row' }, chip(c.id)), row.map((m) => h('td', {}, m ? fmtH(m) : '–')), h('td', {}, h('strong', {}, fmtH(sum(row)))))))))
+    : null;
+
   const weekBlock = h(
     'section',
     { class: 'block' },
     h('div', { class: 'block-head' }, h('h2', {}, 'Horas da semana'), h('span', { class: 'muted' }, `${fmtDate(ymd(days[0]))} a ${fmtDate(ymd(days[6]))}`)),
-    h('p', { class: 'lead' }, `${fmtH(weekTotal)} de ${fmtH(weekMeta)} na OBMEP e OBM. `, info(`A meta semanal conta 6 dias: domingo é livre. A linha tracejada marca a meta de ${S.meta}h por dia.`)),
+    h('p', { class: 'lead' }, `${fmtH(weekTotal)} de ${fmtH(weekMeta)} na OBMEP e OBM. Toque em um dia para abrir a folha dele. `, info(`A meta semanal conta 6 dias: domingo é livre. A linha tracejada marca a meta de ${S.meta}h por dia.`)),
     bars,
-        byCat.length ? h('div', { class: 'chips' }, byCat.map(([c, m]) => h('span', { class: 'chip-line' }, chip(c.id), ` ${fmtH(m)}`))) : h('p', { class: 'muted' }, 'Nenhuma sessão cronometrada nesta semana. Use o cronômetro na tela Hoje.'),
+    timeTable,
+    byCat.length ? null : h('p', { class: 'muted' }, 'Nenhuma sessão cronometrada nesta semana.'),
   );
 
   // ---------- caderno de erros ----------

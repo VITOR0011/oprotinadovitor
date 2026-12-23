@@ -29,4 +29,5 @@ export async function logout() {
     /* sem internet: o cookie expira sozinho */
   }
   localStorage.removeItem('hadSession');
+  localStorage.removeItem('rotinas:ui-state');
 }

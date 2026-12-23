@@ -2,6 +2,7 @@ import * as store from './store.js';
 import * as auth from './auth.js';
 import { h, mount } from './ui.js';
 import { seedIfNeeded } from './seed.js';
+import { capture, enter, startDrafts } from './drafts.js';
 import { fmtTime, ymd } from './util.js';
 import * as today from './views/today.js';
 import * as dashboard from './views/dashboard.js';
@@ -200,6 +201,8 @@ function paintStatus() {
   statusEl.dataset.state = store.sync.status;
 }
 
+startDrafts(() => main);
+
 store.subscribe(() => {
   if (!main) return;
   if (editing()) pending = true;
@@ -222,8 +225,10 @@ function currentRoute() {
 
 function rerender() {
   if (!main) return;
+  capture(main);
   dispose?.();
   dispose = currentRoute()[2].render(main) || null;
+  enter(main, location.hash.split('#/')[1] || 'inicio');
 }
 
 function show(navigated) {
@@ -242,8 +247,6 @@ function show(navigated) {
   rerender();
   if (navigated && routeId !== id) {
     routeId = id;
-    main.scrollTo?.(0, 0);
-    window.scrollTo(0, 0);
     main.focus({ preventScroll: true });
     main.classList.add('entering');
     setTimeout(() => main?.classList.remove('entering'), 900);

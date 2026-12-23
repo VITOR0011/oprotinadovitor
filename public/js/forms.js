@@ -209,9 +209,10 @@ export function erroForm(item) {
 }
 
 
-export function sessionForm(item) {
+export function sessionForm(item, defaults = {}) {
+  const now = Date.now();
   return form({
-    title: 'Editar sessão de estudo',
+    title: item ? 'Editar sessão de estudo' : 'Registrar tempo',
     fields: [
       { name: 'data', label: 'Data', type: 'date', required: true },
       { name: 'inicio', label: 'Início', type: 'time', required: true },
@@ -219,13 +220,13 @@ export function sessionForm(item) {
       { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
       { name: 'label', label: 'O que estudou', placeholder: 'Assunto ou atividade' },
     ],
-    values: {
+    values: item ? {
       data: item.date,
       inicio: fmtTime(item.start),
       fim: fmtTime(item.end),
       cat: item.cat,
       label: item.label || '',
-    },
+    } : { data: defaults.data || ymd(), inicio: '', fim: '', cat: defaults.cat || 'obmep', label: '' },
     onSubmit: (v) => {
       const start = new Date(v.data + 'T' + v.inicio + ':00').getTime();
       const end = new Date(v.data + 'T' + v.fim + ':00').getTime();
@@ -233,8 +234,8 @@ export function sessionForm(item) {
         toast('O horário final precisa ser posterior ao inicial.');
         return false;
       }
-      store.save('session', { ...item, date: v.data, start, end, min: (end - start) / 60000, cat: v.cat, label: v.label }, item.id);
+      store.save('session', { ...(item || {}), date: v.data, start, end, min: (end - start) / 60000, cat: v.cat, label: v.label }, item?.id);
     },
-    onDelete: () => store.remove(item.id),
+    onDelete: item ? () => store.remove(item.id) : undefined,
   });
 }
