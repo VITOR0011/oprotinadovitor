@@ -100,12 +100,17 @@ export function render(root) {
 
   const ntfyCfg = store.get('settings:ntfy') || {};
   const ntfyTopic = h('input', { type: 'text', value: ntfyCfg.topic || '', placeholder: 'ex.: rotinas-vitor-x7k2p9', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, 'aria-label': 'Tópico do ntfy' });
+  const ntfyServer = h('input', { type: 'url', value: ntfyCfg.server || 'https://ntfy.sh', placeholder: 'https://ntfy.sh', autocomplete: 'url', autocapitalize: 'none', spellcheck: false, 'aria-label': 'Servidor ntfy' });
   const ntfyOn = h('input', { type: 'checkbox', checked: !!ntfyCfg.enabled });
   const ntfyTopicValue = () => ntfyTopic.value.trim();
+  const ntfyServerValue = () => ntfyServer.value.trim().replace(/\\/+$/, '');
   const ntfyValid = () => /^[A-Za-z0-9_-]{6,64}$/.test(ntfyTopicValue());
+  const ntfyServerValid = () => /^https:\\/\\/[a-z0-9.-]+(:\\d+)?$/i.test(ntfyServerValue());
+  const saveNtfy = (enabled = ntfyOn.checked) => store.save('settings', { topic: ntfyTopicValue(), enabled, server: ntfyServerValue() }, 'settings:ntfy');
   const ntfy = h('section', { class: 'settings-panel' },
-    h('h2', {}, 'Celular (Android) com ntfy', info('Instale o app gratuito "ntfy" (Play Store ou F-Droid), toque em + e assine o mesmo tópico escrito aqui. O Rotinas envia cada lembrete para esse tópico, mesmo com o navegador fechado. Em "Modo alarme" a prioridade é máxima. Para tocar como alarme, no app ntfy ative a opção de ignorar Não perturbe para essa prioridade. Quem souber o tópico pode ler seus lembretes: use um nome longo e difícil de adivinhar.')),
+    h('h2', {}, 'Celular (Android) com ntfy', info('Instale o app gratuito ntfy e assine o mesmo tópico. O ntfy.sh público limita a 250 mensagens por visitante por dia; ao atingir esse limite, responde HTTP 429. Se isso ocorrer, aguarde a cota liberar, use um plano com limite maior ou configure aqui seu próprio servidor ntfy.')),
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Tópico'), ntfyTopic),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Servidor ntfy (HTTPS)'), ntfyServer),
     h('label', { class: 'field field-check' }, ntfyOn, h('span', { class: 'field-label' }, 'Enviar lembretes pelo ntfy')),
     h('div', { class: 'head-actions' },
       h('button', { type: 'button', class: 'btn', onclick: () => {
@@ -114,25 +119,30 @@ export function render(root) {
       } }, 'Gerar tópico'),
       h('button', { type: 'button', class: 'btn primary', onclick: () => {
         if (ntfyOn.checked && !ntfyValid()) return msg('Tópico inválido. Use 6 a 64 letras, números, - ou _.');
-        store.save('settings', { topic: ntfyTopicValue(), enabled: ntfyOn.checked, server: '' }, 'settings:ntfy');
+        if (ntfyOn.checked && !ntfyServerValid()) return msg('Servidor inválido. Informe uma URL HTTPS, por exemplo https://ntfy.sh.');
+        saveNtfy();
         msg('Ntfy salvo.');
       } }, 'Salvar'),
       h('button', { type: 'button', class: 'btn', onclick: async () => {
         if (!ntfyOn.checked) return msg('Ative o envio pelo ntfy antes de testar.');
         if (!ntfyValid()) return msg('Escreva um tópico válido primeiro.');
+        if (!ntfyServerValid()) return msg('Servidor inválido. Informe uma URL HTTPS, por exemplo https://ntfy.sh.');
         try {
-          store.save('settings', { topic: ntfyTopicValue(), enabled: true, server: '' }, 'settings:ntfy');
+          saveNtfy(true);
           const synced = await store.syncNow();
           if (synced !== 'ok') return msg('Não foi possível salvar a configuração na nuvem. Verifique a conexão e tente novamente.');
           const r = await fetch('/api/ntfy/test', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'painel' }, body: '{}' });
           const d = await r.json().catch(() => ({}));
-          msg(r.ok ? 'Teste enviado usando a configuração salva. Veja o celular.' : (d.error || 'Falha no teste.') + (d.detail ? ' (' + d.detail + ')' : ''));
+          const detail = String(d.detail || '');
+          if (r.ok) msg('Teste enviado usando a configuração salva. Veja o celular.');
+          else if (d.status === 429 && /daily message quota reached/i.test(detail)) msg('A cota diária do servidor ntfy foi atingida. Aguarde a liberação ou configure outro servidor.');
+          else msg((d.error || 'Falha no teste.') + (detail ? ' (' + detail + ')' : ''));
         } catch { msg('Sem conexão para salvar ou testar o ntfy.'); }
       } }, 'Testar'),
     ),
   );
 
-  const syncStatus = {
+    const syncStatus = {
     ok: 'Tudo sincronizado.',
     syncing: 'Sincronizando…',
     offline: 'Sem internet. Os dados continuam salvos neste aparelho.',
