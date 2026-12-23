@@ -223,7 +223,7 @@ async function sendWebPush(env, subscription, payload, keys) {
 }
 async function ensurePushTables(env) {
   await env.DB.batch([
-    env.DB.prepare('CREATE TABLE IF NOT EXISTS push_subscriptions (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS push_devices (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS reminder_log (reminder_key TEXT PRIMARY KEY, sent_at INTEGER NOT NULL)'),
   ]);
 }
@@ -288,7 +288,7 @@ async function sendNtfy(cfg, item) {
 
 async function sendDueReminders(env) {
   await ensurePushTables(env);
-  const subscriptions = (await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions').all()).results || [];
+  const subscriptions = (await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_devices').all()).results || [];
   const ntfy = await ntfyConfig(env);
   if (!subscriptions.length && !ntfy) return;
   const clock = localClock(new Date());
@@ -404,7 +404,7 @@ async function sendDueReminders(env) {
         }, keys);
         if (!response.ok) {
           if (response.status === 404 || response.status === 410) {
-            await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(sub.endpoint).run();
+            await env.DB.prepare('DELETE FROM push_devices WHERE endpoint = ?1').bind(sub.endpoint).run();
           } else {
             await env.DB.prepare('DELETE FROM reminder_log WHERE reminder_key = ?1').bind(reminderKey).run();
           }
@@ -737,7 +737,7 @@ async function handleApi(request, env, url) {
     if (!endpoint.startsWith('https://') || endpoint.length > 2000 || !p256dh || !auth) return json({ error: 'Dados da inscrição incompletos.' }, 400);
     await ensurePushTables(env);
     const now = Date.now();
-    await env.DB.prepare('INSERT INTO push_subscriptions (endpoint, p256dh, auth, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT(endpoint) DO UPDATE SET p256dh = ?2, auth = ?3, updated_at = ?4').bind(endpoint, p256dh, auth, now).run();
+    await env.DB.prepare('INSERT INTO push_devices (endpoint, p256dh, auth, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT(endpoint) DO UPDATE SET p256dh = ?2, auth = ?3, updated_at = ?4').bind(endpoint, p256dh, auth, now).run();
     return json({ ok: true });
   }
   if (path === '/api/ntfy/test' && isPost) {
@@ -754,12 +754,12 @@ async function handleApi(request, env, url) {
     const endpoint = String(body?.endpoint || '');
     if (!endpoint) return json({ error: 'Aparelho não identificado.' }, 400);
     await ensurePushTables(env);
-    const sub = await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE endpoint = ?1').bind(endpoint).first();
+    const sub = await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_devices WHERE endpoint = ?1').bind(endpoint).first();
     if (!sub) return json({ error: 'Este aparelho ainda não está inscrito.' }, 404);
     const keys = await vapidKeys(env);
     const response = await sendWebPush(env, sub, { title: 'Rotinas', body: 'As notificações estão funcionando neste aparelho.', url: '/#/ajustes' }, keys);
     if (!response.ok) {
-      if (response.status === 404 || response.status === 410) await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(endpoint).run();
+      if (response.status === 404 || response.status === 410) await env.DB.prepare('DELETE FROM push_devices WHERE endpoint = ?1').bind(endpoint).run();
       return json({ error: 'O serviço de notificações recusou o envio.', status: response.status }, 502);
     }
     return json({ ok: true });
@@ -770,7 +770,7 @@ async function handleApi(request, env, url) {
     const endpoint = String(body?.endpoint || '');
     if (endpoint) {
       await ensurePushTables(env);
-      await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(endpoint).run();
+      await env.DB.prepare('DELETE FROM push_devices WHERE endpoint = ?1').bind(endpoint).run();
     }
     return json({ ok: true });
   }
