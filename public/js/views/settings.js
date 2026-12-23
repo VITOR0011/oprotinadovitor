@@ -118,12 +118,16 @@ export function render(root) {
         msg('Ntfy salvo.');
       } }, 'Salvar'),
       h('button', { type: 'button', class: 'btn', onclick: async () => {
+        if (!ntfyOn.checked) return msg('Ative o envio pelo ntfy antes de testar.');
         if (!ntfyValid()) return msg('Escreva um tópico válido primeiro.');
         try {
-          const r = await fetch('/api/ntfy/test', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'painel' }, body: JSON.stringify({ topic: ntfyTopicValue() }) });
+          store.save('settings', { topic: ntfyTopicValue(), enabled: true, server: '' }, 'settings:ntfy');
+          const synced = await store.syncNow();
+          if (synced !== 'ok') return msg('Não foi possível salvar a configuração na nuvem. Verifique a conexão e tente novamente.');
+          const r = await fetch('/api/ntfy/test', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'painel' }, body: '{}' });
           const d = await r.json().catch(() => ({}));
-          msg(r.ok ? 'Teste enviado. Veja o celular.' : d.error || 'Falha no teste.');
-        } catch { msg('Sem conexão para testar.'); }
+          msg(r.ok ? 'Teste enviado usando a configuração salva. Veja o celular.' : (d.error || 'Falha no teste.') + (d.detail ? ' (' + d.detail + ')' : ''));
+        } catch { msg('Sem conexão para salvar ou testar o ntfy.'); }
       } }, 'Testar'),
     ),
   );
