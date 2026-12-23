@@ -4,6 +4,7 @@ import * as store from '../store.js';
 import { ymd, parseYmd, pad, addDays, dow, DIAS } from '../util.js';
 import { eventoForm, taskForm } from '../forms.js';
 import { dayPlan } from '../plan.js';
+import { isDone } from '../stats.js';
 
 let cursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
@@ -13,13 +14,13 @@ function openDay(ds, list, root) {
   const dlg = h('dialog', { class: 'sheet day-dialog' });
   const close = () => dlg.close();
   const rows = [
-    ...plan.map((it) => ({ text: it.titulo || it.nome || it.title || it.name || '', sub: it.kind === 'habit' ? 'hábito' : 'tarefa', time: it.hora || it.horario || '', cat: it.cat })),
+    ...plan.map((it) => ({ text: it.titulo || it.nome || it.title || it.name || '', sub: it.kind === 'habit' ? 'hábito' : 'tarefa', time: it.hora || it.horario || '', cat: it.cat, done: it.kind === 'habit' ? isDone(it.id, ds) : !!it.done })),
     ...list.filter((x) => !x.task).map((x) => ({ text: x.text, sub: x.sub || '', time: '', cat: x.cat, edit: x.edit })),
   ];
   dlg.append(h('div', { class: 'day-sheet' },
     h('h2', {}, d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })),
     rows.length
-      ? h('ul', { class: 'day-list' }, rows.map((r) => h('li', { vars: { '--tint': catVar(r.cat) } },
+      ? h('ul', { class: 'day-list' }, rows.map((r) => h('li', { class: r.done ? 'is-done' : '', vars: { '--tint': catVar(r.cat) } },
           r.time ? h('span', { class: 'day-time' }, r.time) : null,
           r.edit ? h('button', { class: 'linklike', onclick: () => { close(); eventoForm(r.edit); } }, r.text) : h('span', {}, r.text),
           r.sub ? h('small', { class: 'muted' }, r.sub) : null)))

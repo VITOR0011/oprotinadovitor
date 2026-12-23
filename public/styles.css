@@ -5276,3 +5276,10 @@ a.col:hover b {
     width: 100%;
   }
 }
+.day-list li.is-done > :not(small) {
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+.day-list li.is-done {
+  opacity: 0.7;
+}
