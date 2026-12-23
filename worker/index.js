@@ -224,7 +224,7 @@ async function sendWebPush(env, subscription, payload, keys) {
 async function ensurePushTables(env) {
   await env.DB.batch([
     env.DB.prepare('CREATE TABLE IF NOT EXISTS push_subscriptions (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)'),
-    env.DB.prepare('CREATE TABLE IF NOT EXISTS push_sent (reminder_key TEXT PRIMARY KEY, sent_at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS reminder_log (reminder_key TEXT PRIMARY KEY, sent_at INTEGER NOT NULL)'),
   ]);
 }
 function localClock(now = new Date()) {
@@ -381,10 +381,10 @@ async function sendDueReminders(env) {
   if (ntfy) {
     for (const item of due) {
       const reminderKey = [item.id, item.scheduledDate, item.time, item.lead, 'ntfy'].join('|');
-      const claim = await env.DB.prepare('INSERT OR IGNORE INTO push_sent (reminder_key, sent_at) VALUES (?1, ?2)').bind(reminderKey, Date.now()).run();
+      const claim = await env.DB.prepare('INSERT OR IGNORE INTO reminder_log (reminder_key, sent_at) VALUES (?1, ?2)').bind(reminderKey, Date.now()).run();
       if (!(claim.meta?.changes > 0)) continue;
       const ok = await sendNtfy(ntfy, item).catch(() => false);
-      if (!ok) await env.DB.prepare('DELETE FROM push_sent WHERE reminder_key = ?1').bind(reminderKey).run();
+      if (!ok) await env.DB.prepare('DELETE FROM reminder_log WHERE reminder_key = ?1').bind(reminderKey).run();
     }
   }
   if (!subscriptions.length) return;
@@ -392,7 +392,7 @@ async function sendDueReminders(env) {
   for (const item of due) {
     for (const sub of subscriptions) {
       const reminderKey = [item.id, item.scheduledDate, item.time, item.lead, sub.endpoint].join('|');
-      const claim = await env.DB.prepare('INSERT OR IGNORE INTO push_sent (reminder_key, sent_at) VALUES (?1, ?2)').bind(reminderKey, Date.now()).run();
+      const claim = await env.DB.prepare('INSERT OR IGNORE INTO reminder_log (reminder_key, sent_at) VALUES (?1, ?2)').bind(reminderKey, Date.now()).run();
       if (!(claim.meta?.changes > 0)) continue;
       try {
         const response = await sendWebPush(env, sub, {
@@ -406,11 +406,11 @@ async function sendDueReminders(env) {
           if (response.status === 404 || response.status === 410) {
             await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(sub.endpoint).run();
           } else {
-            await env.DB.prepare('DELETE FROM push_sent WHERE reminder_key = ?1').bind(reminderKey).run();
+            await env.DB.prepare('DELETE FROM reminder_log WHERE reminder_key = ?1').bind(reminderKey).run();
           }
         }
       } catch (error) {
-        await env.DB.prepare('DELETE FROM push_sent WHERE reminder_key = ?1').bind(reminderKey).run();
+        await env.DB.prepare('DELETE FROM reminder_log WHERE reminder_key = ?1').bind(reminderKey).run();
         console.error('Falha ao enviar notificação push:', error);
       }
     }
