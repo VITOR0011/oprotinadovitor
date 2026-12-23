@@ -11,7 +11,7 @@ function openOverdue() {
   const dlg = h('dialog', { class: 'sheet overdue-dialog' });
   const paint = () => {
     const today = ymd();
-    const list = store.list('task').filter((t) => !t.done && t.prazo && t.prazo < today).sort((a, b) => a.prazo.localeCompare(b.prazo));
+    const list = store.list('task').filter((t) => !t.done && !t.naoFeita && t.prazo && t.prazo < today).sort((a, b) => a.prazo.localeCompare(b.prazo));
     if (!list.length) return dlg.close();
     dlg.replaceChildren(h('div', { class: 'day-sheet' },
       h('h2', {}, `${list.length} tarefa${list.length > 1 ? 's' : ''} atrasada${list.length > 1 ? 's' : ''}`),
@@ -20,6 +20,7 @@ function openOverdue() {
         h('div', { class: 'overdue-actions' },
           h('button', { class: 'btn small primary', onclick: () => { store.patch(t.id, { done: true }); paint(); } }, 'Concluir'),
           h('button', { class: 'btn small', onclick: () => { store.patch(t.id, { prazo: ymd() }); paint(); } }, 'Para hoje'),
+          h('button', { class: 'btn small', title: 'Mantém na data original e deixa de cobrar', onclick: () => { store.patch(t.id, { naoFeita: true }); paint(); } }, 'Não concluída'),
           h('button', { class: 'btn small', onclick: () => { dlg.close(); taskForm(t); } }, 'Editar'),
           h('button', { class: 'btn small danger', onclick: () => { if (confirm('Apagar "' + t.titulo + '"?')) { store.remove(t.id); paint(); } } }, 'Apagar'),
         )))),
@@ -37,7 +38,7 @@ export function render(root) {
   const today = ymd();
   const S = settings();
   const tasks = store.list('task');
-  const overdue = tasks.filter((t) => !t.done && t.prazo && t.prazo < today).sort((a, b) => a.prazo.localeCompare(b.prazo));
+  const overdue = tasks.filter((t) => !t.done && !t.naoFeita && t.prazo && t.prazo < today).sort((a, b) => a.prazo.localeCompare(b.prazo));
   const wd = dow(new Date());
 
   // Mesma lista e mesma ordem da Folha do dia.

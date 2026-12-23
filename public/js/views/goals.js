@@ -33,7 +33,7 @@ function taskRow(task, cat, loose = false) {
     h('span', { class: 'grow task-title' }, task.titulo),
     h('div', { class: 'task-meta' },
       task.prazo ? h('span', {
-        class: !task.done && task.prazo < ymd() ? 'late' : 'time',
+        class: !task.done && !task.naoFeita && task.prazo < ymd() ? 'late' : 'time',
       }, fmtDate(task.prazo)) : null,
       task.hora ? h('span', { class: 'time' }, task.fim ? task.hora + '–' + task.fim : task.hora) : task.fim ? h('span', { class: 'time' }, 'até ' + task.fim) : null,
       loose ? chip(task.cat) : null,

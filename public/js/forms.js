@@ -82,6 +82,7 @@ export function taskForm(item, defaults = {}) {
       { name: 'prazo', label: 'Dia', type: 'date' },
       { name: 'hora', label: 'Horário de início (opcional)', type: 'time' },
       { name: 'fim', label: 'Horário de término (opcional)', type: 'time' },
+      { name: 'naoFeita', label: 'Não concluída (fica na data, sem cobrar)', type: 'check' },
       { name: 'lembretes', label: 'Lembretes', type: 'lembretes' },
     ],
     {
