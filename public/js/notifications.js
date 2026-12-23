@@ -1,6 +1,7 @@
 import * as store from './store.js';
 import { ymd, dow } from './util.js';
-import { habitsOn, isDone } from './stats.js';
+import { habitsOn, isDone, timer as readTimer, timerRemainingMs } from './stats.js';
+import { toast } from './ui.js';
 
 let timer = null;
 let pushPreparation = null;
@@ -144,6 +145,61 @@ async function checkLocal() {
   }
   saveSent(sent);
 }
+
+// ---------- fim do temporizador: som, aviso na tela e notificação ----------
+let audio = null;
+const unlockAudio = () => {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume?.();
+  } catch { /* sem áudio */ }
+};
+['pointerdown', 'keydown', 'touchstart'].forEach((t) => document.addEventListener(t, unlockAudio, { once: false, passive: true }));
+
+export function chime() {
+  unlockAudio();
+  if (!audio) return;
+  const t0 = audio.currentTime;
+  [[880, 0], [1175, 0.24], [1568, 0.48], [1175, 0.9], [1568, 1.14]].forEach(([freq, delay]) => {
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, t0 + delay);
+    gain.gain.exponentialRampToValueAtTime(0.35, t0 + delay + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + delay + 0.4);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t0 + delay);
+    osc.stop(t0 + delay + 0.45);
+  });
+}
+
+async function watchTimer() {
+  const t = readTimer();
+  if (!(t.active && t.running && t.mode === 'countdown')) return;
+  if (timerRemainingMs(t, Date.now()) > 0) return;
+  // encerra e salva a sessão (quem chegar primeiro, aqui ou na Folha do dia, vence)
+  const end = Date.now();
+  store.save('settings', { active: false, running: false }, 'settings:timer');
+  if (t.plannedMs >= 60000) {
+    store.save('session', {
+      date: ymd(new Date(t.startedAt)), start: t.startedAt, end, min: t.plannedMs / 60000,
+      cat: t.cat, label: t.label || '', mode: 'countdown', plannedMinutes: t.plannedMs / 60000,
+    });
+  }
+  chime();
+  toast('Tempo concluído' + (t.label ? ': ' + t.label : '') + '.');
+  try { navigator.vibrate?.([300, 120, 300, 120, 600]); } catch { /* ignora */ }
+  if (!serverPushReady && 'Notification' in window && Notification.permission === 'granted') {
+    const registration = await navigator.serviceWorker?.ready;
+    registration?.showNotification?.('Tempo concluído', {
+      body: t.label ? t.label + ' · ' + Math.round(t.plannedMs / 60000) + ' min' : 'Seu temporizador terminou.',
+      icon: '/icon-192.png', badge: '/icon-192.png', tag: 'timer-done', renotify: true,
+      vibrate: [300, 120, 300, 120, 600], data: { url: '/#/hoje' },
+    });
+  }
+}
+setInterval(() => { watchTimer().catch(() => {}); }, 1000);
 
 export function start() {
   if (timer) return;

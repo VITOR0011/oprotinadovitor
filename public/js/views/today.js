@@ -317,7 +317,6 @@ export function render(root) {
         endInfo.textContent = T.running
           ? `Término previsto às ${fmtTime(now + remaining)}.`
           : `Pausado · restam ${fmtH(remaining / 60000)}.`;
-        if (T.running && remaining <= 0) finishTimer(T.plannedMs, now);
       } else {
         clock.textContent = fmtClock(elapsed);
       }
