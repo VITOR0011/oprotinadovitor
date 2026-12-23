@@ -103,9 +103,18 @@ export function render(root) {
   const ntfyServer = h('input', { type: 'url', value: ntfyCfg.server || 'https://ntfy.sh', placeholder: 'https://ntfy.sh', autocomplete: 'url', autocapitalize: 'none', spellcheck: false, 'aria-label': 'Servidor ntfy' });
   const ntfyOn = h('input', { type: 'checkbox', checked: !!ntfyCfg.enabled });
   const ntfyTopicValue = () => ntfyTopic.value.trim();
-  const ntfyServerValue = () => ntfyServer.value.trim().replace(/\\/+$/, '');
+  const ntfyServerValue = () => {
+    let value = ntfyServer.value.trim();
+    while (value.endsWith('/')) value = value.slice(0, -1);
+    return value;
+  };
   const ntfyValid = () => /^[A-Za-z0-9_-]{6,64}$/.test(ntfyTopicValue());
-  const ntfyServerValid = () => /^https:\\/\\/[a-z0-9.-]+(:\\d+)?$/i.test(ntfyServerValue());
+  const ntfyServerValid = () => {
+    try {
+      const url = new URL(ntfyServerValue());
+      return url.protocol === 'https:' && !!url.hostname && url.pathname === '/' && !url.search && !url.hash && !url.username && !url.password;
+    } catch { return false; }
+  };
   const saveNtfy = (enabled = ntfyOn.checked) => store.save('settings', { topic: ntfyTopicValue(), enabled, server: ntfyServerValue() }, 'settings:ntfy');
   const ntfy = h('section', { class: 'settings-panel' },
     h('h2', {}, 'Celular (Android) com ntfy', info('Instale o app gratuito ntfy e assine o mesmo tópico. O ntfy.sh público limita a 250 mensagens por visitante por dia; ao atingir esse limite, responde HTTP 429. Se isso ocorrer, aguarde a cota liberar, use um plano com limite maior ou configure aqui seu próprio servidor ntfy.')),
@@ -142,7 +151,7 @@ export function render(root) {
     ),
   );
 
-    const syncStatus = {
+  const syncStatus = {
     ok: 'Tudo sincronizado.',
     syncing: 'Sincronizando…',
     offline: 'Sem internet. Os dados continuam salvos neste aparelho.',
