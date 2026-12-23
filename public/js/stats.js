@@ -5,6 +5,7 @@ import { ymd, parseYmd, addDays, dow, sum } from './util.js';
 export const DEFAULTS = {
   meta: 5,
   teto: 6,
+  contam: ['obmep', 'olimp', 'escola'],
   regras: [],
 };
 
@@ -51,6 +52,9 @@ export function timerRemainingMs(value = timer(), now = Date.now()) {
 // "Horas efetivas" = tempo cronometrado em OBMEP e OBM.
 export const EFETIVA = 'obmep';
 
+// Tipos que contam como estudo de fato (escolhidos em Configurações).
+export const counts = (cat) => (Array.isArray(settings().contam) ? settings().contam : DEFAULTS.contam).includes(cat);
+
 export function sessionMinutes(date, cat = null) {
   return sum(
     store
@@ -65,9 +69,9 @@ export function runningMinutes(now = Date.now()) {
 }
 
 export function effectiveMinutes(date, now = Date.now()) {
-  let total = sessionMinutes(date, EFETIVA);
+  let total = sum(store.list('session').filter((s) => s.date === date && counts(s.cat)).map((s) => s.min));
   const t = timer();
-  if (t.active && t.cat === EFETIVA && ymd(new Date(t.startedAt)) === date) total += runningMinutes(now);
+  if (t.active && counts(t.cat) && ymd(new Date(t.startedAt)) === date) total += runningMinutes(now);
   return total;
 }
 

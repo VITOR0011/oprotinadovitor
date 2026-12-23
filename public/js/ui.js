@@ -460,19 +460,32 @@ export function info(text) {
   const note = h('span', { class: 'info-note', role: 'note', hidden: true }, text);
   const btn = h('button', { type: 'button', class: 'info-btn', 'aria-label': 'Mais informações', 'aria-expanded': 'false' }, 'i');
   const box = h('span', { class: 'info' }, btn, note);
+  // A nota é fixa na tela e fica sempre dentro dela, perto do botão.
+  const place = () => {
+    const r = btn.getBoundingClientRect();
+    const width = Math.min(320, window.innerWidth - 24);
+    note.style.width = width + 'px';
+    note.style.left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12)) + 'px';
+    const below = r.bottom + 8;
+    note.style.top = (below + 120 > window.innerHeight && r.top > 140 ? Math.max(12, r.top - 8 - note.offsetHeight) : below) + 'px';
+  };
+  box.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { note.hidden = false; place(); note.hidden = true; } });
   const close = (e) => {
     if (e && box.contains(e.target)) return;
     note.hidden = true;
     btn.setAttribute('aria-expanded', 'false');
     document.removeEventListener('click', close, true);
+    window.removeEventListener('scroll', close, true);
   };
   btn.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (!note.hidden) return close();
     note.hidden = false;
+    place();
     btn.setAttribute('aria-expanded', 'true');
     document.addEventListener('click', close, true);
+    window.addEventListener('scroll', close, true);
   });
   return box;
 }

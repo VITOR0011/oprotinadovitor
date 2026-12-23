@@ -2,7 +2,8 @@ import { h, mount, toast, info } from '../ui.js';
 import * as store from '../store.js';
 import * as auth from '../auth.js';
 import * as notifications from '../notifications.js';
-import { settings as readSettings } from '../stats.js';
+import { settings as readSettings, counts } from '../stats.js';
+import { CATS } from '../cats.js';
 import { ymd, fmtTime } from '../util.js';
 
 export function render(root) {
@@ -17,16 +18,18 @@ export function render(root) {
     e.preventDefault();
     const data = new FormData(e.target), meta = Number(data.get('meta')), teto = Number(data.get('teto'));
     if (!Number.isFinite(meta) || !Number.isFinite(teto) || meta < 0 || teto < meta || teto > 24) return msg('Confira a meta e o limite de horas.');
-    const clean = { ...readSettings(), meta, teto };
+    const clean = { ...readSettings(), meta, teto, contam: data.getAll('contam') };
     delete clean.tela;
     store.save('settings', clean, 'settings:main');
     msg('Metas de estudo salvas.');
   } },
-    h('h2', {}, 'Metas de estudo', info('Esses valores controlam a régua de horas efetivas na Folha do dia.')),
+    h('h2', {}, 'Metas de estudo', info('Controlam a régua de horas na Folha do dia e as horas da semana. Só os tipos marcados contam como estudo de fato; os demais ficam registrados, mas fora da soma.')),
     h('div', { class: 'inline-fields' },
       num('meta', 'Meta diária (horas)'),
       num('teto', 'Limite máximo (horas)'),
     ),
+    h('fieldset', { class: 'contam-box' }, h('legend', {}, 'Contam como estudo'),
+      CATS.map((c) => h('label', { class: 'contam-opt' }, h('input', { type: 'checkbox', name: 'contam', value: c.id, checked: counts(c.id) }), h('span', {}, c.nome)))),
     h('button', { class: 'btn primary', type: 'submit' }, 'Salvar metas'),
   );
 

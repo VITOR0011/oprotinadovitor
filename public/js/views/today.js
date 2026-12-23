@@ -269,7 +269,7 @@ export function render(root) {
         ),
         windowBox,
         h('div', { class: 'timer-setup-footer' },
-          info('Só o tempo em execução entra na contagem. A régua soma OBMEP e OBM; outras áreas ficam no histórico. Você pode pausar sem perder o acumulado. Com início em outro horário futuro, o temporizador começa sozinho (com o app aberto).'),
+          info('Só o tempo em execução entra na contagem. A régua soma os tipos que contam como estudo; os outros ficam no histórico. Você pode pausar sem perder o acumulado. Com início em outro horário futuro, o temporizador começa sozinho (com o app aberto).'),
           h('button', { class: 'btn primary big', onclick: startTimer }, 'Iniciar estudo'),
         ),
       );
@@ -280,8 +280,7 @@ export function render(root) {
   const hero = h(
     'section',
     { class: 'hero' },
-    h('h2', { class: 'hero-title' }, 'Registrar tempo', info('Escolha o tipo (OBMEP e OBM, espiritual etc.) e use o cronômetro, o temporizador ou "Registrar manualmente". O marcador grande soma só as horas efetivas de OBMEP e OBM; os outros tipos aparecem no Estudo, na tabela por tipo.')),
-    h('p', { class: 'hero-sub' }, 'Horas efetivas de OBMEP e OBM'),
+    h('h2', { class: 'hero-title' }, 'Registrar tempo', info('Escolha o tipo (OBMEP e OBM, espiritual etc.) e use o cronômetro, o temporizador ou "Registrar manualmente". O marcador grande soma só os tipos que contam como estudo (você escolhe em Configurações); todos aparecem no Estudo, na tabela por tipo.')),
     big,
     h('div', { class: 'ruler-wrap' }, rulerLabels, ruler),
     note,
@@ -350,7 +349,7 @@ export function render(root) {
     : null;
   hero.append(
     h('div', { class: 'hero-manual' }, h('button', { class: 'btn', onclick: () => sessionForm(null, { data: day }) }, 'Registrar manualmente')),
-    sessions.length ? h('details', { class: 'hero-sessions' }, h('summary', {}, `Sessões do dia (${sessions.length})`), sessionList) : null,
+    ...(sessions.length ? [h('details', { class: 'hero-sessions' }, h('summary', {}, `Sessões do dia (${sessions.length})`), sessionList)] : []),
   );
 
   // ---------- plano do dia: hábitos e tarefas numa lista só, com ordem editável ----------

@@ -4984,11 +4984,9 @@ main > .home-panel {
   color: var(--ink);
 }
 .info-note {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: -8px;
-  z-index: 30;
-  width: min(320px, 78vw);
+  position: fixed;
+  z-index: 60;
+  width: min(320px, calc(100vw - 24px));
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--ink);
@@ -5164,4 +5162,65 @@ a.col:hover b {
 }
 .overdue-list:focus {
   outline: none;
+}
+
+.contam-box {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.contam-box legend {
+  padding: 0 6px;
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.contam-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+.contam-opt input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+}
+
+/* Botões do cabeçalho alinhados no celular */
+@media (max-width: 820px) {
+  .page-head .head-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+  .page-head .head-actions > * {
+    min-width: 0;
+    text-align: center;
+    justify-content: center;
+  }
+  .page-head .head-actions.day-nav {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .day-nav > :nth-child(-n + 3) {
+    grid-column: span 2;
+  }
+  .day-nav > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .page-head .nav-group {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 820px) {
+  .page-head .nav-group ~ .btn {
+    grid-column: 1 / -1;
+  }
 }

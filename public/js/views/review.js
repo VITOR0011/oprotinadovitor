@@ -2,7 +2,7 @@ import { h, mount, bar, info } from '../ui.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 import { ymd, addDays, weekStart, fmtH, fmtDate, sum } from '../util.js';
-import { settings, weekDays, isDone, habitsOn, EFETIVA } from '../stats.js';
+import { settings, weekDays, isDone, habitsOn, counts } from '../stats.js';
 
 let offset = 0;
 const QUESTIONS = [
@@ -19,7 +19,7 @@ export function render(root) {
   const dates = weekDays(start).map(ymd);
   const today = ymd();
   const sessions = store.list('session').filter((s) => dates.includes(s.date));
-  const perDay = dates.map((date) => sum(sessions.filter((s) => s.date === date && s.cat === EFETIVA).map((s) => s.min)));
+  const perDay = dates.map((date) => sum(sessions.filter((s) => s.date === date && counts(s.cat)).map((s) => s.min)));
   const total = sum(perDay), completedDays = perDay.filter((m) => m / 60 >= S.meta).length;
   let habitDone = 0, habitPlanned = 0;
   dates.filter((date) => date <= today).forEach((date) => habitsOn(date).forEach((habit) => { habitPlanned++; if (isDone(habit.id, date)) habitDone++; }));

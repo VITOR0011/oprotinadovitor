@@ -2,7 +2,7 @@ import { h, mount, bubble, chip, bar, empty, info } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, TEMAS, TIPOS_ERRO } from '../cats.js';
 import { ymd, addDays, weekStart, DIAS, fmtH, fmtDate, sum } from '../util.js';
-import { settings, weekDays, EFETIVA } from '../stats.js';
+import { settings, weekDays, counts } from '../stats.js';
 import { erroForm } from '../forms.js';
 
 let offset = 0;
@@ -34,7 +34,7 @@ export function render(root) {
   const scale = Math.max(8, Math.ceil(S.teto) + 1);
 
   // ---------- horas da semana ----------
-  const perDay = days.map((d) => sum(sessions.filter((s) => s.date === ymd(d) && s.cat === EFETIVA).map((s) => s.min)));
+  const perDay = days.map((d) => sum(sessions.filter((s) => s.date === ymd(d) && counts(s.cat)).map((s) => s.min)));
   const weekTotal = sum(perDay);
   const weekMeta = S.meta * 60 * 6; // domingo é livre de olimpíada
   const bars = h(
@@ -65,7 +65,7 @@ export function render(root) {
     'section',
     { class: 'block' },
     h('div', { class: 'block-head' }, h('h2', {}, 'Horas da semana'), h('span', { class: 'muted' }, `${fmtDate(ymd(days[0]))} a ${fmtDate(ymd(days[6]))}`)),
-    h('p', { class: 'lead' }, `${fmtH(weekTotal)} de ${fmtH(weekMeta)} na OBMEP e OBM. Toque em um dia para abrir a folha dele. `, info(`A meta semanal conta 6 dias: domingo é livre. A linha tracejada marca a meta de ${S.meta}h por dia.`)),
+    h('p', { class: 'lead' }, `${fmtH(weekTotal)} de ${fmtH(weekMeta)} de estudo. Toque em um dia para abrir a folha dele. `, info(`A meta semanal conta 6 dias: domingo é livre. Só os tipos marcados em Configurações contam como estudo. A linha tracejada marca a meta de ${S.meta}h por dia.`)),
     bars,
     timeTable,
     byCat.length ? null : h('p', { class: 'muted' }, 'Nenhuma sessão cronometrada nesta semana.'),
@@ -124,7 +124,7 @@ export function render(root) {
     h(
       'header',
       { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Estudo', info('OBMEP e OBM: horas efetivas e caderno de erros.'))),
+      h('div', {}, h('h1', {}, 'Estudo', info('Horas de estudo da semana por tipo e caderno de erros. Os tipos que contam como estudo são escolhidos em Configurações.'))),
       h('div', { class: 'head-actions' }, h('button', { class: 'btn', onclick: () => ((offset -= 1), render(root)) }, 'Anterior'), offset ? h('button', { class: 'btn', onclick: () => ((offset = 0), render(root)) }, 'Esta semana') : null, h('button', { class: 'btn', onclick: () => ((offset += 1), render(root)) }, 'Próxima')),
     ),
     weekBlock,
