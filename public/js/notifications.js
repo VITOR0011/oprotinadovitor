@@ -66,7 +66,9 @@ function reminders(now = new Date()) {
     );
   }
   // Vários lembretes por item (hora, tipo e cronograma), como no HabitNow.
-  const multi = (x, occ, title, url, fallback) => (x.lembretes || []).forEach((r, i) => {
+  const multi = (x, occ, title, url, fallback) => {
+    if (x.notificar === false) return;
+    (x.lembretes || []).forEach((r, i) => {
     if (!r || r.tipo === 'off' || !/^\d{2}:\d{2}$/.test(r.hora || '')) return;
     const antes = r.modo === 'antes' ? Math.max(1, Math.min(30, Number(r.antes) || 1)) : 0;
     const occDay = new Date(occ + 'T12:00:00');
@@ -75,7 +77,8 @@ function reminders(now = new Date()) {
     const [hh, mm] = r.hora.split(':').map(Number);
     if (hh * 60 + mm !== minute) return;
     items.push({ id: occ + ':' + x.id + ':' + i + ':' + r.hora, title, body: antes ? 'Em ' + antes + (antes === 1 ? ' dia.' : ' dias.') : fallback, url, alarm: r.tipo === 'alarme' });
-  });
+    });
+  };
   for (let n = 0; n < 31; n++) {
     const occ = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n));
     habitsOn(occ).filter((x) => Array.isArray(x.lembretes) && !isDone(x.id, occ)).forEach((x) => multi(x, occ, x.nome, sheetUrl(occ), 'Hábito previsto para agora.'));
