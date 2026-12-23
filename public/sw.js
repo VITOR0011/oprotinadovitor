@@ -65,6 +65,7 @@ self.addEventListener('push', (event) => {
     body: payload.body || 'Você tem um lembrete.',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
+    actions: [{ action: 'open', title: 'Abrir no Rotinas' }],
     tag: payload.tag || undefined,
     renotify: !!payload.alarm,
     requireInteraction: !!payload.alarm,
@@ -75,16 +76,25 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = event.notification.data?.url || '/#/inicio';
+  const rawUrl = event.notification.data?.url || '/#/inicio';
   event.waitUntil((async () => {
-    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of windows) {
-      if ('focus' in client) {
-        await client.focus();
-        if ('navigate' in client) await client.navigate(url);
-        return;
-      }
+    let target;
+    try {
+      target = new URL(rawUrl, self.location.origin);
+      if (target.origin !== self.location.origin) target = new URL('/#/inicio', self.location.origin);
+    } catch {
+      target = new URL('/#/inicio', self.location.origin);
     }
-    if (self.clients.openWindow) await self.clients.openWindow(new URL(url, self.location.origin).href);
+
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const client = windows.find((item) => item.visibilityState === 'visible') || windows[0];
+    if (client) {
+      const navigated = typeof client.navigate === 'function'
+        ? await client.navigate(target.href).catch(() => null)
+        : null;
+      await (navigated || client).focus();
+      return;
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target.href);
   })());
 });

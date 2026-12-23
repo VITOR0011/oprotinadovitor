@@ -29,6 +29,7 @@ function reminders(now = new Date()) {
   const minute = now.getHours() * 60 + now.getMinutes();
   const tomorrow = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
   const items = [];
+  const sheetUrl = (day) => '/#/hoje?data=' + day;
 
   const add = (id, title, time, url, detail = '', options = {}, scheduledDate = date) => {
     if (!/^\d{2}:\d{2}$/.test(time || '')) return;
@@ -53,15 +54,15 @@ function reminders(now = new Date()) {
   for (const scheduledDate of [date, tomorrow]) {
     habitsOn(scheduledDate)
       .filter((x) => !Array.isArray(x.lembretes) && !isDone(x.id, scheduledDate) && x.hora && x.notificar !== false)
-      .forEach((x) => add(x.id, x.nome, x.hora, '/#/hoje', x.fim ? 'Duração prevista até ' + x.fim + '.' : 'Hábito previsto para agora.', x, scheduledDate));
+      .forEach((x) => add(x.id, x.nome, x.hora, sheetUrl(scheduledDate), x.fim ? 'Duração prevista até ' + x.fim + '.' : 'Hábito previsto para agora.', x, scheduledDate));
     store.list('task')
       .filter((x) => !Array.isArray(x.lembretes) && x.prazo === scheduledDate && !x.done && x.hora && x.notificar !== false)
-      .forEach((x) => add(x.id, x.titulo, x.hora, '/#/hoje', x.fim ? 'Duração prevista até ' + x.fim + '.' : 'Tarefa agendada para agora.', x, scheduledDate));
+      .forEach((x) => add(x.id, x.titulo, x.hora, sheetUrl(scheduledDate), x.fim ? 'Duração prevista até ' + x.fim + '.' : 'Tarefa agendada para agora.', x, scheduledDate));
   }
 
   for (const scheduledDate of [date, tomorrow]) {
     store.list('evento').filter((x) => !Array.isArray(x.lembretes) && x.data === scheduledDate && x.hora && x.notificar !== false).forEach((x) =>
-      add(x.id, x.titulo, x.hora, '/#/calendario', 'Compromisso agendado para agora.', x, scheduledDate),
+      add(x.id, x.titulo, x.hora, sheetUrl(scheduledDate), 'Compromisso agendado para agora.', x, scheduledDate),
     );
   }
   // Vários lembretes por item (hora, tipo e cronograma), como no HabitNow.
@@ -77,14 +78,14 @@ function reminders(now = new Date()) {
   });
   for (let n = 0; n < 31; n++) {
     const occ = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n));
-    habitsOn(occ).filter((x) => Array.isArray(x.lembretes) && !isDone(x.id, occ)).forEach((x) => multi(x, occ, x.nome, '/#/hoje', 'Hábito previsto para agora.'));
-    store.list('task').filter((x) => Array.isArray(x.lembretes) && x.prazo === occ && !x.done).forEach((x) => multi(x, occ, x.titulo, '/#/hoje', 'Tarefa agendada para agora.'));
-    store.list('evento').filter((x) => Array.isArray(x.lembretes) && x.data === occ).forEach((x) => multi(x, occ, x.titulo, '/#/calendario', 'Compromisso agendado para agora.'));
+    habitsOn(occ).filter((x) => Array.isArray(x.lembretes) && !isDone(x.id, occ)).forEach((x) => multi(x, occ, x.nome, sheetUrl(occ), 'Hábito previsto para agora.'));
+    store.list('task').filter((x) => Array.isArray(x.lembretes) && x.prazo === occ && !x.done).forEach((x) => multi(x, occ, x.titulo, sheetUrl(occ), 'Tarefa agendada para agora.'));
+    store.list('evento').filter((x) => Array.isArray(x.lembretes) && x.data === occ).forEach((x) => multi(x, occ, x.titulo, sheetUrl(occ), 'Compromisso agendado para agora.'));
   }
 
   const weekday = dow(now);
   store.list('bloco').filter((x) => (x.days || []).includes(weekday) && x.inicio).forEach((x) =>
-    add(x.id, x.nome, x.inicio, '/#/semana', 'Bloco da sua rotina semanal.'),
+    add(x.id, x.nome, x.inicio, sheetUrl(date), 'Bloco da sua rotina semanal.'),
   );
   return items;
 }
@@ -139,6 +140,7 @@ async function checkLocal() {
       requireInteraction: !!item.alarm,
       renotify: !!item.alarm,
       vibrate: item.alarm ? [400, 150, 400, 150, 800] : [120, 60, 120],
+      actions: [{ action: 'open', title: 'Abrir no Rotinas' }],
       data: { url: item.url },
     });
     sent.add(item.id);
@@ -195,7 +197,9 @@ async function watchTimer() {
     registration?.showNotification?.('Tempo concluído', {
       body: t.label ? t.label + ' · ' + Math.round(t.plannedMs / 60000) + ' min' : 'Seu temporizador terminou.',
       icon: '/icon-192.png', badge: '/icon-192.png', tag: 'timer-done', renotify: true,
-      vibrate: [300, 120, 300, 120, 600], data: { url: '/#/hoje' },
+      vibrate: [300, 120, 300, 120, 600],
+      actions: [{ action: 'open', title: 'Abrir no Rotinas' }],
+      data: { url: '/#/hoje?data=' + ymd(new Date(t.startedAt)) },
     });
   }
 }
