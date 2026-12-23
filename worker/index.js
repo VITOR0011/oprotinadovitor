@@ -668,7 +668,7 @@ async function youtubeChannelFeed(channel) {
       id: videoId,
       title,
       url: 'https://www.youtube.com/watch?v=' + encodeURIComponent(videoId),
-      thumbnail: thumb ? decodeXml(thumb[1]) : 'https://i.ytimg.com/vi/' + encodeURIComponent(videoId) + '/hqdefault.jpg',
+      thumbnail: 'https://i.ytimg.com/vi/' + encodeURIComponent(videoId) + '/hqdefault.jpg',
       published,
       channelTitle,
     };
@@ -846,7 +846,7 @@ export default {
       const headers = new Headers(response.headers);
       // Alguns fallbacks de assets podem sinalizar download; o painel é sempre conteúdo inline.
       headers.delete('Content-Disposition');
-      headers.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+      headers.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https://i.ytimg.com https://*.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
       headers.set('Referrer-Policy', 'no-referrer');
       headers.set('X-Content-Type-Options', 'nosniff');
       headers.set('X-Frame-Options', 'DENY');
