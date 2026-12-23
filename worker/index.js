@@ -848,6 +848,12 @@ export default {
   },
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Mantém www como alias canônico do domínio principal para compartilhar sessão, PWA e dados locais.
+    if (url.hostname === 'www.rotinas.site') {
+      const canonical = new URL(request.url);
+      canonical.hostname = 'rotinas.site';
+      return Response.redirect(canonical.toString(), 308);
+    }
     const inlineAsset = url.pathname === '/styles.css'
       ? { body: INLINE_STYLES, type: 'text/css; charset=utf-8' }
       : url.pathname === '/sw.js'
