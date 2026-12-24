@@ -89,8 +89,8 @@ export function render(root) {
             h('span', { class: 'time' }, fmtH(session.min)),
             h('a', {
               class: 'btn ghost small',
-              href: '#/central?area=' + encodeURIComponent(session.sourceArea || plan.area) + '&tab=plan',
-            }, 'Abrir plano'),
+              href: '#/central?area=' + encodeURIComponent(session.sourceArea || plan.area) + '&tab=' + encodeURIComponent(plan.kind || 'overview'),
+            }, 'Abrir Central'),
           );
         })),
       )
