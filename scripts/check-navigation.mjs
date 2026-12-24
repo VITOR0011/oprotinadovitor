@@ -36,3 +36,30 @@ for (const [sourceName, source] of [['app.js', app], ['styles.css', css]]) {
 }
 
 console.log('Navigation states, accessible labels and skip link are present.');
+
+const designCss = [
+  '--accent: #176b4b',
+  '.central-area-card:hover',
+  '.central-tabs a.is-active',
+  '.notebook-photo-control-group',
+  '.sort-placeholder',
+  '@media (prefers-reduced-motion: reduce)',
+];
+const sortable = fs.readFileSync('public/js/ui.js', 'utf8');
+const central = fs.readFileSync('public/js/views/central.js', 'utf8');
+const caderno = fs.readFileSync('public/js/views/caderno.js', 'utf8');
+for (const token of designCss) {
+  if (!css.includes(token)) throw new Error('Visual system contract missing: ' + token);
+}
+if (!sortable.includes('O cartão também pode ser arrastado')) {
+  throw new Error('Sortable interaction must support dragging from the card surface.');
+}
+if (!central.includes('youtubeThumbnailCandidates')
+  || !central.includes('maxresdefault')
+  || !central.includes('sddefault')) {
+  throw new Error('YouTube thumbnail quality fallbacks are missing.');
+}
+if (!caderno.includes('notebook-photo-control-group')) {
+  throw new Error('Notebook photo controls must use grouped action surfaces.');
+}
+console.log('Visual system, drag affordance, YouTube fallbacks and notebook controls are present.');
