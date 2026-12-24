@@ -50,7 +50,7 @@ function applyTheme(theme = 'system') {
   const dark = selected === 'dark'
     || (selected === 'system' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? '#121513' : '#f0f2ec');
+  if (meta) meta.setAttribute('content', dark ? '#101714' : '#f3f6f3');
 }
 
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
