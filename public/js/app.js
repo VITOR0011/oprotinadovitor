@@ -354,7 +354,14 @@ async function boot() {
   mount(app, h('p', { class: 'boot' }, 'Carregando'));
   const session = await auth.checkSession();
   if (session === 'login') return showLogin();
-  const offline = session !== 'ok';
+  if (session === 'error') {
+    return showMessage(
+      'Não foi possível validar o acesso',
+      'O servidor respondeu com um erro de configuração ou disponibilidade. Verifique a conexão e tente novamente.',
+      h('button', { class: 'btn primary', onclick: () => location.reload() }, 'Tentar novamente'),
+    );
+  }
+  const offline = session === 'offline';
   if (offline && (localStorage.getItem('hadSession') !== '1' || !store.hasAny())) {
     return showMessage('Sem conexão', 'Este aparelho ainda não foi liberado para uso offline. Entre uma vez com internet e os dados ficarão guardados aqui.', h('button', { class: 'btn primary', onclick: () => location.reload() }, 'Tentar de novo'));
   }
