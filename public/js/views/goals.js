@@ -25,6 +25,28 @@ function taskRow(task, cat, loose = false) {
         title: 'Abrir plano de origem na Central',
       }, 'Central: ' + source.title)
     : null;
+  const destinations = [
+    ...(task.goalId ? [{ id: '', label: 'Tarefas avulsas' }] : []),
+    ...store.list('goal')
+      .filter((goal) => goal.id !== task.goalId)
+      .map((goal) => ({ id: goal.id, label: goal.titulo })),
+  ];
+  const moveMenu = destinations.length
+    ? h('details', { class: 'task-move-menu' },
+        h('summary', { class: 'btn ghost small' }, 'Mover'),
+        h('div', { class: 'task-move-menu-list' }, destinations.map((destination) =>
+          h('button', {
+            type: 'button',
+            class: 'btn',
+            onclick: () => {
+              moveMenu.removeAttribute('open');
+              store.patch(task.id, { goalId: destination.id, ordem: 9999 });
+              toast('Tarefa movida para ' + destination.label.toLowerCase() + '.');
+            },
+          }, destination.label),
+        )),
+      )
+    : null;
   return h('li', {
     class: 'row task-row' + (task.done ? ' is-done' : ''),
     'data-sort-item': '',
@@ -48,6 +70,7 @@ function taskRow(task, cat, loose = false) {
       sourceLink,
     ),
     h('div', { class: 'task-actions' },
+      moveMenu,
       h('button', {
         class: 'btn ghost small',
         onclick: () => taskForm(task),
