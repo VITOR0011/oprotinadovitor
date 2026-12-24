@@ -218,11 +218,11 @@ export function render(root) {
 
   const saveOrder = (type) => (ids) => {
     const records = new Map(store.list(type).map((item) => [item.id, item]));
-    ids.forEach((id, index) => {
+    const updates = ids.map((id, index) => {
       const item = records.get(id);
-      if (item) store.save(type, { ...item, ordem: index + 1 }, id);
-    });
-    render(root);
+      return item ? { id, data: { ...item, ordem: index + 1 } } : null;
+    }).filter(Boolean);
+    store.saveMany(type, updates);
   };
   root.querySelectorAll('.sortable-goals').forEach((list) => sortable(list, saveOrder('goal')));
   root.querySelectorAll('.sortable-tasks, .sortable-loose').forEach((list) => sortable(list, saveOrder('task')));
