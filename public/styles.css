@@ -7106,3 +7106,123 @@ dialog.sheet {
   min-height: 1.2em;
   text-align: center;
 }
+
+
+/* Refinamento transversal: consistência de superfícies, ações e leitura. */
+:root {
+  --space-card: clamp(16px, 2vw, 22px);
+  --radius-card: 18px;
+  --radius-control: 12px;
+}
+.page-head {
+  gap: 14px;
+}
+.page-head h1 {
+  letter-spacing: -0.045em;
+}
+.block,
+.settings-panel,
+.central-item-card,
+.central-area-card,
+.goal-card,
+.notebook-photo-card {
+  min-width: 0;
+}
+.block {
+  border-radius: var(--radius-card);
+}
+.central-items-grid {
+  align-items: stretch;
+  gap: 16px;
+}
+.central-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-card);
+}
+.central-item-card > h3 {
+  overflow-wrap: anywhere;
+}
+.central-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 5px;
+}
+.central-plan-connect {
+  position: relative;
+}
+.central-plan-connect > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.central-plan-connect > summary::-webkit-details-marker {
+  display: none;
+}
+.central-plan-connect-menu {
+  z-index: 20;
+  display: grid;
+  gap: 6px;
+  min-width: 190px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+.central-plan-connect-menu .btn {
+  width: 100%;
+  text-align: left;
+}
+.notebook-photo-grid {
+  align-items: start;
+  gap: 14px;
+}
+.notebook-photo-card {
+  min-width: 0;
+  overflow: hidden;
+}
+.notebook-photo-actions {
+  align-items: center;
+}
+.notebook-photo-control-group .btn {
+  min-width: 40px;
+  min-height: 40px;
+}
+@media (max-width: 820px) {
+  .central-items-grid {
+    gap: 12px;
+  }
+  .central-item-actions > .btn,
+  .central-item-actions > .central-plan-connect,
+  .central-item-actions > .central-plan-connect > summary {
+    min-height: 40px;
+  }
+  .central-plan-connect-menu {
+    position: static;
+    min-width: 0;
+    margin-top: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .central-item-actions {
+    gap: 7px;
+  }
+  .central-item-actions > .btn,
+  .central-item-actions > .central-plan-connect {
+    flex: 1 1 auto;
+  }
+  .central-item-actions > .btn {
+    justify-content: center;
+  }
+  .notebook-photo-actions {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .notebook-photo-control-group {
+    justify-content: center;
+    gap: 8px;
+  }
+}
