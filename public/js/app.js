@@ -241,6 +241,7 @@ function showApp() {
   const setSidebarHidden = (hidden) => {
     shell.classList.toggle('sidebar-hidden', hidden);
     sideReveal.setAttribute('aria-hidden', String(!hidden));
+    if (hidden && side.contains(document.activeElement)) main.focus({ preventScroll: true });
     try { localStorage.setItem('rotinas:sidebar-hidden', String(hidden)); } catch { /* preferência opcional */ }
   };
   setSidebarHidden(localStorage.getItem('rotinas:sidebar-hidden') === 'true');
