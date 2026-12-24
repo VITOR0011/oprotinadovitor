@@ -140,9 +140,9 @@ function showApp() {
   paintStatus();
   main = h('main', { id: 'main', tabindex: '-1' });
 
-  const primaryIds = ['inicio', 'semana', 'estudo', 'central'];
+  const primaryIds = ['inicio', 'hoje', 'estudo', 'central'];
   const secondaryGroups = [
-    { label: 'Planejamento', ids: ['hoje', 'habitos', 'metas', 'calendario'] },
+    { label: 'Planejamento', ids: ['semana', 'habitos', 'metas', 'calendario'] },
     { label: 'Competições e revisão', ids: ['olimpiadas', 'caderno', 'revisao'] },
     { label: 'Sistema', ids: ['ajustes', 'tutorial'] },
   ];
@@ -197,7 +197,7 @@ function showApp() {
 
   const bottomLinks = [
     ['inicio', 'Início'],
-    ['semana', 'Semana'],
+    ['hoje', 'Hoje'],
     ['estudo', 'Estudo'],
     ['central', 'Central'],
   ].map(([id, label]) => h('a', { href: '#/' + id, 'data-route': id }, label));
@@ -332,7 +332,7 @@ function show(navigated) {
   document.querySelectorAll('.side-group').forEach((group) => {
     group.open = !!group.querySelector('[data-route="' + id + '"]');
   });
-  const primary = ['inicio', 'semana', 'estudo', 'central'];
+  const primary = ['inicio', 'hoje', 'estudo', 'central'];
   const moreSummary = document.querySelector('.more > summary');
   if (moreSummary) {
     if (primary.includes(id)) moreSummary.removeAttribute('aria-current');
