@@ -2,6 +2,8 @@ import { h, mount, empty, toast, info } from '../ui.js';
 import { pickerField } from '../pickers.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
+import { taskForm, sessionForm } from '../forms.js';
+import { fmtH, ymd } from '../util.js';
 
 const KIND_LABELS = {
   material: 'Materiais',
@@ -180,11 +182,35 @@ function noteCard(item) {
 }
 function planCard(item) {
   const done = item.status === 'done';
+  const relatedTasks = store.list('task').filter((task) => task.sourceItemId === item.id);
+  const relatedSessions = store.list('session').filter((session) => session.sourceItemId === item.id);
+  const studyMinutes = relatedSessions.reduce((total, session) => total + Number(session.min || 0), 0);
+  const connectMenu = h('details', { class: 'central-plan-connect' },
+    h('summary', { class: 'btn small' }, 'Vincular'),
+    h('div', { class: 'central-plan-connect-menu' },
+      elButton('Criar tarefa', () => {
+        connectMenu.removeAttribute('open');
+        taskForm(null, { cat: item.area, prazo: item.due || '', sourceItemId: item.id, sourceArea: item.area });
+      }, 'btn'),
+      elButton('Registrar estudo', () => {
+        connectMenu.removeAttribute('open');
+        sessionForm(null, { data: ymd(), cat: item.area, label: item.title, sourceItemId: item.id, sourceArea: item.area });
+      }, 'btn'),
+    ),
+  );
   return h('article', { class: 'central-item-card central-plan-card' + (done ? ' is-done' : '') },
     h('div', { class: 'central-item-topline' }, h('span', { class: 'central-type' }, done ? 'Concluído' : 'Em aberto'), h('span', { class: 'muted small-text' }, dateLabel(item.due))),
     h('h3', {}, item.title),
     item.body ? h('p', { class: 'central-item-body pre' }, item.body) : null,
+    relatedTasks.length || relatedSessions.length
+      ? h('p', { class: 'central-plan-activity muted small-text' },
+          relatedTasks.length + (relatedTasks.length === 1 ? ' tarefa vinculada' : ' tarefas vinculadas'),
+          ' · ',
+          fmtH(studyMinutes) + ' de estudo registrado',
+        )
+      : null,
     h('div', { class: 'central-item-actions' },
+      connectMenu,
       elButton(done ? 'Reabrir' : 'Marcar como concluído', () => store.patch(item.id, { status: done ? 'pending' : 'done', updatedAt: Date.now() }), 'btn small' + (done ? '' : ' primary')),
       editButton(item),
       deleteButton(item),
