@@ -115,9 +115,9 @@ function statusLabel() {
 function showApp() {
   const route = (id) => ROUTES.find((item) => item[0] === id);
   const shortLabels = {
-    inicio: 'I', semana: 'S', estudo: 'E', central: 'C',
-    hoje: 'D', habitos: 'H', metas: 'M', calendario: 'A',
-    olimpiadas: 'O', caderno: 'C', revisao: 'R', ajustes: 'A', tutorial: 'T',
+    inicio: 'IN', hoje: 'HO', estudo: 'ES', central: 'CE',
+    semana: 'SE', habitos: 'HB', metas: 'MT', calendario: 'CA',
+    olimpiadas: 'OL', caderno: 'CD', revisao: 'RV', ajustes: 'CF', tutorial: 'TU',
   };
   const makeLinks = (ids) => ids.map((id) => {
     const item = route(id);
