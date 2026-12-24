@@ -167,12 +167,22 @@ function deleteButton(item) {
   }, 'btn small ghost danger-text');
 }
 function materialCard(item) {
+  const relatedSessions = store.list('session').filter((session) => session.sourceItemId === item.id);
+  const studyMinutes = relatedSessions.reduce((total, session) => total + Number(session.min || 0), 0);
   return h('article', { class: 'central-item-card central-material-card' },
     h('div', { class: 'central-item-topline' }, h('span', { class: 'central-type' }, TYPE_NAMES[item.resourceType] || 'Link'), h('span', { class: 'muted small-text' }, 'Material')),
     h('h3', {}, item.title),
     item.body ? h('p', { class: 'central-item-body' }, item.body) : null,
+    studyMinutes ? h('p', { class: 'central-plan-activity muted small-text' }, fmtH(studyMinutes) + ' de estudo registrado') : null,
     h('div', { class: 'central-item-actions' },
       h('a', { class: 'btn small primary', href: item.url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir material ↗'),
+      elButton('Registrar estudo', () => sessionForm(null, {
+        data: ymd(),
+        cat: item.area,
+        label: item.title,
+        sourceItemId: item.id,
+        sourceArea: item.area,
+      }), 'btn small'),
       editButton(item),
       deleteButton(item),
     ),
