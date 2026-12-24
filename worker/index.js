@@ -708,11 +708,20 @@ async function youtubeChannelFeed(channel) {
     const published = xmlTag(entry, 'published') || xmlTag(entry, 'updated');
     const thumb = entry.match(/<media:thumbnail\b[^>]*\burl=["']([^"']+)["']/i);
     if (!videoId || !title) return null;
+    let thumbnail = '';
+    try {
+      const candidate = new URL(decodeXml(thumb?.[1] || ''));
+      if (candidate.protocol === 'https:' && (candidate.hostname === 'ytimg.com' || candidate.hostname.endsWith('.ytimg.com'))) {
+        thumbnail = candidate.href;
+      }
+    } catch { /* usa a miniatura padrão quando o feed não informar uma URL válida */ }
+    const encodedId = encodeURIComponent(videoId);
     return {
       id: videoId,
       title,
-      url: 'https://www.youtube.com/watch?v=' + encodeURIComponent(videoId),
-      thumbnail: 'https://i.ytimg.com/vi/' + encodeURIComponent(videoId) + '/hqdefault.jpg',
+      url: 'https://www.youtube.com/watch?v=' + encodedId,
+      thumbnail: thumbnail || 'https://i.ytimg.com/vi/' + encodedId + '/hqdefault.jpg',
+      thumbnailFallback: 'https://i.ytimg.com/vi/' + encodedId + '/mqdefault.jpg',
       published,
       channelTitle,
     };
