@@ -51,8 +51,15 @@ const caderno = fs.readFileSync('public/js/views/caderno.js', 'utf8');
 for (const token of designCss) {
   if (!css.includes(token)) throw new Error('Visual system contract missing: ' + token);
 }
-if (!sortable.includes('O cartão também pode ser arrastado')) {
-  throw new Error('Sortable interaction must support dragging from the card surface.');
+for (const token of [
+  "const handle = event.target.closest('[data-drag-handle]')",
+  'let bestScore = Infinity',
+  'const score = dx * dx + dy * dy',
+]) {
+  if (!sortable.includes(token)) throw new Error('Stable handle-based sorting behavior is missing: ' + token);
+}
+if (sortable.includes('O cartão também pode ser arrastado')) {
+  throw new Error('Sortable must not start dragging from the whole card surface.');
 }
 if (!central.includes('youtubeThumbnailCandidates')
   || !central.includes('maxresdefault')
