@@ -7018,3 +7018,53 @@ dialog.sheet {
     color: #102018;
   }
 }
+
+
+/* Correções pontuais solicitadas: menu compacto e alinhamento da Central. */
+@media (min-width: 821px) {
+  .shell.sidebar-compact .side-group > summary {
+    position: relative;
+  }
+  .shell.sidebar-compact .side-group > summary::after {
+    display: grid;
+    position: absolute;
+    top: 2px;
+    right: 3px;
+    width: 16px;
+    height: 16px;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+    border-radius: 50%;
+    color: var(--accent-strong);
+    background: var(--surface);
+    content: "+";
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+}
+
+/* A borda continua redimensionável, mas sem a alça visual sobrando. */
+@media (min-width: 821px) {
+  .side-resize::after {
+    display: none;
+  }
+}
+
+/* Os nomes das áreas da Central permanecem alinhados à esquerda. */
+.central-area-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
+}
+.central-area-card-main {
+  justify-self: stretch;
+  width: 100%;
+  text-align: left;
+}
+.central-area-card h3,
+.central-area-card p,
+.central-area-counts {
+  text-align: left;
+}
