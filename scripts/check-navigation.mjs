@@ -63,3 +63,16 @@ if (!caderno.includes('notebook-photo-control-group')) {
   throw new Error('Notebook photo controls must use grouped action surfaces.');
 }
 console.log('Visual system, drag affordance, YouTube fallbacks and notebook controls are present.');
+
+for (const token of [
+  '.shell.sidebar-compact .side-group > summary::after',
+  'content: "+"',
+  '.side-resize::after {',
+  'display: none;',
+  '.central-area-card {',
+  'grid-template-columns: minmax(0, 1fr) auto;',
+  'text-align: left;',
+]) {
+  if (!css.includes(token)) throw new Error('Requested UI fix missing: ' + token);
+}
+console.log('Compact menu expansion marker, clean resize edge and Central alignment are present.');
