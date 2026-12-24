@@ -166,23 +166,41 @@ function deleteButton(item) {
     }
   }, 'btn small ghost danger-text');
 }
+function connectMenuFor(item) {
+  const menu = h('details', { class: 'central-plan-connect' },
+    h('summary', { class: 'btn small' }, 'Vincular'),
+    h('div', { class: 'central-plan-connect-menu' },
+      elButton('Criar tarefa', () => {
+        menu.removeAttribute('open');
+        taskForm(null, { cat: item.area, prazo: item.due || '', sourceItemId: item.id, sourceArea: item.area });
+      }, 'btn'),
+      elButton('Registrar estudo', () => {
+        menu.removeAttribute('open');
+        sessionForm(null, { data: ymd(), cat: item.area, label: item.title, sourceItemId: item.id, sourceArea: item.area });
+      }, 'btn'),
+    ),
+  );
+  return menu;
+}
+function linkedActivity(item) {
+  const tasks = store.list('task').filter((task) => task.sourceItemId === item.id);
+  const sessions = store.list('session').filter((session) => session.sourceItemId === item.id);
+  const minutes = sessions.reduce((total, session) => total + Number(session.min || 0), 0);
+  if (!tasks.length && !sessions.length) return null;
+  return h('p', { class: 'central-plan-activity muted small-text' },
+    tasks.length + (tasks.length === 1 ? ' tarefa vinculada' : ' tarefas vinculadas'),
+    ' · ', fmtH(minutes), ' de estudo registrado',
+  );
+}
 function materialCard(item) {
-  const relatedSessions = store.list('session').filter((session) => session.sourceItemId === item.id);
-  const studyMinutes = relatedSessions.reduce((total, session) => total + Number(session.min || 0), 0);
   return h('article', { class: 'central-item-card central-material-card' },
     h('div', { class: 'central-item-topline' }, h('span', { class: 'central-type' }, TYPE_NAMES[item.resourceType] || 'Link'), h('span', { class: 'muted small-text' }, 'Material')),
     h('h3', {}, item.title),
     item.body ? h('p', { class: 'central-item-body' }, item.body) : null,
-    studyMinutes ? h('p', { class: 'central-plan-activity muted small-text' }, fmtH(studyMinutes) + ' de estudo registrado') : null,
+    linkedActivity(item),
     h('div', { class: 'central-item-actions' },
       h('a', { class: 'btn small primary', href: item.url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir material ↗'),
-      elButton('Registrar estudo', () => sessionForm(null, {
-        data: ymd(),
-        cat: item.area,
-        label: item.title,
-        sourceItemId: item.id,
-        sourceArea: item.area,
-      }), 'btn small'),
+      connectMenuFor(item),
       editButton(item),
       deleteButton(item),
     ),
@@ -193,7 +211,7 @@ function noteCard(item) {
     h('div', { class: 'central-item-topline' }, h('span', { class: 'central-type' }, 'Anotação'), h('span', { class: 'muted small-text' }, dateLabel(new Date(item.updatedAt || Date.now()).toISOString().slice(0, 10)))),
     h('h3', {}, item.title),
     h('p', { class: 'central-item-body pre' }, item.body || 'Anotação sem conteúdo.'),
-    h('div', { class: 'central-item-actions' }, editButton(item), deleteButton(item)),
+    h('div', { class: 'central-item-actions' }, connectMenuFor(item), editButton(item), deleteButton(item)),
   );
 }
 function planCard(item) {
@@ -201,30 +219,12 @@ function planCard(item) {
   const relatedTasks = store.list('task').filter((task) => task.sourceItemId === item.id);
   const relatedSessions = store.list('session').filter((session) => session.sourceItemId === item.id);
   const studyMinutes = relatedSessions.reduce((total, session) => total + Number(session.min || 0), 0);
-  const connectMenu = h('details', { class: 'central-plan-connect' },
-    h('summary', { class: 'btn small' }, 'Vincular'),
-    h('div', { class: 'central-plan-connect-menu' },
-      elButton('Criar tarefa', () => {
-        connectMenu.removeAttribute('open');
-        taskForm(null, { cat: item.area, prazo: item.due || '', sourceItemId: item.id, sourceArea: item.area });
-      }, 'btn'),
-      elButton('Registrar estudo', () => {
-        connectMenu.removeAttribute('open');
-        sessionForm(null, { data: ymd(), cat: item.area, label: item.title, sourceItemId: item.id, sourceArea: item.area });
-      }, 'btn'),
-    ),
-  );
+  const connectMenu = connectMenuFor(item);
   return h('article', { class: 'central-item-card central-plan-card' + (done ? ' is-done' : '') },
     h('div', { class: 'central-item-topline' }, h('span', { class: 'central-type' }, done ? 'Concluído' : 'Em aberto'), h('span', { class: 'muted small-text' }, dateLabel(item.due))),
     h('h3', {}, item.title),
     item.body ? h('p', { class: 'central-item-body pre' }, item.body) : null,
-    relatedTasks.length || relatedSessions.length
-      ? h('p', { class: 'central-plan-activity muted small-text' },
-          relatedTasks.length + (relatedTasks.length === 1 ? ' tarefa vinculada' : ' tarefas vinculadas'),
-          ' · ',
-          fmtH(studyMinutes) + ' de estudo registrado',
-        )
-      : null,
+    linkedActivity(item),
     h('div', { class: 'central-item-actions' },
       connectMenu,
       elButton(done ? 'Reabrir' : 'Marcar como concluído', () => store.patch(item.id, { status: done ? 'pending' : 'done', updatedAt: Date.now() }), 'btn small' + (done ? '' : ' primary')),
@@ -240,7 +240,7 @@ function reviewCard(item) {
     item.wins ? h('div', { class: 'central-review-part' }, h('strong', {}, 'O que funcionou'), h('p', { class: 'pre' }, item.wins)) : null,
     item.gaps ? h('div', { class: 'central-review-part' }, h('strong', {}, 'Dificuldades'), h('p', { class: 'pre' }, item.gaps)) : null,
     item.next ? h('div', { class: 'central-review-part' }, h('strong', {}, 'Próximos passos'), h('p', { class: 'pre' }, item.next)) : null,
-    h('div', { class: 'central-item-actions' }, editButton(item), deleteButton(item)),
+    h('div', { class: 'central-item-actions' }, connectMenuFor(item), editButton(item), deleteButton(item)),
   );
 }
 function areaCard(area, items) {
