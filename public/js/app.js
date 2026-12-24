@@ -174,6 +174,7 @@ function showApp() {
     tabindex: '0',
     title: 'Arraste para compactar ou ampliar. Duplo clique para restaurar.',
   });
+  const skipLink = h('a', { class: 'skip-link', href: '#main' }, 'Pular para o conteúdo');
   const side = h('nav', { class: 'side', 'aria-label': 'Navegação principal' },
     sideBrand,
     h('p', { class: 'side-section-label' }, 'PRINCIPAL'),
@@ -229,6 +230,7 @@ function showApp() {
   document.addEventListener('click', (e) => { if (quick.open && !quick.contains(e.target)) quick.removeAttribute('open'); });
 
   const shell = h('div', { class: 'shell' },
+    skipLink,
     side,
     main,
     quick,
