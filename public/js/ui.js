@@ -239,13 +239,17 @@ export function sortable(container, onChange) {
   }
 
   container.addEventListener('pointerdown', (event) => {
-    const handle = event.target.closest('[data-drag-handle]');
-    if (!handle || !container.contains(handle)) return;
+    let handle = event.target.closest('[data-drag-handle]');
+    let item = handle?.closest('[data-sort-item]') || event.target.closest('[data-sort-item]');
+    if (!item || item.parentElement !== container || drag) return;
     if (event.isPrimary === false) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
-    const item = handle.closest('[data-sort-item]');
-    if (!item || item.parentElement !== container || drag) return;
+    // O cartão também pode ser arrastado; botões, links e campos continuam clicáveis.
+    const interactive = event.target.closest('button:not([data-drag-handle]), a, input, select, textarea, summary, [contenteditable="true"], [data-no-drag]');
+    if (!handle && interactive) return;
+    if (!handle) handle = item.querySelector('[data-drag-handle]');
+    if (!handle) return;
     event.preventDefault();
 
     const rect = item.getBoundingClientRect();
