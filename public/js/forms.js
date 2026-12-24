@@ -88,7 +88,14 @@ export function taskForm(item, defaults = {}) {
     {
       title: item ? 'Editar tarefa' : 'Nova tarefa',
       defaults: { cat: 'obmep', lembretes: [], ...defaults },
-      keep: (it) => ({ done: !!it?.done, goalId: it?.goalId ?? defaults.goalId ?? '', ordem: it?.ordem, ordemDia: it?.ordemDia }),
+      keep: (it) => ({
+        done: !!it?.done,
+        goalId: it?.goalId ?? defaults.goalId ?? '',
+        ordem: it?.ordem,
+        ordemDia: it?.ordemDia,
+        sourceItemId: it?.sourceItemId ?? defaults.sourceItemId ?? '',
+        sourceArea: it?.sourceArea ?? defaults.sourceArea ?? '',
+      }),
       validate,
     },
   );
@@ -227,7 +234,7 @@ export function sessionForm(item, defaults = {}) {
       fim: fmtTime(item.end),
       cat: item.cat,
       label: item.label || '',
-    } : { data: defaults.data || ymd(), inicio: '', fim: '', cat: defaults.cat || 'obmep', label: '' },
+    } : { data: defaults.data || ymd(), inicio: '', fim: '', cat: defaults.cat || 'obmep', label: defaults.label || '' },
     onSubmit: (v) => {
       const start = new Date(v.data + 'T' + v.inicio + ':00').getTime();
       const end = new Date(v.data + 'T' + v.fim + ':00').getTime();
@@ -235,7 +242,17 @@ export function sessionForm(item, defaults = {}) {
         toast('O horário final precisa ser posterior ao inicial.');
         return false;
       }
-      store.save('session', { ...(item || {}), date: v.data, start, end, min: (end - start) / 60000, cat: v.cat, label: v.label }, item?.id);
+      store.save('session', {
+        ...(item || {}),
+        date: v.data,
+        start,
+        end,
+        min: (end - start) / 60000,
+        cat: v.cat,
+        label: v.label,
+        sourceItemId: item?.sourceItemId ?? defaults.sourceItemId ?? '',
+        sourceArea: item?.sourceArea ?? defaults.sourceArea ?? '',
+      }, item?.id);
     },
     onDelete: item ? () => store.remove(item.id) : undefined,
   });

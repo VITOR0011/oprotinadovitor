@@ -24,7 +24,10 @@ function orderHabits(list) {
   });
 }
 function persistOrder(list) {
-  list.forEach((item, i) => store.save('habit', { ...item, ordem: i + 1 }, item.id));
+  store.saveMany('habit', list.map((item, i) => ({
+    id: item.id,
+    data: { ...item, ordem: i + 1 },
+  })));
 }
 
 export function render(root) {
@@ -132,6 +135,5 @@ export function render(root) {
   if (list) sortable(list, (ids) => {
     const byId = new Map(habits.map((item) => [item.id, item]));
     persistOrder(ids.map((id) => byId.get(id)).filter(Boolean));
-    render(root);
   });
 }

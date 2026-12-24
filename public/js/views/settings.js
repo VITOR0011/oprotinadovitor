@@ -14,6 +14,25 @@ export function render(root) {
     hint ? h('span', { class: 'hint' }, hint) : null,
   );
 
+  const themeSelect = h('select', { value: S.theme || 'system', 'aria-label': 'Tema do Rotinas' },
+    h('option', { value: 'system' }, 'Seguir o sistema'),
+    h('option', { value: 'light' }, 'Claro'),
+    h('option', { value: 'dark' }, 'Escuro'),
+  );
+  const appearance = h('section', { class: 'settings-panel appearance-panel' },
+    h('h2', {}, 'Aparência', info('Escolha se o Rotinas acompanha o tema do aparelho ou mantém uma aparência fixa. A preferência é sincronizada com seus dados.')),
+    h('label', { class: 'field' },
+      h('span', { class: 'field-label' }, 'Tema'),
+      themeSelect,
+    ),
+  );
+  themeSelect.addEventListener('change', () => {
+    const theme = ['system', 'light', 'dark'].includes(themeSelect.value) ? themeSelect.value : 'system';
+    document.documentElement.dataset.theme = theme;
+    store.save('settings', { ...readSettings(), theme }, 'settings:main');
+    msg('Tema atualizado.');
+  });
+
   const preferences = h('form', { class: 'settings-panel', onsubmit: (e) => {
     e.preventDefault();
     const data = new FormData(e.target), meta = Number(data.get('meta')), teto = Number(data.get('teto'));
@@ -226,6 +245,7 @@ export function render(root) {
       h('div', {}, h('h1', {}, 'Configurações', info('Preferências, lembretes e manutenção dos seus dados.'))),
     ),
     h('div', { class: 'settings-layout' },
+      group('Aparência', [appearance], true),
       group('Rotina e estudo', [preferences, rules]),
       group('Lembretes', [reminder, ntfy], true),
       group('Dados e sincronização', [sync, calendar, backup]),

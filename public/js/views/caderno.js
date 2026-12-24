@@ -60,13 +60,54 @@ export function render(root) {
       }).catch((error) => {
         if (image.isConnected) image.alt = error.message;
       });
+      const moveControls = h('div', {
+        class: 'notebook-photo-control-group',
+        role: 'group',
+        'aria-label': 'Ordenar foto ' + (index + 1),
+      },
+        h('button', {
+          class: 'btn small',
+          disabled: index === 0,
+          title: 'Mover para cima',
+          'aria-label': 'Mover foto para cima',
+          onclick: () => movePhoto(index, -1),
+        }, '↑'),
+        h('button', {
+          class: 'btn small',
+          disabled: index === state.photos.length - 1,
+          title: 'Mover para baixo',
+          'aria-label': 'Mover foto para baixo',
+          onclick: () => movePhoto(index, 1),
+        }, '↓'),
+      );
+      const rotateControls = h('div', {
+        class: 'notebook-photo-control-group',
+        role: 'group',
+        'aria-label': 'Girar foto ' + (index + 1),
+      },
+        h('button', {
+          class: 'btn small',
+          title: 'Girar para a esquerda',
+          'aria-label': 'Girar foto para a esquerda',
+          onclick: () => rotatePhoto(index, -90),
+        }, '↶'),
+        h('button', {
+          class: 'btn small',
+          title: 'Girar para a direita',
+          'aria-label': 'Girar foto para a direita',
+          onclick: () => rotatePhoto(index, 90),
+        }, '↷'),
+      );
       const actions = h('div', { class: 'notebook-photo-actions' },
         h('span', { class: 'muted small-text' }, 'Foto ' + (index + 1) + ' de ' + state.photos.length),
-        h('button', { class: 'btn small', disabled: index === 0, title: 'Mover para cima', onclick: () => movePhoto(index, -1) }, '↑'),
-        h('button', { class: 'btn small', disabled: index === state.photos.length - 1, title: 'Mover para baixo', onclick: () => movePhoto(index, 1) }, '↓'),
-        h('button', { class: 'btn small', title: 'Girar para a esquerda', onclick: () => rotatePhoto(index, -90) }, 'Girar ↺'),
-        h('button', { class: 'btn small', title: 'Girar para a direita', onclick: () => rotatePhoto(index, 90) }, 'Girar ↻'),
-        h('button', { class: 'btn small danger-text', title: 'Remover foto', onclick: () => removePhoto(index) }, 'Remover'),
+        moveControls,
+        rotateControls,
+        h('button', {
+          class: 'btn small danger-text remove-photo',
+          title: 'Remover foto',
+          'aria-label': 'Remover foto ' + (index + 1),
+          onclick: () => removePhoto(index),
+        }, 'Remover foto'),
       );
       return h('article', { class: 'notebook-photo-card' }, image, actions);
     });
