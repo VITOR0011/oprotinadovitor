@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "db:local": "wrangler d1 execute painel-vitor --local --file=schema.sql",
     "db:remoto": "wrangler d1 execute painel-vitor --remote --file=schema.sql",
-    "senha": "node scripts/hash-password.mjs"
+    "senha": "node scripts/hash-password.mjs",
+    "test:interface": "node scripts/check-navigation.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.2.0",
