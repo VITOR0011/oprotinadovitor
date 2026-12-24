@@ -132,7 +132,7 @@ function showApp() {
   const status = () => h('div', { class: 'nav-status' }, statusEl);
   const group = (label, ids, open = false, className = 'side-group') =>
     h('details', { class: className, open },
-      h('summary', {}, label),
+      h('summary', { title: label, 'aria-label': label }, label),
       h('nav', { 'aria-label': label }, makeLinks(ids)),
     );
 
