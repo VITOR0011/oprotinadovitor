@@ -25,14 +25,14 @@ jobs:
       - name: Check JSON configuration
         run: |
           node --input-type=module <<'NODE'
-import fs from 'node:fs';
-for (const file of ['package.json', 'public/manifest.webmanifest']) {
-  JSON.parse(fs.readFileSync(file, 'utf8'));
-}
-// wrangler.jsonc permits JSONC comments; strip full-line comments before parsing.
-const wrangler = fs.readFileSync('wrangler.jsonc', 'utf8').replace(/^\\s*\\/\\/.*$/gm, '');
-JSON.parse(wrangler);
-NODE
+          import fs from 'node:fs';
+          for (const file of ['package.json', 'public/manifest.webmanifest']) {
+            JSON.parse(fs.readFileSync(file, 'utf8'));
+          }
+          // wrangler.jsonc allows full-line comments.
+          const wrangler = fs.readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '');
+          JSON.parse(wrangler);
+          NODE
       - name: Check Worker inline assets
         run: |
           node --input-type=module <<'NODE'
