@@ -101,9 +101,20 @@ function statusLabel() {
 
 function showApp() {
   const route = (id) => ROUTES.find((item) => item[0] === id);
+  const shortLabels = {
+    inicio: 'I', semana: 'S', estudo: 'E', central: 'C',
+    hoje: 'D', habitos: 'H', metas: 'M', calendario: 'A',
+    olimpiadas: 'O', caderno: 'C', revisao: 'R', ajustes: 'A', tutorial: 'T',
+  };
   const makeLinks = (ids) => ids.map((id) => {
     const item = route(id);
-    return h('a', { href: '#/' + id, 'data-route': id }, item[1]);
+    return h('a', {
+      href: '#/' + id,
+      'data-route': id,
+      'data-short': shortLabels[id] || item[1].slice(0, 1).toUpperCase(),
+      'aria-label': item[1],
+      title: item[1],
+    }, item[1]);
   });
   const status = () => h('div', { class: 'nav-status' }, statusEl);
   const group = (label, ids, open = false, className = 'side-group') =>
@@ -124,16 +135,35 @@ function showApp() {
   ];
   const primaryLinks = makeLinks(primaryIds);
   const sideGroups = secondaryGroups.map((g) => group(g.label, g.ids));
+  const sideToggle = h('button', {
+    type: 'button',
+    class: 'side-toggle',
+    'aria-label': 'Recolher menu lateral',
+    'aria-expanded': 'true',
+    title: 'Recolher menu lateral',
+  }, '‹');
+  const sideResize = h('div', {
+    class: 'side-resize',
+    role: 'separator',
+    'aria-orientation': 'vertical',
+    'aria-label': 'Redimensionar menu lateral',
+    'aria-valuemin': '200',
+    'aria-valuemax': '340',
+    tabindex: '0',
+    title: 'Arraste para redimensionar. Duplo clique para restaurar.',
+  });
   const side = h('nav', { class: 'side', 'aria-label': 'Navegação principal' },
     h('div', { class: 'side-brand' },
-      h('div', { class: 'brand-mark' }, 'R'),
-      h('div', {}, h('strong', {}, 'Rotinas'), h('span', {}, 'Seu espaço de organização')),
+      h('img', { class: 'brand-logo', src: '/icon.svg', alt: 'Rotinas', width: '36', height: '36' }),
+      h('div', { class: 'side-brand-copy' }, h('strong', {}, 'Rotinas'), h('span', {}, 'Seu espaço de organização')),
+      sideToggle,
     ),
     h('p', { class: 'side-section-label' }, 'PRINCIPAL'),
     h('div', { class: 'side-primary' }, primaryLinks),
     h('p', { class: 'side-section-label side-section-label-secondary' }, 'ÁREAS'),
     ...sideGroups,
     status(),
+    sideResize,
   );
 
   const moreSummary = h('summary', { 'aria-label': 'Abrir outras áreas' }, 'Mais');
@@ -175,14 +205,63 @@ function showApp() {
   );
   document.addEventListener('click', (e) => { if (quick.open && !quick.contains(e.target)) quick.removeAttribute('open'); });
 
-  mount(app,
-    h('div', { class: 'shell' },
-      side,
-      main,
-      quick,
-      h('nav', { class: 'bottom', 'aria-label': 'Navegação principal' }, bottomLinks, more),
-    ),
+  const shell = h('div', { class: 'shell' },
+    side,
+    main,
+    quick,
+    h('nav', { class: 'bottom', 'aria-label': 'Navegação principal' }, bottomLinks, more),
   );
+  mount(app, shell);
+
+  const storedWidth = Number(localStorage.getItem('rotinas:sidebar-width'));
+  const applySidebarWidth = (width) => {
+    const next = Math.max(200, Math.min(340, Math.round(width)));
+    shell.style.setProperty('--sidebar-width', next + 'px');
+    sideResize.setAttribute('aria-valuenow', String(next));
+    try { localStorage.setItem('rotinas:sidebar-width', String(next)); } catch { /* preferência opcional */ }
+  };
+  if (Number.isFinite(storedWidth) && storedWidth >= 200 && storedWidth <= 340) applySidebarWidth(storedWidth);
+  const setSidebarCollapsed = (collapsed) => {
+    shell.classList.toggle('sidebar-collapsed', collapsed);
+    sideToggle.textContent = collapsed ? '›' : '‹';
+    sideToggle.setAttribute('aria-label', collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral');
+    sideToggle.title = collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral';
+    sideToggle.setAttribute('aria-expanded', String(!collapsed));
+    try { localStorage.setItem('rotinas:sidebar-collapsed', String(collapsed)); } catch { /* preferência opcional */ }
+  };
+  setSidebarCollapsed(localStorage.getItem('rotinas:sidebar-collapsed') === 'true');
+  sideToggle.addEventListener('click', () => setSidebarCollapsed(!shell.classList.contains('sidebar-collapsed')));
+
+  let resizingPointer = null;
+  const stopResize = (event) => {
+    if (resizingPointer == null || (event && event.pointerId !== resizingPointer)) return;
+    try { if (sideResize.hasPointerCapture(resizingPointer)) sideResize.releasePointerCapture(resizingPointer); } catch { /* captura já liberada */ }
+    resizingPointer = null;
+    sideResize.classList.remove('is-resizing');
+  };
+  sideResize.addEventListener('pointerdown', (event) => {
+    if (shell.classList.contains('sidebar-collapsed') || event.button > 0) return;
+    event.preventDefault();
+    resizingPointer = event.pointerId;
+    sideResize.classList.add('is-resizing');
+    try { sideResize.setPointerCapture(event.pointerId); } catch { /* fallback */ }
+  });
+  sideResize.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== resizingPointer) return;
+    applySidebarWidth(event.clientX - shell.getBoundingClientRect().left);
+  });
+  sideResize.addEventListener('pointerup', stopResize);
+  sideResize.addEventListener('pointercancel', stopResize);
+  sideResize.addEventListener('lostpointercapture', stopResize);
+  sideResize.addEventListener('dblclick', () => applySidebarWidth(252));
+  sideResize.addEventListener('keydown', (event) => {
+    if (event.key === 'Home') { event.preventDefault(); applySidebarWidth(252); }
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const current = Number.parseInt(getComputedStyle(shell).getPropertyValue('--sidebar-width'), 10) || 252;
+      applySidebarWidth(current + (event.key === 'ArrowRight' ? 12 : -12));
+    }
+  });
 
   main.addEventListener('focusout', () =>
     setTimeout(() => {
