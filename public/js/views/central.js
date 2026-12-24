@@ -396,6 +396,19 @@ function videoCard(video) {
   const dateText = date && !Number.isNaN(date.getTime())
     ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(date)
     : '';
+  const thumbnail = h('img', { class: 'youtube-video-thumb', src: video.thumbnail, alt: '', loading: 'lazy' });
+  const placeholder = h('div', { class: 'youtube-video-thumb-placeholder', hidden: true },
+    h('span', {}, 'Miniatura indisponível'),
+  );
+  thumbnail.addEventListener('error', () => {
+    if (thumbnail.dataset.fallbackUsed !== 'true' && video.thumbnailFallback) {
+      thumbnail.dataset.fallbackUsed = 'true';
+      thumbnail.src = video.thumbnailFallback;
+      return;
+    }
+    thumbnail.hidden = true;
+    placeholder.hidden = false;
+  });
   return h('a', {
     class: 'youtube-video-card',
     href: video.url,
@@ -403,7 +416,8 @@ function videoCard(video) {
     rel: 'noopener noreferrer',
   },
     h('div', { class: 'youtube-video-thumb-wrap' },
-      h('img', { class: 'youtube-video-thumb', src: video.thumbnail, alt: '', loading: 'lazy' }),
+      thumbnail,
+      placeholder,
       h('span', { class: 'youtube-play-mark', 'aria-hidden': 'true' }, '▶'),
     ),
     h('div', { class: 'youtube-video-info' },
