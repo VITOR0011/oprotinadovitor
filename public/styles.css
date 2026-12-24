@@ -5663,3 +5663,19 @@ a.col:hover b {
     margin-left: auto;
   }
 }
+
+
+.youtube-video-thumb-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 0.82rem;
+  text-align: center;
+}
+.youtube-video-thumb-placeholder[hidden] {
+  display: none;
+}
