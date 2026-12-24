@@ -76,3 +76,22 @@ for (const token of [
   if (!css.includes(token)) throw new Error('Requested UI fix missing: ' + token);
 }
 console.log('Compact menu expansion marker, clean resize edge and Central alignment are present.');
+
+const auth = fs.readFileSync('public/js/auth.js', 'utf8');
+const worker = fs.readFileSync('worker/index.js', 'utf8');
+const googleAuth = fs.readFileSync('worker/google-auth.js', 'utf8');
+for (const [source, tokens] of [
+  [app, ['prepareGoogleLogin', 'google.accounts.id.initialize', 'google.accounts.id.renderButton']],
+  [auth, ['googleConfig', '/api/google/config', 'googleLogin', '/api/google/login']],
+  [worker, ['verifyGoogleIdToken', '/api/google/config', '/api/google/login', 'GOOGLE_ALLOWED_EMAIL', 'g_nonce']],
+  [googleAuth, ['RS256', 'claims.iss', 'claims.aud', 'claims.exp', 'claims.nonce', 'claims.email_verified']],
+]) {
+  for (const token of tokens) {
+    if (!source.includes(token)) throw new Error('Google sign-in contract missing: ' + token);
+  }
+}
+if (!worker.includes('https://accounts.google.com/gsi/client')
+  || !worker.includes('https://accounts.google.com/gsi/')) {
+  throw new Error('Google Identity Services origins are missing from the Worker CSP.');
+}
+console.log('Optional Google sign-in, nonce protection, allowlist and CSP are present.');
