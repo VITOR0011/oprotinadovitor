@@ -7,6 +7,12 @@ import { goalForm, taskForm } from '../forms.js';
 
 let filter = 'todas';
 
+document.addEventListener('click', (event) => {
+  document.querySelectorAll('.task-move-menu[open]').forEach((menu) => {
+    if (!menu.contains(event.target)) menu.removeAttribute('open');
+  });
+});
+
 function deadline(prazo) {
   if (!prazo) return null;
   const days = Math.round((parseYmd(prazo) - parseYmd(ymd())) / 86400000);
