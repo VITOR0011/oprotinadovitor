@@ -46,7 +46,12 @@ function taskRow(task, cat, loose = false) {
             class: 'btn',
             onclick: () => {
               moveMenu.removeAttribute('open');
-              store.patch(task.id, { goalId: destination.id, ordem: 9999 });
+              const targetGoal = destination.id ? store.get(destination.id) : null;
+              store.patch(task.id, {
+                goalId: destination.id,
+                cat: targetGoal?.cat || task.cat,
+                ordem: 9999,
+              });
               toast('Tarefa movida para ' + destination.label.toLowerCase() + '.');
             },
           }, destination.label),
