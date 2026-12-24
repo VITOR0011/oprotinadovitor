@@ -60,19 +60,19 @@ export function render(root) {
     h(
       'header',
       { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Semana', info('Organize os horários da semana. Abra qualquer dia para entrar na respectiva folha diária.'))),
+      h('div', {}, h('h1', {}, 'Semana', info('Planeje horários reservados que se repetem durante a semana. Um bloco reserva tempo para uma atividade; não é um hábito para marcar nem uma tarefa para concluir. Abra um dia para executar as atividades na Folha do dia.'))),
       h('div', { class: 'head-actions' },
-        h('a', { class: 'btn', href: '#/hoje?data=' + ymd(new Date()), 'data-route': 'hoje' }, 'Folha de hoje'),
-        h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Novo bloco'),
+        h('a', { class: 'btn', href: '#/hoje?data=' + ymd(new Date()), 'data-route': 'hoje' }, 'Abrir hoje'),
+        h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Novo horário'),
       ),
     ),
-    blocos.length ? null : empty('Nenhum bloco ainda. Comece pelos compromissos fixos e depois encaixe as demais atividades.', h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Criar o primeiro bloco')),
+    blocos.length ? null : empty('Nenhum horário reservado ainda. Comece pelos compromissos fixos e depois distribua suas atividades.', h('button', { class: 'btn primary', onclick: () => blocoForm() }, 'Reservar primeiro horário')),
     h('div', { class: 'week-grid' }, columns),
     totals.length
       ? h(
           'section',
           { class: 'block' },
-          h('h2', {}, 'Total planejado na semana'),
+          h('h2', {}, 'Tempo reservado na semana'),
           h('div', { class: 'chips' }, totals.map(([c, m]) => h('span', { class: 'chip-line' }, chip(c.id), ` ${fmtH(m)}`))),
         )
       : null,
