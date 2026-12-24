@@ -114,17 +114,22 @@ function statusLabel() {
 
 function showApp() {
   const route = (id) => ROUTES.find((item) => item[0] === id);
-  const shortLabels = {
-    inicio: 'IN', hoje: 'HO', estudo: 'ES', central: 'CE',
-    semana: 'SE', habitos: 'HB', metas: 'MT', calendario: 'CA',
-    olimpiadas: 'OL', caderno: 'CD', revisao: 'RV', ajustes: 'CF', tutorial: 'TU',
+  const navIcons = {
+    inicio: '⌂', hoje: '◷', estudo: '▤', central: '◇',
+    semana: '▦', habitos: '✓', metas: '◎', calendario: '▣',
+    olimpiadas: '★', caderno: '▧', revisao: '↻', ajustes: '⚙', tutorial: '?',
+  };
+  const groupIcons = {
+    Planejamento: '▦',
+    'Competições e revisão': '★',
+    Sistema: '⚙',
   };
   const makeLinks = (ids) => ids.map((id) => {
     const item = route(id);
     return h('a', {
       href: '#/' + id,
       'data-route': id,
-      'data-short': shortLabels[id] || item[1].slice(0, 1).toUpperCase(),
+      'data-icon': navIcons[id] || '•',
       'aria-label': item[1],
       title: item[1],
     }, item[1]);
@@ -132,7 +137,11 @@ function showApp() {
   const status = () => h('div', { class: 'nav-status' }, statusEl);
   const group = (label, ids, open = false, className = 'side-group') =>
     h('details', { class: className, open },
-      h('summary', { title: label, 'aria-label': label }, label),
+      h('summary', {
+        title: label,
+        'aria-label': label,
+        'data-icon': groupIcons[label] || '•',
+      }, label),
       h('nav', { 'aria-label': label }, makeLinks(ids)),
     );
 
@@ -160,10 +169,10 @@ function showApp() {
     role: 'separator',
     'aria-orientation': 'vertical',
     'aria-label': 'Redimensionar menu lateral',
-    'aria-valuemin': '200',
+    'aria-valuemin': '76',
     'aria-valuemax': '340',
     tabindex: '0',
-    title: 'Arraste para redimensionar. Duplo clique para restaurar.',
+    title: 'Arraste para compactar ou ampliar. Duplo clique para restaurar.',
   });
   const side = h('nav', { class: 'side', 'aria-label': 'Navegação principal' },
     sideBrand,
@@ -231,12 +240,13 @@ function showApp() {
   const storedWidth = Number(localStorage.getItem('rotinas:sidebar-width'));
   sideResize.setAttribute('aria-valuenow', '252');
   const applySidebarWidth = (width) => {
-    const next = Math.max(200, Math.min(340, Math.round(width)));
+    const next = Math.max(76, Math.min(340, Math.round(width)));
     shell.style.setProperty('--sidebar-width', next + 'px');
+    shell.classList.toggle('sidebar-compact', next <= 124);
     sideResize.setAttribute('aria-valuenow', String(next));
     try { localStorage.setItem('rotinas:sidebar-width', String(next)); } catch { /* preferência opcional */ }
   };
-  if (Number.isFinite(storedWidth) && storedWidth >= 200 && storedWidth <= 340) applySidebarWidth(storedWidth);
+  if (Number.isFinite(storedWidth) && storedWidth >= 76 && storedWidth <= 340) applySidebarWidth(storedWidth);
 
   const setSidebarHidden = (hidden) => {
     shell.classList.toggle('sidebar-hidden', hidden);
