@@ -88,38 +88,57 @@ export function sortable(container, onChange) {
     if (!drag) return;
     const candidates = items();
     if (!candidates.length) {
-      if (container.firstElementChild !== drag.placeholder) {
-        const before = new Map();
-        container.prepend(drag.placeholder);
-        animateLayout(before);
-      }
+      if (container.firstElementChild !== drag.placeholder) container.prepend(drag.placeholder);
       return;
     }
 
-    // Encontra o item mais próximo em qualquer ponto da lista, não apenas o vizinho atual.
-    let target = null;
-    let bestScore = Infinity;
-    let targetRect = null;
-    for (const candidate of candidates) {
-      const rect = candidate.getBoundingClientRect();
-      const dx = (clientX - (rect.left + rect.width / 2)) / Math.max(rect.width / 2, 1);
-      const dy = (clientY - (rect.top + rect.height / 2)) / Math.max(rect.height / 2, 1);
-      const score = dx * dx + dy * dy;
-      if (score < bestScore) {
-        bestScore = score;
-        target = candidate;
-        targetRect = rect;
+    // Agrupa os cartões por linha. Em listas de uma coluna, a posição horizontal
+    // é ignorada; em grades, a coluna só decide depois de identificar a linha.
+    const measured = candidates.map((item) => ({ item, rect: item.getBoundingClientRect() }));
+    const rows = [];
+    for (const entry of measured.sort((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left)) {
+      const tolerance = Math.max(8, entry.rect.height * 0.35);
+      let row = rows.find((candidate) => Math.abs(candidate.top - entry.rect.top) <= tolerance);
+      if (!row) {
+        row = { top: entry.rect.top, bottom: entry.rect.bottom, items: [] };
+        rows.push(row);
+      }
+      row.items.push(entry);
+      row.top = Math.min(row.top, entry.rect.top);
+      row.bottom = Math.max(row.bottom, entry.rect.bottom);
+    }
+    rows.sort((a, b) => a.top - b.top);
+
+    let anchor = null;
+    if (rows.length === 1) {
+      const row = rows[0].items.sort((a, b) => a.rect.left - b.rect.left);
+      anchor = row.find((entry) => clientX < entry.rect.left + entry.rect.width / 2)?.item || null;
+    } else if (clientY <= rows[0].top) {
+      anchor = rows[0].items[0].item;
+    } else if (clientY >= rows[rows.length - 1].bottom) {
+      anchor = null;
+    } else {
+      const row = rows.reduce((best, candidate) => {
+        const distance = clientY < candidate.top
+          ? candidate.top - clientY
+          : clientY > candidate.bottom ? clientY - candidate.bottom : 0;
+        return !best || distance < best.distance
+          ? { row: candidate, distance }
+          : best;
+      }, null).row;
+      const ordered = row.items.sort((a, b) => a.rect.left - b.rect.left);
+      if (ordered.length === 1) {
+        const entry = ordered[0];
+        anchor = clientY < entry.rect.top + entry.rect.height / 2
+          ? entry.item
+          : entry.item.nextElementSibling;
+      } else {
+        anchor = ordered.find((entry) => clientX < entry.rect.left + entry.rect.width / 2)?.item || ordered[ordered.length - 1].item.nextElementSibling;
       }
     }
-    if (!target || !targetRect) return;
 
-    // Em cartões lado a lado, a posição horizontal decide; em listas, a vertical.
-    const dx = (clientX - (targetRect.left + targetRect.width / 2)) / Math.max(targetRect.width, 1);
-    const dy = (clientY - (targetRect.top + targetRect.height / 2)) / Math.max(targetRect.height, 1);
-    const after = Math.abs(dx) > Math.abs(dy) ? dx > 0 : dy > 0;
-    const anchor = after ? target.nextElementSibling : target;
-    if (anchor === drag.placeholder || (!after && target.previousElementSibling === drag.placeholder)) return;
-    if (after && anchor == null && container.lastElementChild === drag.placeholder) return;
+    if (anchor === drag.placeholder || (anchor && anchor.previousElementSibling === drag.placeholder)) return;
+    if (!anchor && container.lastElementChild === drag.placeholder) return;
 
     const before = new Map(candidates.map((item) => [item, item.getBoundingClientRect()]));
     container.insertBefore(drag.placeholder, anchor);
@@ -195,6 +214,7 @@ export function sortable(container, onChange) {
 
   function onPointerUp(event) {
     if (!drag || event.pointerId !== drag.pointerId) return;
+    if (drag.moved) movePlaceholder(event.clientX, event.clientY);
     finish(false);
   }
 
