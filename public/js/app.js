@@ -44,6 +44,19 @@ let routeId = null;
 let started = false;
 let statusEl = null;
 
+function applyTheme(theme = 'system') {
+  const selected = ['system', 'light', 'dark'].includes(theme) ? theme : 'system';
+  document.documentElement.dataset.theme = selected;
+  const dark = selected === 'dark'
+    || (selected === 'system' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? '#121513' : '#f0f2ec');
+}
+
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+  if (document.documentElement.dataset.theme === 'system') applyTheme('system');
+});
+
 // ---------- entrada ----------
 function showMessage(title, text, action) {
   mount(app, h('main', { class: 'gate' }, h('h1', {}, title), h('p', { class: 'muted' }, text), action));
@@ -283,6 +296,7 @@ function paintStatus() {
 startDrafts(() => main);
 
 store.subscribe(() => {
+  applyTheme(store.get('settings:main')?.theme || 'system');
   if (!main) return;
   if (editing()) pending = true;
   else rerender();
@@ -335,6 +349,7 @@ function show(navigated) {
 // ---------- início ----------
 async function boot() {
   await store.init();
+  applyTheme(store.get('settings:main')?.theme || 'system');
   mount(app, h('p', { class: 'boot' }, 'Carregando'));
   const session = await auth.checkSession();
   if (session === 'login') return showLogin();
