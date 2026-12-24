@@ -80,7 +80,9 @@ await assert.rejects(() => verifyGoogleIdToken(wrongNonce, options, fetchKeys), 
 await assert.rejects(() => verifyGoogleIdToken(expiredToken, options, fetchKeys), /not authorized/);
 await assert.rejects(() => verifyGoogleIdToken(wrongAlgorithm, options, fetchKeys), /Unsupported/);
 
-const tampered = validToken.slice(0, -1) + (validToken.endsWith('A') ? 'B' : 'A');
+const [signedHeader, signedPayload, signedSignature] = validToken.split('.');
+const changedFirstCharacter = signedSignature[0] === 'A' ? 'B' : 'A';
+const tampered = signedHeader + '.' + signedPayload + '.' + changedFirstCharacter + signedSignature.slice(1);
 await assert.rejects(() => verifyGoogleIdToken(tampered, options, fetchKeys), /signature is invalid/);
 await assert.rejects(() => verifyGoogleIdToken(validToken, { ...options, nonce: '' }, fetchKeys), /not configured/);
 
