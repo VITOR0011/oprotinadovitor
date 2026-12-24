@@ -148,13 +148,13 @@ function showApp() {
   ];
   const primaryLinks = makeLinks(primaryIds);
   const sideGroups = secondaryGroups.map((g) => group(g.label, g.ids));
-  const sideToggle = h('button', {
-    type: 'button',
-    class: 'side-toggle',
-    'aria-label': 'Recolher menu lateral',
-    'aria-expanded': 'true',
-    title: 'Recolher menu lateral',
-  }, '‹');
+  const sideBrand = h('div', {
+    class: 'side-brand',
+    title: 'Arraste para a esquerda para ocultar o menu',
+  },
+    h('img', { class: 'brand-logo', src: '/icon.svg', alt: 'Rotinas', width: '36', height: '36' }),
+    h('div', { class: 'side-brand-copy' }, h('strong', {}, 'Rotinas'), h('span', {}, 'Seu espaço de organização')),
+  );
   const sideResize = h('div', {
     class: 'side-resize',
     role: 'separator',
@@ -166,11 +166,7 @@ function showApp() {
     title: 'Arraste para redimensionar. Duplo clique para restaurar.',
   });
   const side = h('nav', { class: 'side', 'aria-label': 'Navegação principal' },
-    h('div', { class: 'side-brand' },
-      h('img', { class: 'brand-logo', src: '/icon.svg', alt: 'Rotinas', width: '36', height: '36' }),
-      h('div', { class: 'side-brand-copy' }, h('strong', {}, 'Rotinas'), h('span', {}, 'Seu espaço de organização')),
-      sideToggle,
-    ),
+    sideBrand,
     h('p', { class: 'side-section-label' }, 'PRINCIPAL'),
     h('div', { class: 'side-primary' }, primaryLinks),
     h('p', { class: 'side-section-label side-section-label-secondary' }, 'ÁREAS'),
@@ -178,6 +174,11 @@ function showApp() {
     status(),
     sideResize,
   );
+  const sideReveal = h('div', {
+    class: 'side-reveal',
+    'aria-hidden': 'true',
+    title: 'Arraste da borda esquerda para mostrar o menu',
+  });
 
   const moreSummary = h('summary', { 'aria-label': 'Abrir outras áreas' }, 'Mais');
   const more = h('details', { class: 'more' }, moreSummary,
@@ -223,6 +224,7 @@ function showApp() {
     main,
     quick,
     h('nav', { class: 'bottom', 'aria-label': 'Navegação principal' }, bottomLinks, more),
+    sideReveal,
   );
   mount(app, shell);
 
@@ -235,16 +237,69 @@ function showApp() {
     try { localStorage.setItem('rotinas:sidebar-width', String(next)); } catch { /* preferência opcional */ }
   };
   if (Number.isFinite(storedWidth) && storedWidth >= 200 && storedWidth <= 340) applySidebarWidth(storedWidth);
-  const setSidebarCollapsed = (collapsed) => {
-    shell.classList.toggle('sidebar-collapsed', collapsed);
-    sideToggle.textContent = collapsed ? '›' : '‹';
-    sideToggle.setAttribute('aria-label', collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral');
-    sideToggle.title = collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral';
-    sideToggle.setAttribute('aria-expanded', String(!collapsed));
-    try { localStorage.setItem('rotinas:sidebar-collapsed', String(collapsed)); } catch { /* preferência opcional */ }
+
+  const setSidebarHidden = (hidden) => {
+    shell.classList.toggle('sidebar-hidden', hidden);
+    sideReveal.setAttribute('aria-hidden', String(!hidden));
+    try { localStorage.setItem('rotinas:sidebar-hidden', String(hidden)); } catch { /* preferência opcional */ }
   };
-  setSidebarCollapsed(localStorage.getItem('rotinas:sidebar-collapsed') === 'true');
-  sideToggle.addEventListener('click', () => setSidebarCollapsed(!shell.classList.contains('sidebar-collapsed')));
+  setSidebarHidden(localStorage.getItem('rotinas:sidebar-hidden') === 'true');
+
+  // Para abrir: comece na borda esquerda da janela e arraste para a direita.
+  let openingPointer = null;
+  const stopOpening = (event) => {
+    if (!openingPointer || (event && event.pointerId !== openingPointer.id)) return;
+    try {
+      if (sideReveal.hasPointerCapture(openingPointer.id)) sideReveal.releasePointerCapture(openingPointer.id);
+    } catch { /* captura já liberada */ }
+    openingPointer = null;
+  };
+  sideReveal.addEventListener('pointerdown', (event) => {
+    if (!shell.classList.contains('sidebar-hidden') || event.button > 0) return;
+    event.preventDefault();
+    openingPointer = { id: event.pointerId, x: event.clientX };
+    try { sideReveal.setPointerCapture(event.pointerId); } catch { /* fallback */ }
+  });
+  sideReveal.addEventListener('pointermove', (event) => {
+    if (!openingPointer || event.pointerId !== openingPointer.id) return;
+    if (event.clientX - openingPointer.x >= 52) {
+      setSidebarHidden(false);
+      stopOpening(event);
+    }
+  });
+  sideReveal.addEventListener('pointerup', stopOpening);
+  sideReveal.addEventListener('pointercancel', stopOpening);
+  sideReveal.addEventListener('lostpointercapture', stopOpening);
+
+  // Para fechar: arraste o cabeçalho do menu para a esquerda.
+  let closingPointer = null;
+  const stopClosing = (event) => {
+    if (!closingPointer || (event && event.pointerId !== closingPointer.id)) return;
+    try {
+      if (sideBrand.hasPointerCapture(closingPointer.id)) sideBrand.releasePointerCapture(closingPointer.id);
+    } catch { /* captura já liberada */ }
+    closingPointer = null;
+    sideBrand.classList.remove('is-dragging');
+  };
+  sideBrand.addEventListener('pointerdown', (event) => {
+    if (shell.classList.contains('sidebar-hidden') || event.button > 0) return;
+    closingPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    sideBrand.classList.add('is-dragging');
+    try { sideBrand.setPointerCapture(event.pointerId); } catch { /* fallback */ }
+  });
+  sideBrand.addEventListener('pointermove', (event) => {
+    if (!closingPointer || event.pointerId !== closingPointer.id) return;
+    const dx = event.clientX - closingPointer.x;
+    const dy = event.clientY - closingPointer.y;
+    if (dx <= -52 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      event.preventDefault();
+      setSidebarHidden(true);
+      stopClosing(event);
+    }
+  });
+  sideBrand.addEventListener('pointerup', stopClosing);
+  sideBrand.addEventListener('pointercancel', stopClosing);
+  sideBrand.addEventListener('lostpointercapture', stopClosing);
 
   let resizingPointer = null;
   const stopResize = (event) => {
@@ -254,7 +309,7 @@ function showApp() {
     sideResize.classList.remove('is-resizing');
   };
   sideResize.addEventListener('pointerdown', (event) => {
-    if (shell.classList.contains('sidebar-collapsed') || event.button > 0) return;
+    if (shell.classList.contains('sidebar-hidden') || event.button > 0) return;
     event.preventDefault();
     resizingPointer = event.pointerId;
     sideResize.classList.add('is-resizing');
