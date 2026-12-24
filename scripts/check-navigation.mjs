@@ -95,3 +95,20 @@ if (!worker.includes('https://accounts.google.com/gsi/client')
   throw new Error('Google Identity Services origins are missing from the Worker CSP.');
 }
 console.log('Optional Google sign-in, nonce protection, allowlist and CSP are present.');
+
+for (const token of [
+  'function connectMenuFor(item)',
+  'function linkedActivity(item)',
+  'connectMenuFor(item)',
+]) {
+  if (!central.includes(token)) throw new Error('Central integration missing: ' + token);
+}
+for (const token of [
+  '.central-item-actions',
+  '.central-plan-connect-menu',
+  '.notebook-photo-control-group .btn',
+  '@media (max-width: 520px)',
+]) {
+  if (!css.includes(token)) throw new Error('Responsive design refinement missing: ' + token);
+}
+console.log('Central-to-task/study links and responsive component refinements are present.');
