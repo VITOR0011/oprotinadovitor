@@ -227,6 +227,7 @@ function showApp() {
   mount(app, shell);
 
   const storedWidth = Number(localStorage.getItem('rotinas:sidebar-width'));
+  sideResize.setAttribute('aria-valuenow', '252');
   const applySidebarWidth = (width) => {
     const next = Math.max(200, Math.min(340, Math.round(width)));
     shell.style.setProperty('--sidebar-width', next + 'px');
