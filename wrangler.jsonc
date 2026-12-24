@@ -30,6 +30,7 @@
       "database_id": "271eda05-1877-439a-8a41-28a76dbb920e"
     }
   ],
+  // Preview uses isolated resources; never point this binding at production D1.
   "previews": {
     "ai": {
       "binding": "AI"
