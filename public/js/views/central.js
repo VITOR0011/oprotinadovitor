@@ -64,6 +64,12 @@ const link = (label, href, cls = 'btn') => h('a', { class: cls, href }, label);
 const areaUrl = (id) => '#/central?area=' + encodeURIComponent(id);
 const tabUrl = (area, tab) => '#/central?area=' + encodeURIComponent(area) + '&tab=' + encodeURIComponent(tab);
 
+document.addEventListener('click', (event) => {
+  document.querySelectorAll('.central-add-menu[open], .central-plan-connect[open]').forEach((menu) => {
+    if (!menu.contains(event.target)) menu.removeAttribute('open');
+  });
+});
+
 function openEditor(area, kind, item = null) {
   const values = item || {};
   const title = h('input', { type: 'text', value: values.title || '', maxlength: 100, placeholder: kind === 'material' ? 'Ex.: Banco de provas da OBMEP' : 'Dê um título claro' });
