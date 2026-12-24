@@ -25,3 +25,30 @@ jobs:
       - name: Check JSON configuration
         run: |
           node -e "const fs=require('node:fs'); for (const f of ['package.json','wrangler.jsonc','public/manifest.webmanifest']) JSON.parse(fs.readFileSync(f,'utf8'));"
+      - name: Check Worker inline assets
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const worker = fs.readFileSync('worker/index.js', 'utf8');
+          const files = {
+            INLINE_STYLES: 'public/styles.css',
+            INLINE_SW: 'public/sw.js',
+            INLINE_UI: 'public/js/ui.js',
+            INLINE_CENTRAL: 'public/js/views/central.js',
+            INLINE_CADERNO: 'public/js/views/caderno.js',
+            INLINE_FORMS: 'public/js/forms.js',
+            INLINE_NOTIFICATIONS: 'public/js/notifications.js',
+            INLINE_HABITS: 'public/js/views/habits.js',
+            INLINE_GOALS: 'public/js/views/goals.js',
+            INLINE_TODAY: 'public/js/views/today.js',
+            INLINE_SETTINGS: 'public/js/views/settings.js',
+          };
+          for (const [name, path] of Object.entries(files)) {
+            const match = worker.match(new RegExp('^const ' + name + ' = (.*);, 'm'));
+            if (!match) throw new Error('Missing Worker fallback: ' + name);
+            const inline = JSON.parse(match[1]);
+            const source = fs.readFileSync(path, 'utf8');
+            if (inline !== source) throw new Error(name + ' diverges from ' + path);
+            console.log(name + ' matches ' + path);
+          }
+          NODE
