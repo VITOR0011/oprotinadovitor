@@ -17,6 +17,14 @@ function deadline(prazo) {
 }
 
 function taskRow(task, cat, loose = false) {
+  const source = task.sourceItemId ? store.get(task.sourceItemId) : null;
+  const sourceLink = source
+    ? h('a', {
+        class: 'task-source-link',
+        href: '#/central?area=' + encodeURIComponent(task.sourceArea || source.area) + '&tab=plan',
+        title: 'Abrir plano de origem na Central',
+      }, 'Central: ' + source.title)
+    : null;
   return h('li', {
     class: 'row task-row' + (task.done ? ' is-done' : ''),
     'data-sort-item': '',
@@ -37,6 +45,7 @@ function taskRow(task, cat, loose = false) {
       }, fmtDate(task.prazo)) : null,
       task.hora ? h('span', { class: 'time' }, task.fim ? task.hora + '–' + task.fim : task.hora) : task.fim ? h('span', { class: 'time' }, 'até ' + task.fim) : null,
       loose ? chip(task.cat) : null,
+      sourceLink,
     ),
     h('div', { class: 'task-actions' },
       h('button', {
