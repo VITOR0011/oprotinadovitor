@@ -22,6 +22,8 @@ jobs:
             echo "Checking $file"
             node --input-type=module --check < "$file"
           done < <(find public/js worker -name '*.js' -print0)
+      - name: Check navigation states and accessibility
+        run: node scripts/check-navigation.mjs
       - name: Check JSON configuration
         run: |
           node --input-type=module <<'NODE'
