@@ -44,9 +44,10 @@ jobs:
             INLINE_SETTINGS: 'public/js/views/settings.js',
           };
           for (const [name, path] of Object.entries(files)) {
-            const match = worker.match(new RegExp('^const ' + name + ' = (.*);, 'm'));
-            if (!match) throw new Error('Missing Worker fallback: ' + name);
-            const inline = JSON.parse(match[1]);
+            const prefix = 'const ' + name + ' = ';
+            const line = worker.split('\n').find((entry) => entry.startsWith(prefix));
+            if (!line || !line.endsWith(';')) throw new Error('Missing Worker fallback: ' + name);
+            const inline = JSON.parse(line.slice(prefix.length, -1));
             const source = fs.readFileSync(path, 'utf8');
             if (inline !== source) throw new Error(name + ' diverges from ' + path);
             console.log(name + ' matches ' + path);
