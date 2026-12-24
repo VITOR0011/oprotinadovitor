@@ -24,7 +24,15 @@ jobs:
           done < <(find public/js worker -name '*.js' -print0)
       - name: Check JSON configuration
         run: |
-          node -e "const fs=require('node:fs'); for (const f of ['package.json','wrangler.jsonc','public/manifest.webmanifest']) JSON.parse(fs.readFileSync(f,'utf8'));"
+          node --input-type=module <<'NODE'
+import fs from 'node:fs';
+for (const file of ['package.json', 'public/manifest.webmanifest']) {
+  JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+// wrangler.jsonc permits JSONC comments; strip full-line comments before parsing.
+const wrangler = fs.readFileSync('wrangler.jsonc', 'utf8').replace(/^\\s*\\/\\/.*$/gm, '');
+JSON.parse(wrangler);
+NODE
       - name: Check Worker inline assets
         run: |
           node --input-type=module <<'NODE'
