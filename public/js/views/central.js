@@ -216,9 +216,6 @@ function noteCard(item) {
 }
 function planCard(item) {
   const done = item.status === 'done';
-  const relatedTasks = store.list('task').filter((task) => task.sourceItemId === item.id);
-  const relatedSessions = store.list('session').filter((session) => session.sourceItemId === item.id);
-  const studyMinutes = relatedSessions.reduce((total, session) => total + Number(session.min || 0), 0);
   const connectMenu = connectMenuFor(item);
   return h('article', { class: 'central-item-card central-plan-card' + (done ? ' is-done' : '') },
     h('div', { class: 'central-item-topline' }, h('span', { class: 'central-type' }, done ? 'Concluído' : 'Em aberto'), h('span', { class: 'muted small-text' }, dateLabel(item.due))),
