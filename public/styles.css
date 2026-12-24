@@ -7068,3 +7068,41 @@ dialog.sheet {
 .central-area-counts {
   text-align: left;
 }
+
+
+/* Login com Google: aparece somente quando a autenticação estiver configurada. */
+.google-signin[hidden] {
+  display: none;
+}
+.google-signin {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 18px;
+}
+.google-signin-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  color: var(--ink-2);
+  font-size: 0.78rem;
+}
+.google-signin-divider::before,
+.google-signin-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.google-signin-button {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+.google-signin .muted {
+  min-height: 1.2em;
+  text-align: center;
+}
