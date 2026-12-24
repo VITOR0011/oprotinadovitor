@@ -30,6 +30,18 @@
       "database_id": "271eda05-1877-439a-8a41-28a76dbb920e"
     }
   ],
+  "previews": {
+    "ai": {
+      "binding": "AI"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "rotinas-preview",
+        "database_id": "74cd293f-da63-4556-bda0-3e34c0f67460"
+      }
+    ]
+  },
   "triggers": {
     "crons": [
       "* * * * *"
