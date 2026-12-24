@@ -401,24 +401,48 @@ function openChannelEditor(item = null) {
   url.focus();
 }
 
+function youtubeThumbnailCandidates(video) {
+  const id = String(video?.id || '');
+  const variants = /^[a-zA-Z0-9_-]{6,32}$/.test(id)
+    ? ['maxresdefault', 'sddefault', 'hqdefault', 'mqdefault', 'default']
+      .map((quality) => 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/' + quality + '.jpg')
+    : [];
+  const candidates = [video?.thumbnail, ...variants, video?.thumbnailFallback];
+  return [...new Set(candidates.filter((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:'
+        && (url.hostname === 'ytimg.com' || url.hostname.endsWith('.ytimg.com'));
+    } catch {
+      return false;
+    }
+  }))];
+}
+
 function videoCard(video) {
   const date = video.published ? new Date(video.published) : null;
   const dateText = date && !Number.isNaN(date.getTime())
     ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(date)
     : '';
-  const thumbnail = h('img', { class: 'youtube-video-thumb', src: video.thumbnail, alt: '', loading: 'lazy' });
+  const thumbnail = h('img', { class: 'youtube-video-thumb', alt: '', loading: 'lazy', decoding: 'async' });
   const placeholder = h('div', { class: 'youtube-video-thumb-placeholder', hidden: true },
     h('span', {}, 'Miniatura indisponível'),
   );
-  thumbnail.addEventListener('error', () => {
-    if (thumbnail.dataset.fallbackUsed !== 'true' && video.thumbnailFallback) {
-      thumbnail.dataset.fallbackUsed = 'true';
-      thumbnail.src = video.thumbnailFallback;
+  const candidates = youtubeThumbnailCandidates(video);
+  let candidateIndex = 0;
+  const loadNextThumbnail = () => {
+    const next = candidates[candidateIndex++];
+    if (next) {
+      thumbnail.hidden = false;
+      thumbnail.src = next;
       return;
     }
     thumbnail.hidden = true;
     placeholder.hidden = false;
-  });
+  };
+  thumbnail.addEventListener('error', loadNextThumbnail);
+  loadNextThumbnail();
+
   return h('a', {
     class: 'youtube-video-card',
     href: video.url,
