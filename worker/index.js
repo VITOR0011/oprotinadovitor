@@ -116,6 +116,15 @@ async function googleLogin(request, env, url) {
   const nonce = getCookie(request, 'g_nonce');
   if (!nonce) return json({ error: 'A verificação expirou. Atualize a página e tente novamente.' }, 401, clearCookie);
 
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  const since = Date.now() - WINDOW_MS;
+  await env.DB.prepare('DELETE FROM login_attempts WHERE ts < ?1').bind(since).run();
+  const attempts = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE ip = ?1 AND ts > ?2').bind(ip, since).first();
+  if ((attempts?.n ?? 0) >= MAX_ATTEMPTS) {
+    return json({ error: 'Muitas tentativas. Tente de novo em 15 minutos.' }, 429, clearCookie);
+  }
+  await env.DB.prepare('INSERT INTO login_attempts (ip, ts) VALUES (?1, ?2)').bind(ip, Date.now()).run();
+
   let credential = '';
   try {
     credential = String((await request.json()).credential || '');
@@ -129,6 +138,7 @@ async function googleLogin(request, env, url) {
       allowedEmail: env.GOOGLE_ALLOWED_EMAIL,
       nonce,
     });
+    await env.DB.prepare('DELETE FROM login_attempts WHERE ip = ?1').bind(ip).run();
     const token = await makeToken(env);
     return json({ ok: true }, 200, {
       'set-cookie': [
