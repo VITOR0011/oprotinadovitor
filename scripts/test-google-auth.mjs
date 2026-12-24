@@ -66,30 +66,19 @@ const validToken = await issueToken();
 const valid = await verifyGoogleIdToken(validToken, options, fetchKeys);
 assert.deepEqual(valid, { email: allowedEmail, subject: 'google-subject-123' });
 
-await assert.rejects(
-  () => verifyGoogleIdToken(await issueToken({ aud: 'another-client.apps.googleusercontent.com' }), options, fetchKeys),
-  /not authorized/,
-);
-await assert.rejects(
-  () => verifyGoogleIdToken(await issueToken({ email: 'someone-else@example.com' }), options, fetchKeys),
-  /not authorized/,
-);
-await assert.rejects(
-  () => verifyGoogleIdToken(await issueToken({ email_verified: false }), options, fetchKeys),
-  /not authorized/,
-);
-await assert.rejects(
-  () => verifyGoogleIdToken(await issueToken({ nonce: 'different-nonce' }), options, fetchKeys),
-  /not authorized/,
-);
-await assert.rejects(
-  () => verifyGoogleIdToken(await issueToken({ exp: Math.floor(Date.now() / 1000) - 1 }), options, fetchKeys),
-  /not authorized/,
-);
-await assert.rejects(
-  () => verifyGoogleIdToken(await issueToken({}, { alg: 'none' }), options, fetchKeys),
-  /Unsupported/,
-);
+const wrongAudience = await issueToken({ aud: 'another-client.apps.googleusercontent.com' });
+const wrongEmail = await issueToken({ email: 'someone-else@example.com' });
+const unverifiedEmail = await issueToken({ email_verified: false });
+const wrongNonce = await issueToken({ nonce: 'different-nonce' });
+const expiredToken = await issueToken({ exp: Math.floor(Date.now() / 1000) - 1 });
+const wrongAlgorithm = await issueToken({}, { alg: 'none' });
+
+await assert.rejects(() => verifyGoogleIdToken(wrongAudience, options, fetchKeys), /not authorized/);
+await assert.rejects(() => verifyGoogleIdToken(wrongEmail, options, fetchKeys), /not authorized/);
+await assert.rejects(() => verifyGoogleIdToken(unverifiedEmail, options, fetchKeys), /not authorized/);
+await assert.rejects(() => verifyGoogleIdToken(wrongNonce, options, fetchKeys), /not authorized/);
+await assert.rejects(() => verifyGoogleIdToken(expiredToken, options, fetchKeys), /not authorized/);
+await assert.rejects(() => verifyGoogleIdToken(wrongAlgorithm, options, fetchKeys), /Unsupported/);
 
 const tampered = validToken.slice(0, -1) + (validToken.endsWith('A') ? 'B' : 'A');
 await assert.rejects(() => verifyGoogleIdToken(tampered, options, fetchKeys), /signature is invalid/);
