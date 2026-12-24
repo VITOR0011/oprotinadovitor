@@ -69,6 +69,85 @@ function showLogin(error = '') {
   const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true, 'aria-label': 'Senha', placeholder: 'Senha' });
   const err = h('p', { class: 'error', role: 'alert' }, error);
   const btn = h('button', { class: 'btn primary big', type: 'submit' }, 'Entrar');
+  const googleButton = h('div', { class: 'google-signin-button', 'aria-label': 'Entrar com Google' });
+  const googleStatus = h('p', { class: 'muted small-text', role: 'status' });
+  const googleArea = h('section', { class: 'google-signin', hidden: true },
+    h('div', { class: 'google-signin-divider' }, h('span', {}, 'ou entre com Google')),
+    googleButton,
+    googleStatus,
+  );
+
+  const finishGoogleLogin = async (credential) => {
+    if (!credential) {
+      googleStatus.textContent = 'O Google não retornou uma credencial. Tente novamente.';
+      return;
+    }
+    googleStatus.textContent = 'Verificando sua conta…';
+    try {
+      const result = await auth.googleLogin(credential);
+      if (result.ok) {
+        localStorage.setItem('hadSession', '1');
+        return boot();
+      }
+      googleStatus.textContent = result.error || 'Não foi possível entrar com o Google.';
+      err.textContent = result.error || 'Não foi possível entrar com o Google.';
+    } catch {
+      googleStatus.textContent = 'Não foi possível validar sua conta Google. Use a senha ou tente novamente.';
+    }
+  };
+
+  const prepareGoogleLogin = async () => {
+    try {
+      const config = await auth.googleConfig();
+      if (!config.enabled || !config.clientId || !config.nonce) return;
+      googleArea.hidden = false;
+      googleStatus.textContent = 'Carregando acesso do Google…';
+
+      const renderButton = () => {
+        if (!window.google?.accounts?.id) {
+          googleStatus.textContent = 'O acesso do Google não carregou. Você ainda pode entrar com sua senha.';
+          return;
+        }
+        window.google.accounts.id.initialize({
+          client_id: config.clientId,
+          nonce: config.nonce,
+          callback: (response) => finishGoogleLogin(response?.credential),
+        });
+        window.google.accounts.id.renderButton(googleButton, {
+          theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline',
+          size: 'large',
+          shape: 'rectangular',
+          text: 'continue_with',
+          width: Math.min(320, Math.max(240, window.innerWidth - 48)),
+          locale: 'pt-BR',
+        });
+        googleStatus.textContent = '';
+      };
+
+      if (window.google?.accounts?.id) {
+        renderButton();
+      } else {
+        let script = document.getElementById('google-identity-services');
+        if (!script) {
+          script = document.createElement('script');
+          script.id = 'google-identity-services';
+          script.src = 'https://accounts.google.com/gsi/client';
+          script.async = true;
+          script.defer = true;
+          script.addEventListener('load', renderButton, { once: true });
+          script.addEventListener('error', () => {
+            googleStatus.textContent = 'Não foi possível carregar o Google. Você ainda pode entrar com sua senha.';
+          }, { once: true });
+          document.head.append(script);
+        } else {
+          script.addEventListener('load', renderButton, { once: true });
+        }
+      }
+    } catch {
+      // A opção Google fica indisponível sem configuração; o login por senha continua ativo.
+    }
+  };
+
   mount(
     app,
     h(
@@ -98,8 +177,10 @@ function showLogin(error = '') {
         err,
         btn,
       ),
+      googleArea,
     ),
   );
+  prepareGoogleLogin();
   pw.focus();
 }
 
