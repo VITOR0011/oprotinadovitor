@@ -243,8 +243,6 @@ function itemGrid(items, renderer, emptyText, kind, area) {
     : empty(emptyText, addButton(kind, area));
 }
 function overview(root, area, items) {
-  const plans = items.filter((x) => x.kind === 'plan');
-  const openPlans = plans.filter((x) => x.status !== 'done');
   const recent = items.slice().sort(byNewest).slice(0, 6);
   const tabsFor = {
     material: 'material',
@@ -252,22 +250,27 @@ function overview(root, area, items) {
     plan: 'plan',
     review: 'review',
   };
+  const addMenu = h('details', { class: 'central-add-menu' },
+    h('summary', { class: 'btn primary' }, '＋ Adicionar'),
+    h('div', { class: 'central-add-menu-items' },
+      ...[['material', 'Material'], ['note', 'Anotação'], ['plan', 'Plano'], ['review', 'Revisão']].map(([kind, label]) =>
+        elButton(label, () => {
+          addMenu.removeAttribute('open');
+          openEditor(area.id, kind);
+        }, 'btn'),
+      ),
+    ),
+  );
   mount(root,
     h('div', { class: 'central-overview-grid' },
       h('section', { class: 'central-overview-main' },
         h('section', { class: 'central-start-panel' },
           h('div', {}, h('h2', {}, 'Adicionar à área', info('Salve uma referência, registre uma ideia ou organize o próximo passo.'))),
-          h('div', { class: 'central-quick-actions' },
-            addButton('material', area.id),
-            addButton('note', area.id),
-            addButton('plan', area.id),
-            addButton('review', area.id),
-          ),
+          addMenu,
         ),
         h('section', { class: 'central-overview-block' },
           h('div', { class: 'central-section-heading' },
             h('h2', {}, 'Recentes'),
-            link('Ver materiais', tabUrl(area.id, 'material'), 'text-link'),
           ),
           recent.length
             ? h('div', { class: 'central-recent-list' }, recent.map((item) =>
@@ -277,15 +280,7 @@ function overview(root, area, items) {
                   h('span', { class: 'muted small-text' }, dateLabel(new Date(item.updatedAt || Date.now()).toISOString().slice(0, 10))),
                 ),
               ))
-            : empty('Esta área ainda está vazia. Adicione o primeiro material ou escreva uma anotação.', addButton('material', area.id)),
-        ),
-      ),
-      h('aside', { class: 'central-overview-side' },
-        h('section', { class: 'central-count-panel' },
-          h('h3', {}, 'Nesta área'),
-          ...[['Materiais', countKind(items, 'material'), 'material'], ['Anotações', countKind(items, 'note'), 'note'], ['Planos em aberto', openPlans.length, 'plan'], ['Revisões', countKind(items, 'review'), 'review']].map(([label, value, kind]) =>
-            h('a', { href: tabUrl(area.id, kind), class: 'central-count-row' }, h('span', {}, label), h('strong', {}, String(value))),
-          ),
+            : empty('Esta área ainda está vazia. Adicione o primeiro material ou escreva uma anotação.'),
         ),
       ),
     ),
