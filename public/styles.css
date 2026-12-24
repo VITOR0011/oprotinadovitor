@@ -7006,3 +7006,15 @@ dialog.sheet {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .btn.primary,
+  :root[data-theme="system"] .btn.on {
+    color: #102018;
+  }
+  :root[data-theme="system"] .btn.primary:hover,
+  :root[data-theme="system"] .btn.on:hover {
+    color: #102018;
+  }
+}
