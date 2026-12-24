@@ -849,7 +849,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     // Mantém www como alias canônico do domínio principal para compartilhar sessão, PWA e dados locais.
-    if (url.hostname === 'www.rotinas.site') {
+    // Só redireciona em HTTPS: no `wrangler dev` o host é reescrito para a rota (www.rotinas.site)
+    // e o protocolo é http, então redirecionar ali mandaria o site inteiro para produção.
+    if (url.hostname === 'www.rotinas.site' && url.protocol === 'https:') {
       const canonical = new URL(request.url);
       canonical.hostname = 'rotinas.site';
       return Response.redirect(canonical.toString(), 308);

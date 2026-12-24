@@ -25,3 +25,5 @@ jobs:
       - name: Check JSON configuration
         run: |
           node -e "const fs=require('node:fs'); for (const f of ['package.json','wrangler.jsonc','public/manifest.webmanifest']) JSON.parse(fs.readFileSync(f,'utf8'));"
+      - name: Check embedded copies of the site files
+        run: node scripts/inline.mjs --check
