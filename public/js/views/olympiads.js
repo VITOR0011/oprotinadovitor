@@ -61,10 +61,10 @@ export function render(root) {
   const listElement = root.querySelector('.olimp-list');
   if (listElement) sortable(listElement, (ids) => {
     const records = new Map(list.map((item) => [item.id, item]));
-    ids.forEach((id, index) => {
+    const updates = ids.map((id, index) => {
       const item = records.get(id);
-      if (item) store.save('olimp', { ...item, ordem: index + 1 }, id);
-    });
-    render(root);
+      return item ? { id, data: { ...item, ordem: index + 1 } } : null;
+    }).filter(Boolean);
+    store.saveMany('olimp', updates);
   });
 }

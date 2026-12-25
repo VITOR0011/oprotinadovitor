@@ -2,7 +2,7 @@ name: Validate Rotinas
 
 on:
   push:
-    branches: ["main", "refinamento-rotinas-20261220"]
+    branches: ["main", "refinamento-rotinas-20261220", "refactor/rotinas-interface-foundation"]
   pull_request:
     branches: ["main"]
 
@@ -22,8 +22,46 @@ jobs:
             echo "Checking $file"
             node --input-type=module --check < "$file"
           done < <(find public/js worker -name '*.js' -print0)
+      - name: Check navigation states and accessibility
+        run: node scripts/check-navigation.mjs
+      - name: Test Google ID token verification
+        run: node scripts/test-google-auth.mjs
       - name: Check JSON configuration
         run: |
-          node -e "const fs=require('node:fs'); for (const f of ['package.json','wrangler.jsonc','public/manifest.webmanifest']) JSON.parse(fs.readFileSync(f,'utf8'));"
-      - name: Check embedded copies of the site files
-        run: node scripts/inline.mjs --check
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          for (const file of ['package.json', 'public/manifest.webmanifest']) {
+            JSON.parse(fs.readFileSync(file, 'utf8'));
+          }
+          // wrangler.jsonc allows full-line comments.
+          const wrangler = fs.readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '');
+          JSON.parse(wrangler);
+          NODE
+      - name: Check Worker inline assets
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const worker = fs.readFileSync('worker/index.js', 'utf8');
+          const files = {
+            INLINE_STYLES: 'public/styles.css',
+            INLINE_SW: 'public/sw.js',
+            INLINE_UI: 'public/js/ui.js',
+            INLINE_CENTRAL: 'public/js/views/central.js',
+            INLINE_CADERNO: 'public/js/views/caderno.js',
+            INLINE_FORMS: 'public/js/forms.js',
+            INLINE_NOTIFICATIONS: 'public/js/notifications.js',
+            INLINE_HABITS: 'public/js/views/habits.js',
+            INLINE_GOALS: 'public/js/views/goals.js',
+            INLINE_TODAY: 'public/js/views/today.js',
+            INLINE_SETTINGS: 'public/js/views/settings.js',
+          };
+          for (const [name, path] of Object.entries(files)) {
+            const prefix = 'const ' + name + ' = ';
+            const line = worker.split('\n').find((entry) => entry.startsWith(prefix));
+            if (!line || !line.endsWith(';')) throw new Error('Missing Worker fallback: ' + name);
+            const inline = JSON.parse(line.slice(prefix.length, -1));
+            const source = fs.readFileSync(path, 'utf8');
+            if (inline !== source) throw new Error(name + ' diverges from ' + path);
+            console.log(name + ' matches ' + path);
+          }
+          NODE

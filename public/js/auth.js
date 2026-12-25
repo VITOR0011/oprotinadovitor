@@ -31,3 +31,28 @@ export async function logout() {
   localStorage.removeItem('hadSession');
   localStorage.removeItem('rotinas:ui-state');
 }
+
+export async function googleConfig() {
+  try {
+    const res = await fetch('/api/google/config', { cache: 'no-store' });
+    if (!res.ok) return { enabled: false };
+    return await res.json();
+  } catch {
+    return { enabled: false };
+  }
+}
+
+export async function googleLogin(credential) {
+  try {
+    const res = await fetch('/api/google/login', {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify({ credential }),
+    });
+    if (res.ok) return { ok: true };
+    const body = await res.json().catch(() => ({}));
+    return { ok: false, error: body.error || 'Não foi possível entrar com o Google.' };
+  } catch {
+    return { ok: false, error: 'Sem conexão. Tente novamente quando a internet voltar.' };
+  }
+}

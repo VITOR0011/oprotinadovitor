@@ -71,6 +71,31 @@ export function render(root) {
     byCat.length ? null : h('p', { class: 'muted' }, 'Nenhuma sessão cronometrada nesta semana.'),
   );
 
+  // ---------- sessões vinculadas a planos da Central ---------- 
+  const linkedSessions = sessions
+    .filter((session) => session.sourceItemId && store.get(session.sourceItemId))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || Number(b.start || 0) - Number(a.start || 0))
+    .slice(0, 5);
+  const linkedBlock = linkedSessions.length
+    ? h('section', { class: 'block linked-study-block' },
+        h('div', { class: 'block-head' }, h('h2', {}, 'Estudos vinculados à Central')),
+        h('ul', { class: 'rows tight' }, linkedSessions.map((session) => {
+          const plan = store.get(session.sourceItemId);
+          return h('li', { class: 'row linked-study-row' },
+            h('div', { class: 'grow' },
+              h('strong', {}, session.label || plan.title),
+              h('small', { class: 'muted' }, fmtDate(session.date) + ' · ' + plan.title),
+            ),
+            h('span', { class: 'time' }, fmtH(session.min)),
+            h('a', {
+              class: 'btn ghost small',
+              href: '#/central?area=' + encodeURIComponent(session.sourceArea || plan.area) + '&tab=' + encodeURIComponent(plan.kind || 'overview'),
+            }, 'Abrir Central'),
+          );
+        })),
+      )
+    : null;
+
   // ---------- caderno de erros ----------
   const erros = store.list('erro');
   const temaCount = new Map();
@@ -128,6 +153,7 @@ export function render(root) {
       h('div', { class: 'head-actions' }, h('button', { class: 'btn', onclick: () => ((offset -= 1), render(root)) }, 'Anterior'), offset ? h('button', { class: 'btn', onclick: () => ((offset = 0), render(root)) }, 'Esta semana') : null, h('button', { class: 'btn', onclick: () => ((offset += 1), render(root)) }, 'Próxima')),
     ),
     weekBlock,
+    linkedBlock,
     erros.length ? h('div', { class: 'cols even' }, ranking('Erros por tema', temaCount, erros.length, 'obmep'), ranking('Erros por motivo', tipoCount, erros.length, 'olimp')) : null,
     errosBlock,
   );

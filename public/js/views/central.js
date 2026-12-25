@@ -2,6 +2,8 @@ import { h, mount, empty, toast, info } from '../ui.js';
 import { pickerField } from '../pickers.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
+import { taskForm, sessionForm } from '../forms.js';
+import { fmtH, ymd } from '../util.js';
 
 const KIND_LABELS = {
   material: 'Materiais',
@@ -61,6 +63,12 @@ const elButton = (label, onclick, cls = 'btn') => h('button', { type: 'button', 
 const link = (label, href, cls = 'btn') => h('a', { class: cls, href }, label);
 const areaUrl = (id) => '#/central?area=' + encodeURIComponent(id);
 const tabUrl = (area, tab) => '#/central?area=' + encodeURIComponent(area) + '&tab=' + encodeURIComponent(tab);
+
+document.addEventListener('click', (event) => {
+  document.querySelectorAll('.central-add-menu[open], .central-plan-connect[open]').forEach((menu) => {
+    if (!menu.contains(event.target)) menu.removeAttribute('open');
+  });
+});
 
 function openEditor(area, kind, item = null) {
   const values = item || {};
@@ -158,13 +166,41 @@ function deleteButton(item) {
     }
   }, 'btn small ghost danger-text');
 }
+function connectMenuFor(item) {
+  const menu = h('details', { class: 'central-plan-connect' },
+    h('summary', { class: 'btn small' }, 'Vincular'),
+    h('div', { class: 'central-plan-connect-menu' },
+      elButton('Criar tarefa', () => {
+        menu.removeAttribute('open');
+        taskForm(null, { cat: item.area, prazo: item.due || '', sourceItemId: item.id, sourceArea: item.area });
+      }, 'btn'),
+      elButton('Registrar estudo', () => {
+        menu.removeAttribute('open');
+        sessionForm(null, { data: ymd(), cat: item.area, label: item.title, sourceItemId: item.id, sourceArea: item.area });
+      }, 'btn'),
+    ),
+  );
+  return menu;
+}
+function linkedActivity(item) {
+  const tasks = store.list('task').filter((task) => task.sourceItemId === item.id);
+  const sessions = store.list('session').filter((session) => session.sourceItemId === item.id);
+  const minutes = sessions.reduce((total, session) => total + Number(session.min || 0), 0);
+  if (!tasks.length && !sessions.length) return null;
+  return h('p', { class: 'central-plan-activity muted small-text' },
+    tasks.length + (tasks.length === 1 ? ' tarefa vinculada' : ' tarefas vinculadas'),
+    ' · ', fmtH(minutes), ' de estudo registrado',
+  );
+}
 function materialCard(item) {
   return h('article', { class: 'central-item-card central-material-card' },
     h('div', { class: 'central-item-topline' }, h('span', { class: 'central-type' }, TYPE_NAMES[item.resourceType] || 'Link'), h('span', { class: 'muted small-text' }, 'Material')),
     h('h3', {}, item.title),
     item.body ? h('p', { class: 'central-item-body' }, item.body) : null,
+    linkedActivity(item),
     h('div', { class: 'central-item-actions' },
       h('a', { class: 'btn small primary', href: item.url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir material ↗'),
+      connectMenuFor(item),
       editButton(item),
       deleteButton(item),
     ),
@@ -175,16 +211,19 @@ function noteCard(item) {
     h('div', { class: 'central-item-topline' }, h('span', { class: 'central-type' }, 'Anotação'), h('span', { class: 'muted small-text' }, dateLabel(new Date(item.updatedAt || Date.now()).toISOString().slice(0, 10)))),
     h('h3', {}, item.title),
     h('p', { class: 'central-item-body pre' }, item.body || 'Anotação sem conteúdo.'),
-    h('div', { class: 'central-item-actions' }, editButton(item), deleteButton(item)),
+    h('div', { class: 'central-item-actions' }, connectMenuFor(item), editButton(item), deleteButton(item)),
   );
 }
 function planCard(item) {
   const done = item.status === 'done';
+  const connectMenu = connectMenuFor(item);
   return h('article', { class: 'central-item-card central-plan-card' + (done ? ' is-done' : '') },
     h('div', { class: 'central-item-topline' }, h('span', { class: 'central-type' }, done ? 'Concluído' : 'Em aberto'), h('span', { class: 'muted small-text' }, dateLabel(item.due))),
     h('h3', {}, item.title),
     item.body ? h('p', { class: 'central-item-body pre' }, item.body) : null,
+    linkedActivity(item),
     h('div', { class: 'central-item-actions' },
+      connectMenu,
       elButton(done ? 'Reabrir' : 'Marcar como concluído', () => store.patch(item.id, { status: done ? 'pending' : 'done', updatedAt: Date.now() }), 'btn small' + (done ? '' : ' primary')),
       editButton(item),
       deleteButton(item),
@@ -198,7 +237,7 @@ function reviewCard(item) {
     item.wins ? h('div', { class: 'central-review-part' }, h('strong', {}, 'O que funcionou'), h('p', { class: 'pre' }, item.wins)) : null,
     item.gaps ? h('div', { class: 'central-review-part' }, h('strong', {}, 'Dificuldades'), h('p', { class: 'pre' }, item.gaps)) : null,
     item.next ? h('div', { class: 'central-review-part' }, h('strong', {}, 'Próximos passos'), h('p', { class: 'pre' }, item.next)) : null,
-    h('div', { class: 'central-item-actions' }, editButton(item), deleteButton(item)),
+    h('div', { class: 'central-item-actions' }, connectMenuFor(item), editButton(item), deleteButton(item)),
   );
 }
 function areaCard(area, items) {
@@ -243,8 +282,6 @@ function itemGrid(items, renderer, emptyText, kind, area) {
     : empty(emptyText, addButton(kind, area));
 }
 function overview(root, area, items) {
-  const plans = items.filter((x) => x.kind === 'plan');
-  const openPlans = plans.filter((x) => x.status !== 'done');
   const recent = items.slice().sort(byNewest).slice(0, 6);
   const tabsFor = {
     material: 'material',
@@ -252,22 +289,27 @@ function overview(root, area, items) {
     plan: 'plan',
     review: 'review',
   };
+  const addMenu = h('details', { class: 'central-add-menu' },
+    h('summary', { class: 'btn primary' }, '＋ Adicionar'),
+    h('div', { class: 'central-add-menu-items' },
+      ...[['material', 'Material'], ['note', 'Anotação'], ['plan', 'Plano'], ['review', 'Revisão']].map(([kind, label]) =>
+        elButton(label, () => {
+          addMenu.removeAttribute('open');
+          openEditor(area.id, kind);
+        }, 'btn'),
+      ),
+    ),
+  );
   mount(root,
     h('div', { class: 'central-overview-grid' },
       h('section', { class: 'central-overview-main' },
         h('section', { class: 'central-start-panel' },
           h('div', {}, h('h2', {}, 'Adicionar à área', info('Salve uma referência, registre uma ideia ou organize o próximo passo.'))),
-          h('div', { class: 'central-quick-actions' },
-            addButton('material', area.id),
-            addButton('note', area.id),
-            addButton('plan', area.id),
-            addButton('review', area.id),
-          ),
+          addMenu,
         ),
         h('section', { class: 'central-overview-block' },
           h('div', { class: 'central-section-heading' },
             h('h2', {}, 'Recentes'),
-            link('Ver materiais', tabUrl(area.id, 'material'), 'text-link'),
           ),
           recent.length
             ? h('div', { class: 'central-recent-list' }, recent.map((item) =>
@@ -277,15 +319,7 @@ function overview(root, area, items) {
                   h('span', { class: 'muted small-text' }, dateLabel(new Date(item.updatedAt || Date.now()).toISOString().slice(0, 10))),
                 ),
               ))
-            : empty('Esta área ainda está vazia. Adicione o primeiro material ou escreva uma anotação.', addButton('material', area.id)),
-        ),
-      ),
-      h('aside', { class: 'central-overview-side' },
-        h('section', { class: 'central-count-panel' },
-          h('h3', {}, 'Nesta área'),
-          ...[['Materiais', countKind(items, 'material'), 'material'], ['Anotações', countKind(items, 'note'), 'note'], ['Planos em aberto', openPlans.length, 'plan'], ['Revisões', countKind(items, 'review'), 'review']].map(([label, value, kind]) =>
-            h('a', { href: tabUrl(area.id, kind), class: 'central-count-row' }, h('span', {}, label), h('strong', {}, String(value))),
-          ),
+            : empty('Esta área ainda está vazia. Adicione o primeiro material ou escreva uma anotação.'),
         ),
       ),
     ),
@@ -364,11 +398,48 @@ function openChannelEditor(item = null) {
   url.focus();
 }
 
+function youtubeThumbnailCandidates(video) {
+  const id = String(video?.id || '');
+  const variants = /^[a-zA-Z0-9_-]{6,32}$/.test(id)
+    ? ['maxresdefault', 'sddefault', 'hqdefault', 'mqdefault', 'default']
+      .map((quality) => 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/' + quality + '.jpg')
+    : [];
+  const candidates = [video?.thumbnail, ...variants, video?.thumbnailFallback];
+  return [...new Set(candidates.filter((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:'
+        && (url.hostname === 'ytimg.com' || url.hostname.endsWith('.ytimg.com'));
+    } catch {
+      return false;
+    }
+  }))];
+}
+
 function videoCard(video) {
   const date = video.published ? new Date(video.published) : null;
   const dateText = date && !Number.isNaN(date.getTime())
     ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(date)
     : '';
+  const thumbnail = h('img', { class: 'youtube-video-thumb', alt: '', loading: 'lazy', decoding: 'async' });
+  const placeholder = h('div', { class: 'youtube-video-thumb-placeholder', hidden: true },
+    h('span', {}, 'Miniatura indisponível'),
+  );
+  const candidates = youtubeThumbnailCandidates(video);
+  let candidateIndex = 0;
+  const loadNextThumbnail = () => {
+    const next = candidates[candidateIndex++];
+    if (next) {
+      thumbnail.hidden = false;
+      thumbnail.src = next;
+      return;
+    }
+    thumbnail.hidden = true;
+    placeholder.hidden = false;
+  };
+  thumbnail.addEventListener('error', loadNextThumbnail);
+  loadNextThumbnail();
+
   return h('a', {
     class: 'youtube-video-card',
     href: video.url,
@@ -376,7 +447,8 @@ function videoCard(video) {
     rel: 'noopener noreferrer',
   },
     h('div', { class: 'youtube-video-thumb-wrap' },
-      h('img', { class: 'youtube-video-thumb', src: video.thumbnail, alt: '', loading: 'lazy' }),
+      thumbnail,
+      placeholder,
       h('span', { class: 'youtube-play-mark', 'aria-hidden': 'true' }, '▶'),
     ),
     h('div', { class: 'youtube-video-info' },

@@ -7,6 +7,12 @@ import { goalForm, taskForm } from '../forms.js';
 
 let filter = 'todas';
 
+document.addEventListener('click', (event) => {
+  document.querySelectorAll('.task-move-menu[open]').forEach((menu) => {
+    if (!menu.contains(event.target)) menu.removeAttribute('open');
+  });
+});
+
 function deadline(prazo) {
   if (!prazo) return null;
   const days = Math.round((parseYmd(prazo) - parseYmd(ymd())) / 86400000);
@@ -17,6 +23,41 @@ function deadline(prazo) {
 }
 
 function taskRow(task, cat, loose = false) {
+  const source = task.sourceItemId ? store.get(task.sourceItemId) : null;
+  const sourceLink = source
+    ? h('a', {
+        class: 'task-source-link',
+        href: '#/central?area=' + encodeURIComponent(task.sourceArea || source.area) + '&tab=plan',
+        title: 'Abrir plano de origem na Central',
+      }, 'Central: ' + source.title)
+    : null;
+  const destinations = [
+    ...(task.goalId ? [{ id: '', label: 'Tarefas avulsas' }] : []),
+    ...store.list('goal')
+      .filter((goal) => goal.id !== task.goalId)
+      .map((goal) => ({ id: goal.id, label: goal.titulo })),
+  ];
+  const moveMenu = destinations.length
+    ? h('details', { class: 'task-move-menu' },
+        h('summary', { class: 'btn ghost small' }, 'Mover'),
+        h('div', { class: 'task-move-menu-list' }, destinations.map((destination) =>
+          h('button', {
+            type: 'button',
+            class: 'btn',
+            onclick: () => {
+              moveMenu.removeAttribute('open');
+              const targetGoal = destination.id ? store.get(destination.id) : null;
+              store.patch(task.id, {
+                goalId: destination.id,
+                cat: targetGoal?.cat || task.cat,
+                ordem: 9999,
+              });
+              toast('Tarefa movida para ' + destination.label.toLowerCase() + '.');
+            },
+          }, destination.label),
+        )),
+      )
+    : null;
   return h('li', {
     class: 'row task-row' + (task.done ? ' is-done' : ''),
     'data-sort-item': '',
@@ -37,8 +78,10 @@ function taskRow(task, cat, loose = false) {
       }, fmtDate(task.prazo)) : null,
       task.hora ? h('span', { class: 'time' }, task.fim ? task.hora + '–' + task.fim : task.hora) : task.fim ? h('span', { class: 'time' }, 'até ' + task.fim) : null,
       loose ? chip(task.cat) : null,
+      sourceLink,
     ),
     h('div', { class: 'task-actions' },
+      moveMenu,
       h('button', {
         class: 'btn ghost small',
         onclick: () => taskForm(task),
@@ -175,11 +218,11 @@ export function render(root) {
 
   const saveOrder = (type) => (ids) => {
     const records = new Map(store.list(type).map((item) => [item.id, item]));
-    ids.forEach((id, index) => {
+    const updates = ids.map((id, index) => {
       const item = records.get(id);
-      if (item) store.save(type, { ...item, ordem: index + 1 }, id);
-    });
-    render(root);
+      return item ? { id, data: { ...item, ordem: index + 1 } } : null;
+    }).filter(Boolean);
+    store.saveMany(type, updates);
   };
   root.querySelectorAll('.sortable-goals').forEach((list) => sortable(list, saveOrder('goal')));
   root.querySelectorAll('.sortable-tasks, .sortable-loose').forEach((list) => sortable(list, saveOrder('task')));

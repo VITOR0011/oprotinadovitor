@@ -44,6 +44,19 @@ let routeId = null;
 let started = false;
 let statusEl = null;
 
+function applyTheme(theme = 'system') {
+  const selected = ['system', 'light', 'dark'].includes(theme) ? theme : 'system';
+  document.documentElement.dataset.theme = selected;
+  const dark = selected === 'dark'
+    || (selected === 'system' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? '#101714' : '#f3f6f3');
+}
+
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+  if (document.documentElement.dataset.theme === 'system') applyTheme('system');
+});
+
 // ---------- entrada ----------
 function showMessage(title, text, action) {
   mount(app, h('main', { class: 'gate' }, h('h1', {}, title), h('p', { class: 'muted' }, text), action));
@@ -56,6 +69,85 @@ function showLogin(error = '') {
   const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true, 'aria-label': 'Senha', placeholder: 'Senha' });
   const err = h('p', { class: 'error', role: 'alert' }, error);
   const btn = h('button', { class: 'btn primary big', type: 'submit' }, 'Entrar');
+  const googleButton = h('div', { class: 'google-signin-button', 'aria-label': 'Entrar com Google' });
+  const googleStatus = h('p', { class: 'muted small-text', role: 'status' });
+  const googleArea = h('section', { class: 'google-signin', hidden: true },
+    h('div', { class: 'google-signin-divider' }, h('span', {}, 'ou entre com Google')),
+    googleButton,
+    googleStatus,
+  );
+
+  const finishGoogleLogin = async (credential) => {
+    if (!credential) {
+      googleStatus.textContent = 'O Google não retornou uma credencial. Tente novamente.';
+      return;
+    }
+    googleStatus.textContent = 'Verificando sua conta…';
+    try {
+      const result = await auth.googleLogin(credential);
+      if (result.ok) {
+        localStorage.setItem('hadSession', '1');
+        return boot();
+      }
+      googleStatus.textContent = result.error || 'Não foi possível entrar com o Google.';
+      err.textContent = result.error || 'Não foi possível entrar com o Google.';
+    } catch {
+      googleStatus.textContent = 'Não foi possível validar sua conta Google. Use a senha ou tente novamente.';
+    }
+  };
+
+  const prepareGoogleLogin = async () => {
+    try {
+      const config = await auth.googleConfig();
+      if (!config.enabled || !config.clientId || !config.nonce) return;
+      googleArea.hidden = false;
+      googleStatus.textContent = 'Carregando acesso do Google…';
+
+      const renderButton = () => {
+        if (!window.google?.accounts?.id) {
+          googleStatus.textContent = 'O acesso do Google não carregou. Você ainda pode entrar com sua senha.';
+          return;
+        }
+        window.google.accounts.id.initialize({
+          client_id: config.clientId,
+          nonce: config.nonce,
+          callback: (response) => finishGoogleLogin(response?.credential),
+        });
+        window.google.accounts.id.renderButton(googleButton, {
+          theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline',
+          size: 'large',
+          shape: 'rectangular',
+          text: 'continue_with',
+          width: Math.min(320, Math.max(240, window.innerWidth - 48)),
+          locale: 'pt-BR',
+        });
+        googleStatus.textContent = '';
+      };
+
+      if (window.google?.accounts?.id) {
+        renderButton();
+      } else {
+        let script = document.getElementById('google-identity-services');
+        if (!script) {
+          script = document.createElement('script');
+          script.id = 'google-identity-services';
+          script.src = 'https://accounts.google.com/gsi/client';
+          script.async = true;
+          script.defer = true;
+          script.addEventListener('load', renderButton, { once: true });
+          script.addEventListener('error', () => {
+            googleStatus.textContent = 'Não foi possível carregar o Google. Você ainda pode entrar com sua senha.';
+          }, { once: true });
+          document.head.append(script);
+        } else {
+          script.addEventListener('load', renderButton, { once: true });
+        }
+      }
+    } catch {
+      // A opção Google fica indisponível sem configuração; o login por senha continua ativo.
+    }
+  };
+
   mount(
     app,
     h(
@@ -85,8 +177,10 @@ function showLogin(error = '') {
         err,
         btn,
       ),
+      googleArea,
     ),
   );
+  prepareGoogleLogin();
   pw.focus();
 }
 
@@ -101,14 +195,34 @@ function statusLabel() {
 
 function showApp() {
   const route = (id) => ROUTES.find((item) => item[0] === id);
+  const navIcons = {
+    inicio: '⌂', hoje: '◷', estudo: '▤', central: '◇',
+    semana: '▦', habitos: '✓', metas: '◎', calendario: '▣',
+    olimpiadas: '★', caderno: '▧', revisao: '↻', ajustes: '⚙', tutorial: '?',
+  };
+  const groupIcons = {
+    Planejamento: '▦',
+    'Competições e revisão': '★',
+    Sistema: '⚙',
+  };
   const makeLinks = (ids) => ids.map((id) => {
     const item = route(id);
-    return h('a', { href: '#/' + id, 'data-route': id }, item[1]);
+    return h('a', {
+      href: '#/' + id,
+      'data-route': id,
+      'data-icon': navIcons[id] || '•',
+      'aria-label': item[1],
+      title: item[1],
+    }, item[1]);
   });
   const status = () => h('div', { class: 'nav-status' }, statusEl);
   const group = (label, ids, open = false, className = 'side-group') =>
     h('details', { class: className, open },
-      h('summary', {}, label),
+      h('summary', {
+        title: label,
+        'aria-label': label,
+        'data-icon': groupIcons[label] || '•',
+      }, label),
       h('nav', { 'aria-label': label }, makeLinks(ids)),
     );
 
@@ -116,25 +230,46 @@ function showApp() {
   paintStatus();
   main = h('main', { id: 'main', tabindex: '-1' });
 
-  const primaryIds = ['inicio', 'semana', 'estudo', 'central'];
+  const primaryIds = ['inicio', 'hoje', 'estudo', 'central'];
   const secondaryGroups = [
-    { label: 'Planejamento', ids: ['hoje', 'habitos', 'metas', 'calendario'] },
+    { label: 'Planejamento', ids: ['semana', 'habitos', 'metas', 'calendario'] },
     { label: 'Competições e revisão', ids: ['olimpiadas', 'caderno', 'revisao'] },
     { label: 'Sistema', ids: ['ajustes', 'tutorial'] },
   ];
   const primaryLinks = makeLinks(primaryIds);
   const sideGroups = secondaryGroups.map((g) => group(g.label, g.ids));
+  const sideBrand = h('div', {
+    class: 'side-brand',
+    title: 'Arraste para a esquerda para ocultar o menu',
+  },
+    h('img', { class: 'brand-logo', src: '/icon.svg', alt: 'Rotinas', width: '36', height: '36' }),
+    h('div', { class: 'side-brand-copy' }, h('strong', {}, 'Rotinas'), h('span', {}, 'Seu espaço de organização')),
+  );
+  const sideResize = h('div', {
+    class: 'side-resize',
+    role: 'separator',
+    'aria-orientation': 'vertical',
+    'aria-label': 'Redimensionar menu lateral',
+    'aria-valuemin': '76',
+    'aria-valuemax': '340',
+    tabindex: '0',
+    title: 'Arraste para compactar ou ampliar. Duplo clique para restaurar.',
+  });
+  const skipLink = h('a', { class: 'skip-link', href: '#main' }, 'Pular para o conteúdo');
   const side = h('nav', { class: 'side', 'aria-label': 'Navegação principal' },
-    h('div', { class: 'side-brand' },
-      h('div', { class: 'brand-mark' }, 'R'),
-      h('div', {}, h('strong', {}, 'Rotinas'), h('span', {}, 'Seu espaço de organização')),
-    ),
+    sideBrand,
     h('p', { class: 'side-section-label' }, 'PRINCIPAL'),
     h('div', { class: 'side-primary' }, primaryLinks),
     h('p', { class: 'side-section-label side-section-label-secondary' }, 'ÁREAS'),
     ...sideGroups,
     status(),
+    sideResize,
   );
+  const sideReveal = h('div', {
+    class: 'side-reveal',
+    'aria-hidden': 'true',
+    title: 'Arraste da borda esquerda para mostrar o menu',
+  });
 
   const moreSummary = h('summary', { 'aria-label': 'Abrir outras áreas' }, 'Mais');
   const more = h('details', { class: 'more' }, moreSummary,
@@ -154,7 +289,7 @@ function showApp() {
 
   const bottomLinks = [
     ['inicio', 'Início'],
-    ['semana', 'Semana'],
+    ['hoje', 'Hoje'],
     ['estudo', 'Estudo'],
     ['central', 'Central'],
   ].map(([id, label]) => h('a', { href: '#/' + id, 'data-route': id }, label));
@@ -175,14 +310,121 @@ function showApp() {
   );
   document.addEventListener('click', (e) => { if (quick.open && !quick.contains(e.target)) quick.removeAttribute('open'); });
 
-  mount(app,
-    h('div', { class: 'shell' },
-      side,
-      main,
-      quick,
-      h('nav', { class: 'bottom', 'aria-label': 'Navegação principal' }, bottomLinks, more),
-    ),
+  const shell = h('div', { class: 'shell' },
+    skipLink,
+    side,
+    main,
+    quick,
+    h('nav', { class: 'bottom', 'aria-label': 'Navegação principal' }, bottomLinks, more),
+    sideReveal,
   );
+  mount(app, shell);
+
+  const storedWidth = Number(localStorage.getItem('rotinas:sidebar-width'));
+  sideResize.setAttribute('aria-valuenow', '252');
+  const applySidebarWidth = (width) => {
+    const next = Math.max(76, Math.min(340, Math.round(width)));
+    shell.style.setProperty('--sidebar-width', next + 'px');
+    shell.classList.toggle('sidebar-compact', next <= 124);
+    sideResize.setAttribute('aria-valuenow', String(next));
+    try { localStorage.setItem('rotinas:sidebar-width', String(next)); } catch { /* preferência opcional */ }
+  };
+  if (Number.isFinite(storedWidth) && storedWidth >= 76 && storedWidth <= 340) applySidebarWidth(storedWidth);
+
+  const setSidebarHidden = (hidden) => {
+    shell.classList.toggle('sidebar-hidden', hidden);
+    sideReveal.setAttribute('aria-hidden', String(!hidden));
+    if (hidden && side.contains(document.activeElement)) main.focus({ preventScroll: true });
+    try { localStorage.setItem('rotinas:sidebar-hidden', String(hidden)); } catch { /* preferência opcional */ }
+  };
+  setSidebarHidden(localStorage.getItem('rotinas:sidebar-hidden') === 'true');
+
+  // Para abrir: comece na borda esquerda da janela e arraste para a direita.
+  let openingPointer = null;
+  const stopOpening = (event) => {
+    if (!openingPointer || (event && event.pointerId !== openingPointer.id)) return;
+    try {
+      if (sideReveal.hasPointerCapture(openingPointer.id)) sideReveal.releasePointerCapture(openingPointer.id);
+    } catch { /* captura já liberada */ }
+    openingPointer = null;
+  };
+  sideReveal.addEventListener('pointerdown', (event) => {
+    if (!shell.classList.contains('sidebar-hidden') || event.button > 0) return;
+    event.preventDefault();
+    openingPointer = { id: event.pointerId, x: event.clientX };
+    try { sideReveal.setPointerCapture(event.pointerId); } catch { /* fallback */ }
+  });
+  sideReveal.addEventListener('pointermove', (event) => {
+    if (!openingPointer || event.pointerId !== openingPointer.id) return;
+    if (event.clientX - openingPointer.x >= 52) {
+      setSidebarHidden(false);
+      stopOpening(event);
+    }
+  });
+  sideReveal.addEventListener('pointerup', stopOpening);
+  sideReveal.addEventListener('pointercancel', stopOpening);
+  sideReveal.addEventListener('lostpointercapture', stopOpening);
+
+  // Para fechar: arraste o cabeçalho do menu para a esquerda.
+  let closingPointer = null;
+  const stopClosing = (event) => {
+    if (!closingPointer || (event && event.pointerId !== closingPointer.id)) return;
+    try {
+      if (sideBrand.hasPointerCapture(closingPointer.id)) sideBrand.releasePointerCapture(closingPointer.id);
+    } catch { /* captura já liberada */ }
+    closingPointer = null;
+    sideBrand.classList.remove('is-dragging');
+  };
+  sideBrand.addEventListener('pointerdown', (event) => {
+    if (shell.classList.contains('sidebar-hidden') || event.button > 0) return;
+    closingPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    sideBrand.classList.add('is-dragging');
+    try { sideBrand.setPointerCapture(event.pointerId); } catch { /* fallback */ }
+  });
+  sideBrand.addEventListener('pointermove', (event) => {
+    if (!closingPointer || event.pointerId !== closingPointer.id) return;
+    const dx = event.clientX - closingPointer.x;
+    const dy = event.clientY - closingPointer.y;
+    if (dx <= -52 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      event.preventDefault();
+      setSidebarHidden(true);
+      stopClosing(event);
+    }
+  });
+  sideBrand.addEventListener('pointerup', stopClosing);
+  sideBrand.addEventListener('pointercancel', stopClosing);
+  sideBrand.addEventListener('lostpointercapture', stopClosing);
+
+  let resizingPointer = null;
+  const stopResize = (event) => {
+    if (resizingPointer == null || (event && event.pointerId !== resizingPointer)) return;
+    try { if (sideResize.hasPointerCapture(resizingPointer)) sideResize.releasePointerCapture(resizingPointer); } catch { /* captura já liberada */ }
+    resizingPointer = null;
+    sideResize.classList.remove('is-resizing');
+  };
+  sideResize.addEventListener('pointerdown', (event) => {
+    if (shell.classList.contains('sidebar-hidden') || event.button > 0) return;
+    event.preventDefault();
+    resizingPointer = event.pointerId;
+    sideResize.classList.add('is-resizing');
+    try { sideResize.setPointerCapture(event.pointerId); } catch { /* fallback */ }
+  });
+  sideResize.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== resizingPointer) return;
+    applySidebarWidth(event.clientX - shell.getBoundingClientRect().left);
+  });
+  sideResize.addEventListener('pointerup', stopResize);
+  sideResize.addEventListener('pointercancel', stopResize);
+  sideResize.addEventListener('lostpointercapture', stopResize);
+  sideResize.addEventListener('dblclick', () => applySidebarWidth(252));
+  sideResize.addEventListener('keydown', (event) => {
+    if (event.key === 'Home') { event.preventDefault(); applySidebarWidth(252); }
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const current = Number.parseInt(getComputedStyle(shell).getPropertyValue('--sidebar-width'), 10) || 252;
+      applySidebarWidth(current + (event.key === 'ArrowRight' ? 12 : -12));
+    }
+  });
 
   main.addEventListener('focusout', () =>
     setTimeout(() => {
@@ -204,6 +446,7 @@ function paintStatus() {
 startDrafts(() => main);
 
 store.subscribe(() => {
+  applyTheme(store.get('settings:main')?.theme || 'system');
   if (!main) return;
   if (editing()) pending = true;
   else rerender();
@@ -238,7 +481,7 @@ function show(navigated) {
   document.querySelectorAll('.side-group').forEach((group) => {
     group.open = !!group.querySelector('[data-route="' + id + '"]');
   });
-  const primary = ['inicio', 'semana', 'estudo', 'central'];
+  const primary = ['inicio', 'hoje', 'estudo', 'central'];
   const moreSummary = document.querySelector('.more > summary');
   if (moreSummary) {
     if (primary.includes(id)) moreSummary.removeAttribute('aria-current');
@@ -258,10 +501,18 @@ function show(navigated) {
 // ---------- início ----------
 async function boot() {
   await store.init();
+  applyTheme(store.get('settings:main')?.theme || 'system');
   mount(app, h('p', { class: 'boot' }, 'Carregando'));
   const session = await auth.checkSession();
   if (session === 'login') return showLogin();
-  const offline = session !== 'ok';
+  if (session === 'error') {
+    return showMessage(
+      'Não foi possível validar o acesso',
+      'O servidor respondeu com um erro de configuração ou disponibilidade. Verifique a conexão e tente novamente.',
+      h('button', { class: 'btn primary', onclick: () => location.reload() }, 'Tentar novamente'),
+    );
+  }
+  const offline = session === 'offline';
   if (offline && (localStorage.getItem('hadSession') !== '1' || !store.hasAny())) {
     return showMessage('Sem conexão', 'Este aparelho ainda não foi liberado para uso offline. Entre uma vez com internet e os dados ficarão guardados aqui.', h('button', { class: 'btn primary', onclick: () => location.reload() }, 'Tentar de novo'));
   }

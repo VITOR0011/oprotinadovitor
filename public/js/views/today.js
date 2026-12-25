@@ -426,7 +426,7 @@ export function render(root) {
   const agenda = h(
     'section',
     { class: 'block' },
-    h('div', { class: 'block-head' }, h('h2', {}, 'Agenda', info('Mostra os blocos da Semana e os compromissos do dia. Tarefas e hábitos ficam na outra lista.')), h('button', { class: 'btn small', onclick: () => eventoForm(null, { data: day }) }, 'Novo compromisso')),
+    h('div', { class: 'block-head' }, h('h2', {}, 'Horários e compromissos', info('Mostra os horários reservados na Semana e os compromissos desta data. Um bloco reserva tempo; hábitos e tarefas são acompanhados separadamente nesta Folha do dia.')), h('button', { class: 'btn small', onclick: () => eventoForm(null, { data: day }) }, 'Novo compromisso')),
     agendaRows.length
       ? h('ul', { class: 'rows' }, agendaRows)
       : empty(isToday ? 'Nenhum compromisso fixo hoje.' : 'Nenhum compromisso fixo neste dia.', h('a', { class: 'btn', href: '#/semana' }, 'Montar a semana')),

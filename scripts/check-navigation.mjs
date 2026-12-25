@@ -1,0 +1,121 @@
+import fs from 'node:fs';
+
+const app = fs.readFileSync('public/js/app.js', 'utf8');
+const css = fs.readFileSync('public/styles.css', 'utf8');
+
+const requiredApp = [
+  "'aria-valuemin': '76'",
+  "'aria-valuemax': '340'",
+  "Math.max(76, Math.min(340",
+  "sidebar-compact",
+  "sidebar-hidden",
+  "sideReveal",
+  "data-icon",
+  "aria-label",
+  "class: 'skip-link'",
+];
+const requiredCss = [
+  '.shell.sidebar-compact .side a::before',
+  '.shell.sidebar-hidden .side',
+  '.shell.sidebar-hidden .side-reveal',
+  '.skip-link:focus',
+  '@media (min-width: 821px)',
+  '@media (max-width: 820px)',
+];
+
+for (const token of requiredApp) {
+  if (!app.includes(token)) throw new Error('App navigation contract missing: ' + token);
+}
+for (const token of requiredCss) {
+  if (!css.includes(token)) throw new Error('Navigation CSS contract missing: ' + token);
+}
+for (const [sourceName, source] of [['app.js', app], ['styles.css', css]]) {
+  for (const obsolete of ['side-toggle', 'sidebar-collapsed', 'rotinas:sidebar-collapsed']) {
+    if (source.includes(obsolete)) throw new Error(sourceName + ' still contains obsolete navigation: ' + obsolete);
+  }
+}
+
+console.log('Navigation states, accessible labels and skip link are present.');
+
+const designCss = [
+  '--accent: #176b4b',
+  '.central-area-card:hover',
+  '.central-tabs a.is-active',
+  '.notebook-photo-control-group',
+  '.sort-placeholder',
+  '@media (prefers-reduced-motion: reduce)',
+];
+const sortable = fs.readFileSync('public/js/ui.js', 'utf8');
+const central = fs.readFileSync('public/js/views/central.js', 'utf8');
+const caderno = fs.readFileSync('public/js/views/caderno.js', 'utf8');
+for (const token of designCss) {
+  if (!css.includes(token)) throw new Error('Visual system contract missing: ' + token);
+}
+for (const token of [
+  "const handle = event.target.closest('[data-drag-handle]')",
+  'let bestScore = Infinity',
+  'const score = dx * dx + dy * dy',
+]) {
+  if (!sortable.includes(token)) throw new Error('Stable handle-based sorting behavior is missing: ' + token);
+}
+if (sortable.includes('O cartão também pode ser arrastado')) {
+  throw new Error('Sortable must not start dragging from the whole card surface.');
+}
+if (!central.includes('youtubeThumbnailCandidates')
+  || !central.includes('maxresdefault')
+  || !central.includes('sddefault')) {
+  throw new Error('YouTube thumbnail quality fallbacks are missing.');
+}
+if (!caderno.includes('notebook-photo-control-group')) {
+  throw new Error('Notebook photo controls must use grouped action surfaces.');
+}
+console.log('Visual system, drag affordance, YouTube fallbacks and notebook controls are present.');
+
+for (const token of [
+  '.shell.sidebar-compact .side-group > summary::after',
+  'content: "+"',
+  '.side-resize::after {',
+  'display: none;',
+  '.central-area-card {',
+  'grid-template-columns: minmax(0, 1fr) auto;',
+  'text-align: left;',
+]) {
+  if (!css.includes(token)) throw new Error('Requested UI fix missing: ' + token);
+}
+console.log('Compact menu expansion marker, clean resize edge and Central alignment are present.');
+
+const auth = fs.readFileSync('public/js/auth.js', 'utf8');
+const worker = fs.readFileSync('worker/index.js', 'utf8');
+const googleAuth = fs.readFileSync('worker/google-auth.js', 'utf8');
+for (const [source, tokens] of [
+  [app, ['prepareGoogleLogin', 'google.accounts.id.initialize', 'google.accounts.id.renderButton']],
+  [auth, ['googleConfig', '/api/google/config', 'googleLogin', '/api/google/login']],
+  [worker, ['verifyGoogleIdToken', '/api/google/config', '/api/google/login', 'GOOGLE_ALLOWED_EMAIL', 'g_nonce']],
+  [googleAuth, ['RS256', 'claims.iss', 'claims.aud', 'claims.exp', 'claims.nonce', 'claims.email_verified']],
+]) {
+  for (const token of tokens) {
+    if (!source.includes(token)) throw new Error('Google sign-in contract missing: ' + token);
+  }
+}
+if (!worker.includes('https://accounts.google.com/gsi/client')
+  || !worker.includes('https://accounts.google.com/gsi/')) {
+  throw new Error('Google Identity Services origins are missing from the Worker CSP.');
+}
+console.log('Optional Google sign-in, nonce protection, allowlist and CSP are present.');
+
+for (const token of [
+  'function connectMenuFor(item)',
+  'function linkedActivity(item)',
+  'connectMenuFor(item)',
+]) {
+  if (!central.includes(token)) throw new Error('Central integration missing: ' + token);
+}
+for (const token of [
+  '.central-item-actions',
+  '.central-plan-connect-menu',
+  '.notebook-photo-control-group .btn',
+  '@media (max-width: 520px)',
+]) {
+  if (!css.includes(token)) throw new Error('Responsive design refinement missing: ' + token);
+}
+console.log('Central-to-task/study links and responsive component refinements are present.');

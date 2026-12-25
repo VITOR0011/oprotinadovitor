@@ -48,6 +48,21 @@ export function save(type, data, id = `${type}:${crypto.randomUUID()}`) {
   return id;
 }
 
+export function saveMany(type, entries) {
+  if (!Array.isArray(entries) || !entries.length) return [];
+  const now = Date.now();
+  const records = entries.map(({ id, data }) => {
+    const recordId = id || `${type}:${crypto.randomUUID()}`;
+    const { id: _ignored, ...clean } = data || {};
+    return { id: recordId, type, data: clean, updatedAt: now, deleted: false, dirty: true };
+  });
+  records.forEach((record) => cache.set(record.id, record));
+  db.putMany(records);
+  emit();
+  scheduleSync();
+  return records.map((record) => record.id);
+}
+
 export function patch(id, partial) {
   const cur = get(id);
   if (!cur) return;
