@@ -71,6 +71,34 @@ export function render(root) {
     byCat.length ? null : h('p', { class: 'muted' }, 'Nenhuma sessão cronometrada nesta semana.'),
   );
 
+  // ---------- áreas de estudo: o elo com a Central ----------
+  const areaMinutes = new Map(byCat.map(([cat, min]) => [cat.id, min]));
+  const areaItems = store.list('area_item');
+  const areasBlock = h(
+    'section',
+    { class: 'block' },
+    h('div', { class: 'block-head' }, h('h2', {}, 'Áreas de estudo'), h('a', { class: 'text-link', href: '#/central' }, 'Abrir a Central')),
+    h('p', { class: 'lead' }, 'O tempo desta semana em cada área, com o que já está guardado na Central dela.'),
+    h('div', { class: 'study-areas' }, CATS.map((c) => {
+      const min = areaMinutes.get(c.id) || 0;
+      const items = areaItems.filter((x) => x.area === c.id);
+      const open = items.filter((x) => x.kind === 'plan' && x.status !== 'done').length;
+      const share = weekTotal ? Math.min(100, (min / weekTotal) * 100) : 0;
+      return h('a', {
+        class: 'area-study-card',
+        href: '#/central?area=' + encodeURIComponent(c.id),
+        vars: { '--area-color': 'var(--c-' + c.id + ')' },
+      },
+        h('div', { class: 'asc-head' }, h('h3', {}, c.nome), h('span', { class: 'asc-hours' }, min ? fmtH(min) : '—')),
+        h('div', { class: 'asc-bar' }, h('i', { vars: { '--fill': share + '%' } })),
+        h('p', { class: 'asc-meta' }, items.length
+          ? items.length + (items.length === 1 ? ' item na Central' : ' itens na Central')
+            + (open ? ' · ' + open + (open === 1 ? ' plano em aberto' : ' planos em aberto') : '')
+          : 'Nada guardado na Central ainda'),
+      );
+    })),
+  );
+
   // ---------- sessões vinculadas a planos da Central ---------- 
   const linkedSessions = sessions
     .filter((session) => session.sourceItemId && store.get(session.sourceItemId))
@@ -153,6 +181,7 @@ export function render(root) {
       h('div', { class: 'head-actions' }, h('button', { class: 'btn', onclick: () => ((offset -= 1), render(root)) }, 'Anterior'), offset ? h('button', { class: 'btn', onclick: () => ((offset = 0), render(root)) }, 'Esta semana') : null, h('button', { class: 'btn', onclick: () => ((offset += 1), render(root)) }, 'Próxima')),
     ),
     weekBlock,
+    areasBlock,
     linkedBlock,
     erros.length ? h('div', { class: 'cols even' }, ranking('Erros por tema', temaCount, erros.length, 'obmep'), ranking('Erros por motivo', tipoCount, erros.length, 'olimp')) : null,
     errosBlock,
