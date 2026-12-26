@@ -2,7 +2,7 @@ import { h, mount, bubble, empty, toast, sortable, dragHandle } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catVar } from '../cats.js';
 import { ymd, addDays, weekStart, DIAS, fmtDate } from '../util.js';
-import { habitLogId, isDone, streak, weekDays } from '../stats.js';
+import { habitLogId, isDone, isFailed, setHabitState, streak, weekDays } from '../stats.js';
 import { habitForm } from '../forms.js';
 
 let offset = 0;
@@ -59,10 +59,11 @@ export function render(root) {
       return h('span', { class: 'cell' }, bubble({
         id: habitLogId(item.id, dateKey),
         checked,
+        failed: isFailed(item.id, dateKey),
         label: item.nome + ', ' + DIAS[i] + ' ' + date.getDate(),
         cat: item.cat,
         disabled: future,
-        onToggle: (value) => store.save('log', { habitId: item.id, date: dateKey, done: value }, habitLogId(item.id, dateKey)),
+        onState: (next) => setHabitState(item.id, dateKey, next),
       }));
     });
 

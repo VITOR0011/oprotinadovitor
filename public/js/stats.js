@@ -121,3 +121,36 @@ export function habitRate(habit, days = 30, today = new Date()) {
   }
   return { scheduled, done, pct: scheduled ? Math.round((done / scheduled) * 100) : 0 };
 }
+
+export const isFailed = (habitId, date) => !!store.get(habitLogId(habitId, date))?.failed;
+export const habitState = (habitId, date) => (isDone(habitId, date) ? 'done' : isFailed(habitId, date) ? 'failed' : 'none');
+// Grava o estado de um hábito num dia (none | done | failed). Limpa o pedido de "refazer".
+export function setHabitState(habitId, date, state, redo = false) {
+  store.save('log', { habitId, date, done: state === 'done', failed: state === 'failed', ...(redo ? { redo: true } : {}) }, habitLogId(habitId, date));
+}
+export function setTaskState(id, state) {
+  store.patch(id, { done: state === 'done', naoFeita: state === 'failed' });
+}
+// Hábitos de ontem que ficaram sem resposta (nem feito, nem não concluído, nem refazer).
+export function yesterdayHabits(today = new Date()) {
+  const y = addDays(today, -1);
+  const key = ymd(y);
+  const wd = dow(y);
+  const dayEnd = new Date(y.getFullYear(), y.getMonth(), y.getDate(), 23, 59, 59).getTime();
+  return store.list('habit').filter((x) => {
+    if (!(x.days ?? [0, 1, 2, 3, 4, 5, 6]).includes(wd)) return false;
+    if (x.criadoEm && x.criadoEm > dayEnd) return false;
+    const log = store.get(habitLogId(x.id, key));
+    return !(log?.done || log?.failed || log?.redo);
+  });
+}
+// Hábitos que o usuário escolheu refazer hoje (do dia anterior).
+export function redoHabits(today = new Date()) {
+  const key = ymd(addDays(today, -1));
+  return store.list('habit').filter((x) => {
+    return !!store.get(habitLogId(x.id, key))?.redo;
+  }).map((x) => ({ habit: x, day: key, log: store.get(habitLogId(x.id, key)) }));
+}
+export function redoHabit(habitId, date) {
+  store.save('log', { habitId, date, done: false, failed: false, redo: true }, habitLogId(habitId, date));
+}

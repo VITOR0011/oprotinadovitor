@@ -131,7 +131,7 @@ export function habitForm(item, defaults = {}) {
     {
       title: item ? 'Editar hábito' : 'Novo hábito',
       defaults: { cat: 'pessoal', lembretes: [], goalId: '', ...defaults },
-      keep: (it) => ({ ordem: it?.ordem }),
+      keep: (it) => ({ ordem: it?.ordem, criadoEm: it?.criadoEm ?? Date.now() }),
       validate,
       onDelete: (it) => { store.list('log').filter((log) => log.habitId === it.id).forEach((log) => store.remove(log.id)); store.remove(it.id); },
     },

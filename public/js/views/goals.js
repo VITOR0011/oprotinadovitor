@@ -2,7 +2,7 @@ import { h, mount, bubble, chip, bar, empty, sortable, dragHandle, info } from '
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 import { ymd, parseYmd, fmtDate } from '../util.js';
-import { taskProgress, streak, habitRate } from '../stats.js';
+import { taskProgress, streak, habitRate, setTaskState } from '../stats.js';
 import { goalForm, taskForm, habitForm } from '../forms.js';
 
 let filter = 'todas';
@@ -59,7 +59,7 @@ function taskRow(task, cat, loose = false) {
       )
     : null;
   return h('li', {
-    class: 'row task-row' + (task.done ? ' is-done' : ''),
+    class: 'row task-row' + (task.done ? ' is-done' : '') + (task.naoFeita ? ' is-failed' : ''),
     'data-sort-item': '',
     'data-sort-id': task.id,
   },
@@ -67,9 +67,10 @@ function taskRow(task, cat, loose = false) {
     bubble({
       id: task.id,
       checked: !!task.done,
+      failed: !!task.naoFeita,
       label: task.titulo,
       cat,
-      onToggle: (value) => store.patch(task.id, { done: value }),
+      onState: (next) => setTaskState(task.id, next),
     }),
     h('span', { class: 'grow task-title' }, task.titulo),
     h('div', { class: 'task-meta' },

@@ -31,20 +31,25 @@ export const mount = (parent, ...kids) => parent.replaceChildren(...kids.flat(In
 const fresh = new Set();
 export const markFresh = (id) => fresh.add(id);
 
-export function bubble({ id, checked, label, cat, disabled, onToggle }) {
+export function bubble({ id, checked, failed, label, cat, disabled, onToggle, onState }) {
+  // Com onState a bolinha tem 3 estados: vazia → marcada → X vermelho (não concluída) → vazia.
+  const state = failed ? 'failed' : checked ? 'done' : 'none';
   const b = h(
     'button',
     {
       type: 'button',
       class: 'bubble' + (fresh.delete(id) ? ' fresh' : ''),
       role: 'checkbox',
-      'aria-checked': String(!!checked),
-      'aria-label': label,
+      'aria-checked': state === 'failed' ? 'mixed' : String(!!checked),
+      'aria-label': label + (state === 'failed' ? ', não concluída' : ''),
+      'data-state': state,
+      title: onState ? (state === 'none' ? 'Toque para concluir' : state === 'done' ? 'Toque para marcar como não concluída' : 'Toque para limpar') : undefined,
       disabled,
       vars: { '--tint': `var(--c-${catById(cat).id})` },
       onclick: () => {
         markFresh(id);
-        onToggle(!checked);
+        if (onState) onState({ none: 'done', done: 'failed', failed: 'none' }[state]);
+        else onToggle(!checked);
       },
     },
     h('span', { class: 'bubble-fill' }),

@@ -7397,3 +7397,18 @@ dialog.treino-player::backdrop { background: var(--paper); }
 }
 .habit-goal { display: block; font-size: 0.74rem; font-weight: 600; color: var(--accent-strong); text-decoration: none; }
 .goal-habits { margin-bottom: 10px; }
+
+/* ---------- Não concluída (bolinha com X) ---------- */
+.bubble[data-state="failed"] { border-color: #c0392b; background: color-mix(in srgb, #c0392b 10%, transparent); }
+.bubble[data-state="failed"] .bubble-fill { clip-path: inset(100% 0 0 0); }
+.bubble[data-state="failed"]::after {
+  content: "";
+  position: absolute; inset: 0; margin: auto; width: 14px; height: 14px;
+  background:
+    linear-gradient(45deg, transparent 43%, #c0392b 43% 57%, transparent 57%),
+    linear-gradient(-45deg, transparent 43%, #c0392b 43% 57%, transparent 57%);
+}
+.row.is-failed .grow, .row.is-failed .task-title { color: var(--ink-2); text-decoration: none; }
+.row.is-failed { box-shadow: inset 3px 0 0 #c0392b; }
+.row.is-failed .grow::after { content: "não concluída"; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, #c0392b 12%, transparent); color: #c0392b; font-size: 0.7rem; font-weight: 700; vertical-align: middle; }
+.overdue-sub { margin: 14px 0 4px; font-size: 0.9rem; color: var(--ink-2); }

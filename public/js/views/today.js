@@ -6,7 +6,7 @@ import { parseQuick } from '../parse.js';
 import { settings, timer, timerElapsedMs, timerRemainingMs, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
 import { taskForm, eventoForm, sessionForm, habitForm } from '../forms.js';
 import { pickerField } from '../pickers.js';
-import { dayPlan, saveDayOrder, resetDayOrder } from '../plan.js';
+import { dayPlan, saveDayOrder, resetDayOrder, setItemState } from '../plan.js';
 
 let viewDay = ymd();
 
@@ -358,17 +358,16 @@ export function render(root) {
   const planRows = plan.map((i) =>
     h(
       'li',
-      { class: 'row plan-row' + (i.done ? ' is-done' : ''), 'data-sort-item': '', 'data-sort-id': i.id },
+      { class: 'row plan-row' + (i.done ? ' is-done' : '') + (i.failed ? ' is-failed' : ''), 'data-sort-item': '', 'data-sort-id': i.id },
       dragHandle('Reordenar ' + i.nome),
       bubble({
-        id: i.kind === 'habit' ? habitLogId(i.id, day) : i.id,
+        id: i.kind === 'habit' ? habitLogId(i.redo ? i.x.id : i.id, i.redo ? i.logDay : day) : i.id,
         checked: i.done,
+        failed: i.failed,
         label: i.nome,
         cat: i.cat,
         disabled: i.kind === 'habit' && day > today,
-        onToggle: (v) => (i.kind === 'habit'
-          ? store.save('log', { habitId: i.id, date: day, done: v }, habitLogId(i.id, day))
-          : store.patch(i.id, { done: v })),
+        onState: (next) => setItemState(i, day, next),
       }),
       h('button', { class: 'grow linklike', onclick: () => (i.kind === 'task' ? taskForm(i.x) : habitForm(i.x)) }, i.nome, i.kind === 'habit' ? h('small', { class: 'muted plan-kind' }, ' hábito') : null),
       timeLabel(i) ? h('span', { class: 'time' }, timeLabel(i)) : null,

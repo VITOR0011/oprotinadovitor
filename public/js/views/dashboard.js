@@ -1,9 +1,9 @@
 import { h, mount, chip, bar, bubble, empty } from '../ui.js';
 import * as store from '../store.js';
 import { ymd, parseYmd, addDays, fmtLong, fmtDate, fmtH, toMin, dow, DIAS, DIAS_LONGOS } from '../util.js';
-import { habitsOn, habitLogId, isDone, effectiveMinutes, settings } from '../stats.js';
+import { habitsOn, habitLogId, isDone, effectiveMinutes, settings, yesterdayHabits, redoHabit, setHabitState } from '../stats.js';
 import { taskForm, habitForm } from '../forms.js';
-import { dayPlan } from '../plan.js';
+import { dayPlan, setItemState } from '../plan.js';
 
 const timeLabel = (x) => (x.hora ? (x.fim ? x.hora + '–' + x.fim : x.hora) : '');
 
@@ -12,18 +12,31 @@ function openOverdue() {
   const paint = () => {
     const today = ymd();
     const list = store.list('task').filter((t) => !t.done && !t.naoFeita && t.prazo && t.prazo < today).sort((a, b) => a.prazo.localeCompare(b.prazo));
-    if (!list.length) return dlg.close();
+    const habits = yesterdayHabits();
+    if (!list.length && !habits.length) return dlg.close();
+    const yesterday = ymd(new Date(Date.now() - 864e5));
+    const n = list.length + habits.length;
     dlg.replaceChildren(h('div', { class: 'day-sheet' },
-      h('h2', {}, `${list.length} tarefa${list.length > 1 ? 's' : ''} atrasada${list.length > 1 ? 's' : ''}`),
-      h('ul', { class: 'overdue-list' }, list.map((t) => h('li', {},
+      h('h2', {}, `${n} pendência${n > 1 ? 's' : ''}`),
+      h('p', { class: 'muted small-text' }, '“Não concluída” é definitivo: o item fica registrado com o X vermelho e deixa de ser cobrado.'),
+      habits.length ? h('h3', { class: 'overdue-sub' }, 'Hábitos de ontem') : null,
+      habits.length ? h('ul', { class: 'overdue-list' }, habits.map((x) => h('li', {},
+        h('div', { class: 'grow' }, h('strong', {}, x.nome), h('small', { class: 'muted' }, ' ficou sem resposta ontem')),
+        h('div', { class: 'overdue-actions' },
+          h('button', { class: 'btn small primary', onclick: () => { setHabitState(x.id, yesterday, 'done'); paint(); } }, 'Fiz'),
+          h('button', { class: 'btn small', title: 'Aparece hoje na sua lista para você fazer', onclick: () => { redoHabit(x.id, yesterday); paint(); } }, 'Refazer hoje'),
+          h('button', { class: 'btn small danger', onclick: () => { setHabitState(x.id, yesterday, 'failed'); paint(); } }, 'Não concluído'),
+        )))) : null,
+      list.length ? h('h3', { class: 'overdue-sub' }, 'Tarefas atrasadas') : null,
+      list.length ? h('ul', { class: 'overdue-list' }, list.map((t) => h('li', {},
         h('div', { class: 'grow' }, h('strong', {}, t.titulo), h('small', { class: 'muted' }, ` era para ${fmtDate(t.prazo)}${t.hora ? ' às ' + t.hora : ''}`)),
         h('div', { class: 'overdue-actions' },
           h('button', { class: 'btn small primary', onclick: () => { store.patch(t.id, { done: true }); paint(); } }, 'Concluir'),
-          h('button', { class: 'btn small', onclick: () => { store.patch(t.id, { prazo: ymd() }); paint(); } }, 'Para hoje'),
-          h('button', { class: 'btn small', title: 'Mantém na data original e deixa de cobrar', onclick: () => { store.patch(t.id, { naoFeita: true }); paint(); } }, 'Não concluída'),
+          h('button', { class: 'btn small', title: 'Muda o prazo para hoje', onclick: () => { store.patch(t.id, { prazo: ymd() }); paint(); } }, 'Refazer hoje'),
+          h('button', { class: 'btn small danger', title: 'Definitivo: fica na data original, com X vermelho', onclick: () => { store.patch(t.id, { naoFeita: true }); paint(); } }, 'Não concluída'),
           h('button', { class: 'btn small', onclick: () => { dlg.close(); taskForm(t); } }, 'Editar'),
-          h('button', { class: 'btn small danger', onclick: () => { if (confirm('Apagar "' + t.titulo + '"?')) { store.remove(t.id); paint(); } } }, 'Apagar'),
-        )))),
+          h('button', { class: 'btn small ghost danger-text', onclick: () => { if (confirm('Apagar "' + t.titulo + '"?')) { store.remove(t.id); paint(); } } }, 'Apagar'),
+        )))) : null,
       h('div', { class: 'actions' }, h('span', { class: 'grow' }), h('button', { class: 'btn', onclick: () => dlg.close() }, 'Fechar')),
     ));
   };
@@ -40,13 +53,15 @@ export function render(root) {
   const tasks = store.list('task');
   const overdue = tasks.filter((t) => !t.done && !t.naoFeita && t.prazo && t.prazo < today).sort((a, b) => a.prazo.localeCompare(b.prazo));
   const wd = dow(new Date());
+  const yHabits = yesterdayHabits();
+  const pendingN = overdue.length + yHabits.length;
 
   // Mesma lista e mesma ordem da Folha do dia.
   const { items: plan } = dayPlan(today);
   const done = plan.filter((i) => i.done).length;
   const pct = plan.length ? Math.round((done / plan.length) * 100) : 0;
   // Pendentes primeiro; concluídos descem para não ocupar o topo.
-  const shown = [...plan.filter((i) => !i.done), ...plan.filter((i) => i.done)].slice(0, 8);
+  const shown = [...plan.filter((i) => !i.done && !i.failed), ...plan.filter((i) => i.done || i.failed)].slice(0, 8);
 
   const agenda = [
     ...store.list('bloco').filter((b) => (b.days ?? []).includes(wd)).map((b) => ({ ini: b.inicio, fim: b.fim, nome: b.nome, cat: b.cat })),
@@ -91,13 +106,11 @@ export function render(root) {
   const peak = Math.max(goalMin || 60, ...week.map((d) => d.min), 1);
   const weekTotal = week.reduce((t, d) => t + d.min, 0);
 
-  const planRows = shown.map((i) => h('li', { class: 'row' + (i.done ? ' is-done' : '') },
+  const planRows = shown.map((i) => h('li', { class: 'row' + (i.done ? ' is-done' : '') + (i.failed ? ' is-failed' : '') },
     bubble({
-      id: i.kind === 'habit' ? habitLogId(i.id, today) : i.id,
-      checked: i.done, label: i.nome, cat: i.cat,
-      onToggle: (v) => (i.kind === 'habit'
-        ? store.save('log', { habitId: i.id, date: today, done: v }, habitLogId(i.id, today))
-        : store.patch(i.id, { done: v })),
+      id: i.kind === 'habit' ? habitLogId(i.redo ? i.x.id : i.id, i.redo ? i.logDay : today) : i.id,
+      checked: i.done, failed: i.failed, label: i.nome, cat: i.cat,
+      onState: (next) => setItemState(i, today, next),
     }),
     h('button', { class: 'grow linklike', onclick: () => (i.kind === 'task' ? taskForm(i.x) : habitForm(i.x)) }, i.nome),
     timeLabel(i) ? h('span', { class: 'time' }, timeLabel(i)) : null,
@@ -111,8 +124,8 @@ export function render(root) {
         h('a', { class: 'btn', href: '#/caderno' }, 'Importar caderno'),
       ),
     ),
-    overdue.length ? h('section', { class: 'overview-alert' },
-      h('div', {}, h('strong', {}, `${overdue.length} tarefa${overdue.length > 1 ? 's' : ''} atrasada${overdue.length > 1 ? 's' : ''}`), h('p', { class: 'muted' }, 'Conclua, mude a data ou apague.')),
+    pendingN ? h('section', { class: 'overview-alert' },
+      h('div', {}, h('strong', {}, `${pendingN} pendência${pendingN > 1 ? 's' : ''}`), h('p', { class: 'muted' }, [overdue.length ? `${overdue.length} tarefa${overdue.length > 1 ? 's' : ''} atrasada${overdue.length > 1 ? 's' : ''}` : '', yHabits.length ? `${yHabits.length} hábito${yHabits.length > 1 ? 's' : ''} de ontem` : ''].filter(Boolean).join(' e ') + '. Refaça ou marque como não concluída.')),
       h('button', { class: 'btn small', onclick: () => openOverdue() }, 'Resolver'),
     ) : null,
 
