@@ -1,6 +1,6 @@
 import * as store from './store.js';
 import * as auth from './auth.js';
-import { h, mount } from './ui.js';
+import { h, mount, isDragging } from './ui.js';
 import { seedIfNeeded } from './seed.js';
 import { capture, enter, startDrafts } from './drafts.js';
 import { fmtTime, ymd } from './util.js';
@@ -428,7 +428,7 @@ function showApp() {
 
   main.addEventListener('focusout', () =>
     setTimeout(() => {
-      if (pending && !editing()) {
+      if (pending && !editing() && !isDragging()) {
         pending = false;
         rerender();
       }
@@ -448,12 +448,18 @@ startDrafts(() => main);
 store.subscribe(() => {
   applyTheme(store.get('settings:main')?.theme || 'system');
   if (!main) return;
-  if (editing()) pending = true;
+  // Sincronizar no meio de um arraste recriava a lista e o item caía no lugar errado.
+  if (editing() || isDragging()) pending = true;
   else rerender();
 });
 store.onStatus(() => {
   paintStatus();
   if (store.sync.status === 'auth' && main) showLogin('Sua sessão expirou. Entre de novo.');
+});
+// O que chegou durante o arraste é aplicado assim que ele termina.
+document.addEventListener('sortend', () => {
+  if (!pending || editing() || isDragging()) return;
+  rerender();
 });
 
 const editing = () => {
@@ -468,6 +474,7 @@ function currentRoute() {
 
 function rerender() {
   if (!main) return;
+  pending = false;
   capture(main);
   dispose?.();
   dispose = currentRoute()[2].render(main) || null;

@@ -51,6 +51,12 @@ export function bubble({ id, checked, label, cat, disabled, onToggle }) {
   return b;
 }
 
+// Um arraste em andamento: a tela não pode ser redesenhada no meio dele, senão
+// a lista é recriada, o cartão flutuante sobrevive ao soltar e o item cai no
+// lugar errado. Quem desenha a tela espera o arraste terminar.
+let dragActive = false;
+export const isDragging = () => dragActive;
+
 // Reordenação por posição: permite atravessar vários itens em um único arraste.
 export function sortable(container, onChange) {
   if (!container || container.dataset.sortableReady === 'true') return;
@@ -139,6 +145,7 @@ export function sortable(container, onChange) {
     if (!drag) return;
     const current = drag;
     drag = null;
+    dragActive = false;
     clearDragListeners();
 
     // Remove primeiro o cartão flutuante: ele nunca pode sobreviver ao fim do arraste.
@@ -168,6 +175,9 @@ export function sortable(container, onChange) {
     window.setTimeout(() => current.item.classList.remove('is-settling'), 230);
 
     if (current.moved && !cancelled) onChange(orderedIds());
+
+    // Avisa quem desenha a tela para aplicar o que ficou esperando o arraste.
+    document.dispatchEvent(new CustomEvent('sortend'));
   };
 
   function onPointerMove(event) {
@@ -285,6 +295,7 @@ export function sortable(container, onChange) {
       offsetY: event.clientY - rect.top,
       moved: false,
     };
+    dragActive = true;
     handle.setAttribute('aria-grabbed', 'true');
     document.addEventListener('pointermove', onPointerMove, { passive: false });
     document.addEventListener('pointerup', onPointerUp);
