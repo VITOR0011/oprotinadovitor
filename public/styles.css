@@ -4789,6 +4789,31 @@ main > .home-panel {
   opacity: 0.6;
   cursor: default;
 }
+.picker-list {
+  display: grid;
+  gap: 6px;
+  max-height: min(52vh, 400px);
+  overflow: auto;
+}
+.picker-opt {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.picker-opt:hover {
+  border-color: var(--ink);
+}
+.picker-opt.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
 .picker-dialog {
   width: min(380px, calc(100vw - 24px));
 }

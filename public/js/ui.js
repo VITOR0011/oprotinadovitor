@@ -1,7 +1,7 @@
 // Peças de interface. Tudo é montado com createElement (nunca innerHTML),
 // então texto digitado pelo usuário nunca vira código.
 import { catById } from './cats.js';
-import { pickerField, remindersField } from './pickers.js';
+import { pickerField, remindersField, selectField } from './pickers.js';
 import { DIAS } from './util.js';
 
 export function h(tag, props = {}, ...kids) {
@@ -357,8 +357,7 @@ export function form({ title, fields, values = {}, submit = 'Salvar', onSubmit, 
     const v = values[f.name];
     let input;
     if (f.type === 'select') {
-      input = h('select', { value: v ?? f.options[0][0] }, f.options.map(([val, text]) => h('option', { value: val }, text)));
-      input.value = v ?? f.options[0][0];
+      input = selectField(f.options, { value: v ?? f.options[0][0], label: f.label });
     } else if (f.type === 'textarea') {
       input = h('textarea', { rows: f.rows || 3, value: v ?? '', placeholder: f.placeholder });
     } else if (f.type === 'days') {

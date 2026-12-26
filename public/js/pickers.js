@@ -90,6 +90,42 @@ function pickDate(current, onPick, canClear) {
   paint();
 }
 
+function pickOption(title, options, current, onPick) {
+  const dlg = sheet(title,
+    h('div', { class: 'picker-list' },
+      options.map(([val, text]) => h('button', {
+        type: 'button',
+        class: 'picker-opt' + (val === current ? ' on' : ''),
+        'aria-pressed': String(val === current),
+        onclick: () => { onPick(val); dlg.close(); },
+      }, text))),
+    h('div', { class: 'actions' },
+      h('span', { class: 'grow' }),
+      h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'Cancelar'),
+    ));
+}
+
+// Seletor de opções no lugar do <select> nativo: botão com o texto escolhido
+// e uma lista própria para trocar. Mantém .value e dispara "input" e "change".
+export function selectField(options, { value, label = '', onChange } = {}) {
+  let val = options.some(([v]) => v === value) ? value : options[0][0];
+  const btn = h('button', { type: 'button', class: 'picker-btn', 'aria-label': label || undefined });
+  const paint = () => { btn.textContent = (options.find(([v]) => v === val) || options[0])[1]; };
+  Object.defineProperty(btn, 'value', {
+    get: () => val,
+    set: (v) => { val = options.some(([o]) => o === v) ? v : options[0][0]; paint(); },
+  });
+  const set = (v) => {
+    val = v; paint();
+    btn.dispatchEvent(new Event('input', { bubbles: true }));
+    btn.dispatchEvent(new Event('change', { bubbles: true }));
+    onChange?.(v);
+  };
+  btn.addEventListener('click', () => pickOption(label || 'Escolher', options, val, set));
+  paint();
+  return btn;
+}
+
 const show = (type, v) => {
   if (!v) return type === 'time' ? 'Escolher horário' : 'Escolher data';
   if (type === 'time') return v;

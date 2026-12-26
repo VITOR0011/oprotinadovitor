@@ -5,7 +5,7 @@ import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, dow, toMin, s
 import { parseQuick } from '../parse.js';
 import { settings, timer, timerElapsedMs, timerRemainingMs, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
 import { taskForm, eventoForm, sessionForm, habitForm } from '../forms.js';
-import { pickerField } from '../pickers.js';
+import { pickerField, selectField } from '../pickers.js';
 import { dayPlan, saveDayOrder, resetDayOrder } from '../plan.js';
 
 let viewDay = ymd();
@@ -43,27 +43,24 @@ export function render(root) {
 
   // ---------- cronômetro e temporizador ----------
   const clock = h('div', { class: 'clock', 'aria-live': 'off' });
-  const catSel = h('select', { 'aria-label': 'Categoria do estudo' },
-    CATS.map((category) => h('option', { value: category.id }, category.nome)),
-  );
-  catSel.value = EFETIVA;
+  const catSel = selectField(catOptions, { value: EFETIVA, label: 'Tipo de estudo' });
   const labelIn = h('input', {
     type: 'text', placeholder: 'Assunto ou atividade (opcional)',
     'aria-label': 'Assunto da sessão', maxlength: 80, autocomplete: 'off',
   });
-  const modeSel = h('select', { 'aria-label': 'Tipo de contagem' },
-    h('option', { value: 'stopwatch' }, 'Cronômetro livre'),
-    h('option', { value: 'countdown' }, 'Temporizador'),
-  );
+  const modeSel = selectField([
+    ['stopwatch', 'Cronômetro livre'],
+    ['countdown', 'Temporizador'],
+  ], { value: 'stopwatch', label: 'Tipo de contagem' });
   const MAX_MIN = 600;
   const durationIn = h('input', {
     type: 'number', min: 1, max: MAX_MIN, step: 5, value: 60,
     'aria-label': 'Duração do temporizador em minutos',
   });
-  const startSel = h('select', { 'aria-label': 'Quando começa' },
-    h('option', { value: 'now' }, 'Agora'),
-    h('option', { value: 'at' }, 'Outro horário'),
-  );
+  const startSel = selectField([
+    ['now', 'Agora'],
+    ['at', 'Outro horário'],
+  ], { value: 'now', label: 'Quando começa' });
   const startIn = pickerField('time', { label: 'Horário de início', required: true });
   const endIn = pickerField('time', { label: 'Horário de término', required: true });
   const windowInfo = h('p', { class: 'timer-window-info', 'aria-live': 'polite' });
