@@ -60,8 +60,8 @@ export function render(root) {
   const { items: plan } = dayPlan(today);
   const done = plan.filter((i) => i.done).length;
   const pct = plan.length ? Math.round((done / plan.length) * 100) : 0;
-  // Pendentes primeiro; concluídos descem para não ocupar o topo.
-  const shown = [...plan.filter((i) => !i.done && !i.failed), ...plan.filter((i) => i.done || i.failed)].slice(0, 8);
+  // Mesma ordem escolhida na Folha do dia.
+  const shown = plan.slice(0, 8);
 
   const agenda = [
     ...store.list('bloco').filter((b) => (b.days ?? []).includes(wd)).map((b) => ({ ini: b.inicio, fim: b.fim, nome: b.nome, cat: b.cat })),

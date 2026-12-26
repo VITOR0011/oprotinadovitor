@@ -20,6 +20,12 @@ export function dayPlan(day) {
     if (bm == null) return 1;
     return am - bm || a.base - b.base;
   });
+  // Ordem padrão dos hábitos (a mesma da tela Hábitos): eles ocupam as mesmas posições, na sequência escolhida.
+  if (items.some((i) => i.kind === 'habit' && !i.redo && i.x.ordem != null)) {
+    const slots = items.map((i, n) => (i.kind === 'habit' && !i.redo ? n : -1)).filter((n) => n >= 0);
+    const sorted = slots.map((n) => items[n]).sort((a, b) => a.base - b.base || a.nome.localeCompare(b.nome, 'pt-BR'));
+    slots.forEach((n, k) => { items[n] = sorted[k]; });
+  }
   const custom = store.get(orderId(day))?.ids;
   if (!Array.isArray(custom) || !custom.length) return { items, custom: false };
   const pos = new Map(custom.map((id, i) => [id, i]));
@@ -44,4 +50,12 @@ export function setItemState(i, day, state) {
   if (i.kind === 'task') return setTaskState(i.id, state);
   if (i.redo) return setHabitState(i.x.id, i.logDay, state, true);
   return setHabitState(i.id, day, state);
+}
+
+// Transforma a ordem atual do dia na ordem padrão dos hábitos (vale para todos os dias).
+export function saveDefaultOrder(plan, day) {
+  const ids = plan.filter((i) => i.kind === 'habit' && !i.redo).map((i) => i.id);
+  ids.forEach((id, n) => store.patch(id, { ordem: n }));
+  resetDayOrder(day);
+  return ids.length;
 }

@@ -6,7 +6,7 @@ import { parseQuick } from '../parse.js';
 import { settings, timer, timerElapsedMs, timerRemainingMs, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
 import { taskForm, eventoForm, sessionForm, habitForm } from '../forms.js';
 import { pickerField } from '../pickers.js';
-import { dayPlan, saveDayOrder, resetDayOrder, setItemState } from '../plan.js';
+import { dayPlan, saveDayOrder, resetDayOrder, saveDefaultOrder, setItemState } from '../plan.js';
 
 let viewDay = ymd();
 
@@ -404,7 +404,11 @@ export function render(root) {
     plan.length
       ? h('ul', { class: 'rows today-plan-list' }, planRows)
       : empty('Nada para este dia ainda.', h('a', { class: 'btn', href: '#/habitos' }, 'Criar hábitos')),
-    customOrder ? h('p', { class: 'muted small-text' }, h('button', { class: 'linklike', onclick: () => resetDayOrder(day) }, 'Voltar à ordem automática')) : null,
+    customOrder ? h('p', { class: 'muted small-text order-actions' },
+      h('button', { class: 'linklike', onclick: () => { const n = saveDefaultOrder(plan, day); toast(n ? 'Ordem padrão dos hábitos atualizada.' : 'Não há hábitos para ordenar.'); } }, 'Salvar como ordem padrão dos hábitos'),
+      ' · ',
+      h('button', { class: 'linklike', onclick: () => resetDayOrder(day) }, 'Voltar à ordem automática'),
+    ) : null,
   );
 
   // ---------- agenda: só os compromissos fixos do dia (blocos da semana e compromissos) ----------
