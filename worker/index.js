@@ -903,6 +903,21 @@ async function handleApi(request, env, url) {
     return json({ ok: true });
   }
   if (path === '/api/youtube' && isPost) return youtubeVideos(request);
+  if (path === '/api/ytimg' && request.method === 'GET') {
+    const id = url.searchParams.get('id') || '';
+    if (!/^[a-zA-Z0-9_-]{6,32}$/.test(id)) return json({ error: 'Pedido inválido.' }, 400);
+    const wanted = url.searchParams.get('q') || 'hqdefault';
+    const valid = ['maxresdefault', 'sddefault', 'hqdefault', 'mqdefault', 'default'];
+    const order = [wanted, 'hqdefault', 'mqdefault', 'default'].filter((q, i, arr) => valid.includes(q) && arr.indexOf(q) === i);
+    for (const q of order) {
+      try {
+        const upstream = await fetch('https://i.ytimg.com/vi/' + id + '/' + q + '.jpg', { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Rotinas)' }, cf: { cacheEverything: true, cacheTtl: 86400 } });
+        const type = upstream.headers.get('content-type') || '';
+        if (upstream.ok && type.startsWith('image/')) return new Response(upstream.body, { status: 200, headers: { 'content-type': type, 'cache-control': 'private, max-age=86400' } });
+      } catch { /* tenta a próxima qualidade */ }
+    }
+    return new Response('', { status: 404 });
+  }
   if (path === '/api/session' && request.method === 'GET') return json({ ok: true });
   if (path === '/api/sync' && isPost) return sync(request, env);
   if (path === '/api/ocr' && isPost) return ocr(request, env);
