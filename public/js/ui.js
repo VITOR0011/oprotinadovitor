@@ -1,7 +1,7 @@
 // Peças de interface. Tudo é montado com createElement (nunca innerHTML),
 // então texto digitado pelo usuário nunca vira código.
 import { catById } from './cats.js';
-import { pickerField, remindersField } from './pickers.js';
+import { pickerField, remindersField, enhanceSelect } from './pickers.js';
 import { DIAS } from './util.js';
 
 export function h(tag, props = {}, ...kids) {
@@ -21,6 +21,7 @@ export function h(tag, props = {}, ...kids) {
     el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
   }
   if (value !== undefined) el.value = value;
+  if (tag === 'select') enhanceSelect(el);
   return el;
 }
 

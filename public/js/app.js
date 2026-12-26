@@ -260,7 +260,7 @@ function showApp() {
     sideBrand,
     h('p', { class: 'side-section-label' }, 'PRINCIPAL'),
     h('div', { class: 'side-primary' }, primaryLinks),
-    h('p', { class: 'side-section-label side-section-label-secondary' }, 'ÁREAS'),
+    h('p', { class: 'side-section-label side-section-label-secondary' }, 'MAIS'),
     ...sideGroups,
     status(),
     sideResize,

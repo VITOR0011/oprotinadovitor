@@ -1,6 +1,6 @@
 import { h, mount, chip, bar, bubble, empty } from '../ui.js';
 import * as store from '../store.js';
-import { ymd, parseYmd, fmtLong, fmtDate, fmtH, toMin, dow } from '../util.js';
+import { ymd, parseYmd, addDays, fmtLong, fmtDate, fmtH, toMin, dow, DIAS, DIAS_LONGOS } from '../util.js';
 import { habitsOn, habitLogId, isDone, effectiveMinutes, settings } from '../stats.js';
 import { taskForm, habitForm } from '../forms.js';
 import { dayPlan } from '../plan.js';
@@ -66,6 +66,29 @@ export function render(root) {
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const now = parseYmd(today);
+
+  // Próximo compromisso do dia: agenda fixa, eventos e itens com horário ainda pendentes.
+  const upcoming = [
+    ...agenda.filter((a) => a.ini).map((a) => ({ at: toMin(a.ini), text: a.nome, time: a.ini })),
+    ...plan.filter((i) => !i.done && i.hora).map((i) => ({ at: toMin(i.hora), text: i.nome, time: i.hora })),
+  ].filter((x) => x.at != null && x.at >= nowMin).sort((a, b) => a.at - b.at)[0];
+
+  const goalMin = S.meta * 60;
+  const studyPct = goalMin ? Math.min(100, Math.round((minutes / goalMin) * 100)) : 0;
+  const ring = (pct, big, small, label) => h('div', { class: 'ov-ring-item' },
+    h('div', { class: 'ov-ring', role: 'img', 'aria-label': label, style: `--p:${pct}` }, h('div', { class: 'ov-ring-in' }, h('strong', {}, big), small ? h('small', {}, small) : null)),
+  );
+
+  // Semana (segunda a domingo) com as horas efetivas de cada dia.
+  const monday = addDays(now, -wd);
+  const week = Array.from({ length: 7 }, (_, n) => {
+    const d = addDays(monday, n);
+    return { key: ymd(d), label: DIAS[n], min: effectiveMinutes(ymd(d)), today: n === wd, future: ymd(d) > today };
+  });
+  const peak = Math.max(goalMin || 60, ...week.map((d) => d.min), 1);
+  const weekTotal = week.reduce((t, d) => t + d.min, 0);
 
   const planRows = shown.map((i) => h('li', { class: 'row' + (i.done ? ' is-done' : '') },
     bubble({
@@ -81,7 +104,7 @@ export function render(root) {
 
   mount(root,
     h('header', { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, greeting), h('p', { class: 'muted' }, fmtLong(parseYmd(today)))),
+      h('div', {}, h('h1', {}, greeting), h('p', { class: 'muted' }, fmtLong(now))),
       h('div', { class: 'head-actions' },
         h('a', { class: 'btn primary', href: '#/semana' }, 'Planejar a semana'),
         h('a', { class: 'btn', href: '#/caderno' }, 'Importar caderno'),
@@ -91,33 +114,47 @@ export function render(root) {
       h('div', {}, h('strong', {}, `${overdue.length} tarefa${overdue.length > 1 ? 's' : ''} atrasada${overdue.length > 1 ? 's' : ''}`), h('p', { class: 'muted' }, 'Conclua, mude a data ou apague.')),
       h('button', { class: 'btn small', onclick: () => openOverdue() }, 'Resolver'),
     ) : null,
+
+    h('section', { class: 'ov-hero' },
+      h('div', { class: 'ov-date' },
+        h('span', { class: 'ov-day' }, String(now.getDate())),
+        h('div', {}, h('strong', {}, DIAS_LONGOS[wd]), h('span', {}, now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }))),
+        upcoming
+          ? h('p', { class: 'ov-next' }, h('small', {}, 'A seguir'), h('b', {}, upcoming.time), ' ', upcoming.text)
+          : h('p', { class: 'ov-next muted' }, plan.length && done === plan.length ? 'Tudo do dia concluído.' : 'Nada mais com horário hoje.'),
+      ),
+      h('div', { class: 'ov-rings' },
+        h('a', { class: 'ov-ring-link', href: '#/hoje' }, ring(pct, plan.length ? pct + '%' : '–', plan.length ? `${done}/${plan.length}` : '', 'Hábitos e tarefas de hoje'), h('span', {}, 'Hábitos e tarefas')),
+        h('a', { class: 'ov-ring-link', href: '#/estudo' }, ring(studyPct, fmtH(minutes), `meta ${S.meta}h`, 'Estudo de hoje'), h('span', {}, 'Estudo hoje')),
+      ),
+      h('div', { class: 'ov-week' },
+        h('div', { class: 'ov-week-head' }, h('strong', {}, 'Esta semana'), h('span', { class: 'muted' }, fmtH(weekTotal))),
+        h('div', { class: 'ov-week-bars' }, week.map((d) => h('a', { class: 'ov-bar' + (d.today ? ' is-today' : '') + (d.future ? ' is-future' : ''), href: '#/hoje?data=' + d.key, title: `${d.label}: ${fmtH(d.min)}` },
+          h('i', {}, h('b', { style: `height:${Math.max(d.min ? 6 : 0, Math.round((d.min / peak) * 100))}%` })),
+          h('span', {}, d.label),
+        ))),
+      ),
+    ),
+
     h('div', { class: 'home-grid' },
       h('section', { class: 'home-panel' },
         h('div', { class: 'block-head' }, h('h2', {}, 'Hoje'), h('a', { class: 'text-link', href: '#/hoje' }, 'Abrir folha do dia')),
-        h('div', { class: 'home-progress' }, h('span', { class: 'muted' }, plan.length ? `${done} de ${plan.length} feitos` : 'Nada planejado'), h('strong', {}, plan.length ? pct + '%' : '')),
-        bar(pct, null, 'Hábitos e tarefas de hoje'),
         shown.length ? h('ul', { class: 'rows' }, planRows) : empty('Nada para hoje ainda.', h('button', { class: 'btn small', onclick: () => taskForm(null, { prazo: today }) }, 'Nova tarefa')),
         plan.length > shown.length ? h('a', { class: 'text-link', href: '#/hoje' }, `Ver mais ${plan.length - shown.length}`) : null,
       ),
       h('div', { class: 'home-side' },
         h('section', { class: 'home-panel' },
-          h('div', { class: 'block-head' }, h('h2', {}, 'Agenda'), h('a', { class: 'text-link', href: '#/semana' }, 'Semana')),
-          agenda.length ? h('ul', { class: 'rows' }, agenda.slice(0, 6).map((a) => h('li', { class: 'row' },
+          h('div', { class: 'block-head' }, h('h2', {}, 'Agenda de hoje'), h('a', { class: 'text-link', href: '#/semana' }, 'Semana')),
+          agenda.length ? h('ul', { class: 'ov-timeline' }, agenda.slice(0, 6).map((a) => h('li', { class: toMin(a.ini) != null && toMin(a.ini) < nowMin ? 'is-past' : '', vars: { '--tint': `var(--c-${a.cat || 'pessoal'})` } },
             h('span', { class: 'time' }, a.ini ? (a.fim ? `${a.ini}–${a.fim}` : a.ini) : 'dia todo'),
-            h('span', { class: 'grow' }, a.nome), chip(a.cat)))) : empty('Nenhum compromisso fixo hoje.'),
+            h('span', { class: 'grow' }, a.nome)))) : empty('Nenhum compromisso fixo hoje.'),
         ),
         h('section', { class: 'home-panel' },
-          h('div', { class: 'block-head' }, h('h2', {}, 'Estudo'), h('a', { class: 'text-link', href: '#/estudo' }, 'Detalhes')),
-          h('strong', { class: 'home-study' }, fmtH(minutes)),
-          bar(Math.min(100, minutes / (S.meta * 60) * 100), 'obmep', 'Progresso da meta de estudo'),
-          h('p', { class: 'muted small-text' }, `Meta ${S.meta}h por dia, limite ${S.teto}h.`),
+          h('div', { class: 'block-head' }, h('h2', {}, 'Próximos dias'), h('a', { class: 'text-link', href: '#/calendario' }, 'Calendário')),
+          next.length ? h('ul', { class: 'rows' }, next.map((n) => h('li', { class: 'row' },
+            h('span', { class: 'time' }, fmtDate(n.date)), h('span', { class: 'grow' }, n.title), h('span', { class: 'muted small-text' }, n.kind)))) : empty('Nada marcado para os próximos dias.'),
         ),
       ),
-    ),
-    h('section', { class: 'home-panel' },
-      h('div', { class: 'block-head' }, h('h2', {}, 'Próximos dias'), h('a', { class: 'text-link', href: '#/calendario' }, 'Calendário')),
-      next.length ? h('ul', { class: 'rows' }, next.map((n) => h('li', { class: 'row' },
-        h('span', { class: 'time' }, fmtDate(n.date)), h('span', { class: 'grow' }, n.title), h('span', { class: 'muted' }, n.kind)))) : empty('Nada marcado para os próximos dias.'),
     ),
   );
 }

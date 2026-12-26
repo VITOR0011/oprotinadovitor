@@ -249,7 +249,7 @@ function areaCard(area, items) {
   ].filter(([n]) => n > 0);
   const summary = counts.length
     ? counts.map(([n, label]) => n + ' ' + label).join(' · ')
-    : 'Ainda não há itens salvos';
+    : 'Vazia';
   return h('a', {
     class: 'central-area-card',
     href: areaUrl(area.id),
@@ -267,11 +267,7 @@ function areaIndex(root) {
   const all = store.list('area_item');
   mount(root,
     h('header', { class: 'page-head central-page-head' },
-      h('div', {}, h('h1', {}, 'Central', info('Materiais, anotações e planos separados por área.'))),
-    ),
-    h('div', { class: 'central-section-heading' },
-      h('h2', {}, 'Áreas'),
-      h('span', { class: 'muted' }, CATS.length + ' áreas'),
+      h('div', {}, h('h1', {}, 'Central', info('Materiais, anotações e planos separados por área.')), h('p', { class: 'muted' }, 'Escolha uma área.')),
     ),
     h('div', { class: 'central-area-grid' }, CATS.map((area) => areaCard(area, all.filter((x) => x.area === area.id)))),
   );
@@ -404,8 +400,11 @@ function youtubeThumbnailCandidates(video) {
     ? ['maxresdefault', 'sddefault', 'hqdefault', 'mqdefault', 'default']
       .map((quality) => 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/' + quality + '.jpg')
     : [];
+  const proxied = /^[a-zA-Z0-9_-]{6,32}$/.test(id)
+    ? ['hqdefault', 'mqdefault'].map((quality) => '/api/ytimg?id=' + encodeURIComponent(id) + '&q=' + quality)
+    : [];
   const candidates = [video?.thumbnail, ...variants, video?.thumbnailFallback];
-  return [...new Set(candidates.filter((value) => {
+  return [...proxied, ...new Set(candidates.filter((value) => {
     try {
       const url = new URL(value);
       return url.protocol === 'https:'
