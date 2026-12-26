@@ -52,6 +52,10 @@ export function bubble({ id, checked, label, cat, disabled, onToggle }) {
 }
 
 // Reordenação por posição: permite atravessar vários itens em um único arraste.
+// Enquanto algo está sendo arrastado, a tela não pode ser redesenhada (ex.: por uma sincronização).
+let activeDrags = 0;
+export const isDragging = () => activeDrags > 0;
+
 export function sortable(container, onChange) {
   if (!container || container.dataset.sortableReady === 'true') return;
   container.dataset.sortableReady = 'true';
@@ -139,6 +143,7 @@ export function sortable(container, onChange) {
     if (!drag) return;
     const current = drag;
     drag = null;
+    activeDrags = Math.max(0, activeDrags - 1);
     clearDragListeners();
 
     // Remove primeiro o cartão flutuante: ele nunca pode sobreviver ao fim do arraste.
@@ -168,6 +173,7 @@ export function sortable(container, onChange) {
     window.setTimeout(() => current.item.classList.remove('is-settling'), 230);
 
     if (current.moved && !cancelled) onChange(orderedIds());
+    window.dispatchEvent(new Event('sortable-end'));
   };
 
   function onPointerMove(event) {
@@ -275,6 +281,7 @@ export function sortable(container, onChange) {
     item.remove();
     document.body.append(ghost);
 
+    activeDrags += 1;
     drag = {
       item, handle, ghost, placeholder, originalPrevious, originalNext,
       pointerId: event.pointerId,

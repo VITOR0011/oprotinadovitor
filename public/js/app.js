@@ -1,6 +1,6 @@
 import * as store from './store.js';
 import * as auth from './auth.js';
-import { h, mount } from './ui.js';
+import { h, mount, isDragging } from './ui.js';
 import { seedIfNeeded } from './seed.js';
 import { capture, enter, startDrafts } from './drafts.js';
 import { fmtTime, ymd } from './util.js';
@@ -448,8 +448,17 @@ startDrafts(() => main);
 store.subscribe(() => {
   applyTheme(store.get('settings:main')?.theme || 'system');
   if (!main) return;
-  if (editing()) pending = true;
+  if (editing() || isDragging()) pending = true;
   else rerender();
+});
+// Depois de soltar o item, aplica a atualização que ficou esperando.
+window.addEventListener('sortable-end', () => {
+  setTimeout(() => {
+    if (pending && !editing() && !isDragging()) {
+      pending = false;
+      rerender();
+    }
+  }, 0);
 });
 store.onStatus(() => {
   paintStatus();
