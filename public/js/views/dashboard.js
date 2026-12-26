@@ -64,6 +64,7 @@ export function render(root) {
     ].filter(Boolean)),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)).slice(0, 6);
 
+  const todayWorkouts = store.list('treino').filter((t) => (t.dias || []).includes(wd) && (t.itens || []).length);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -149,6 +150,10 @@ export function render(root) {
             h('span', { class: 'time' }, a.ini ? (a.fim ? `${a.ini}–${a.fim}` : a.ini) : 'dia todo'),
             h('span', { class: 'grow' }, a.nome)))) : empty('Nenhum compromisso fixo hoje.'),
         ),
+        todayWorkouts.length ? h('section', { class: 'home-panel' },
+          h('div', { class: 'block-head' }, h('h2', {}, 'Treino de hoje'), h('a', { class: 'text-link', href: '#/treino' }, 'Abrir')),
+          h('ul', { class: 'rows' }, todayWorkouts.map((t) => h('li', { class: 'row' }, h('span', { class: 'grow' }, t.nome), h('a', { class: 'btn small primary', href: '#/treino' }, 'Iniciar')))),
+        ) : null,
         h('section', { class: 'home-panel' },
           h('div', { class: 'block-head' }, h('h2', {}, 'Próximos dias'), h('a', { class: 'text-link', href: '#/calendario' }, 'Calendário')),
           next.length ? h('ul', { class: 'rows' }, next.map((n) => h('li', { class: 'row' },

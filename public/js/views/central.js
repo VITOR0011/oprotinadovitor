@@ -3,7 +3,7 @@ import { pickerField } from '../pickers.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 import { taskForm, sessionForm } from '../forms.js';
-import { fmtH, ymd } from '../util.js';
+import { fmtH, ymd, addDays, weekStart } from '../util.js';
 
 const KIND_LABELS = {
   material: 'Materiais',
@@ -296,9 +296,26 @@ function overview(root, area, items) {
       ),
     ),
   );
+  const wk = weekStart(new Date());
+  const weekDates = Array.from({ length: 7 }, (_, n) => ymd(addDays(wk, n)));
+  const areaSessions = store.list('session').filter((x) => x.cat === area.id);
+  const weekMin = areaSessions.filter((x) => weekDates.includes(x.date)).reduce((t, x) => t + Number(x.min || 0), 0);
+  const lastSession = areaSessions.slice().sort((x, y) => (y.date || '').localeCompare(x.date || ''))[0];
+  const openPlans = items.filter((x) => x.kind === 'plan' && x.status !== 'done').length;
+  const studyStrip = h('section', { class: 'central-study-strip' },
+    h('div', {},
+      h('strong', {}, fmtH(weekMin)), h('span', { class: 'muted' }, ' nesta semana'),
+      h('small', { class: 'muted' }, (openPlans ? openPlans + (openPlans === 1 ? ' plano em aberto' : ' planos em aberto') : 'Nenhum plano em aberto') + (lastSession ? ' · último estudo: ' + (lastSession.label || 'sem descrição') : '')),
+    ),
+    h('div', { class: 'central-study-actions' },
+      elButton('Registrar estudo', () => sessionForm(null, { data: ymd(), cat: area.id }), 'btn small primary'),
+      link('Ver no Estudo', '#/estudo', 'btn small'),
+    ),
+  );
   mount(root,
     h('div', { class: 'central-overview-grid' },
       h('section', { class: 'central-overview-main' },
+        studyStrip,
         h('section', { class: 'central-start-panel' },
           h('div', {}, h('h2', {}, 'Adicionar à área', info('Salve uma referência, registre uma ideia ou organize o próximo passo.'))),
           addMenu,

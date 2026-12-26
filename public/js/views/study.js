@@ -3,7 +3,7 @@ import * as store from '../store.js';
 import { CATS, TEMAS, TIPOS_ERRO } from '../cats.js';
 import { ymd, addDays, weekStart, DIAS, fmtH, fmtDate, sum } from '../util.js';
 import { settings, weekDays, counts } from '../stats.js';
-import { erroForm } from '../forms.js';
+import { erroForm, sessionForm } from '../forms.js';
 
 let offset = 0;
 let onlyPending = false;
@@ -58,7 +58,7 @@ export function render(root) {
   const timeTable = perCat.length
     ? h('div', { class: 'time-table-wrap' }, h('table', { class: 'time-table' },
         h('thead', {}, h('tr', {}, h('th', {}, 'Tipo'), days.map((d, i) => h('th', {}, h('a', { href: '#/hoje?data=' + ymd(d), title: 'Abrir a folha do dia' }, DIAS[i]))), h('th', {}, 'Total'))),
-        h('tbody', {}, perCat.map(([c, row]) => h('tr', {}, h('th', { scope: 'row' }, chip(c.id)), row.map((m) => h('td', {}, m ? fmtH(m) : '–')), h('td', {}, h('strong', {}, fmtH(sum(row)))))))))
+        h('tbody', {}, perCat.map(([c, row]) => h('tr', {}, h('th', { scope: 'row' }, h('a', { href: '#/central?area=' + c.id, title: 'Abrir ' + c.nome + ' na Central' }, chip(c.id))), row.map((m) => h('td', {}, m ? fmtH(m) : '–')), h('td', {}, h('strong', {}, fmtH(sum(row)))))))))
     : null;
 
   const weekBlock = h(
@@ -93,6 +93,20 @@ export function render(root) {
             }, 'Abrir Central'),
           );
         })),
+      )
+    : null;
+
+  // ---------- planos em aberto na Central ----------
+  const openPlans = store.list('area_item').filter((x) => x.kind === 'plan' && x.status !== 'done')
+    .sort((x, y) => (x.due || '9999').localeCompare(y.due || '9999')).slice(0, 6);
+  const plansBlock = openPlans.length
+    ? h('section', { class: 'block' },
+        h('div', { class: 'block-head' }, h('h2', {}, 'Planos da Central'), h('a', { class: 'text-link', href: '#/central' }, 'Abrir Central')),
+        h('ul', { class: 'rows tight' }, openPlans.map((pl) => h('li', { class: 'row' },
+          h('div', { class: 'grow' }, h('strong', {}, pl.title), h('small', { class: 'muted' }, (CATS.find((c) => c.id === pl.area)?.nome || '') + (pl.due ? ' · prazo ' + fmtDate(pl.due) : ''))),
+          h('button', { class: 'btn small primary', onclick: () => sessionForm(null, { data: ymd(), cat: pl.area, label: pl.title, sourceItemId: pl.id, sourceArea: pl.area }) }, 'Estudar'),
+          h('a', { class: 'btn small', href: '#/central?area=' + encodeURIComponent(pl.area) + '&tab=plan' }, 'Abrir'),
+        ))),
       )
     : null;
 
@@ -153,6 +167,7 @@ export function render(root) {
       h('div', { class: 'head-actions' }, h('button', { class: 'btn', onclick: () => ((offset -= 1), render(root)) }, 'Anterior'), offset ? h('button', { class: 'btn', onclick: () => ((offset = 0), render(root)) }, 'Esta semana') : null, h('button', { class: 'btn', onclick: () => ((offset += 1), render(root)) }, 'Próxima')),
     ),
     weekBlock,
+    plansBlock,
     linkedBlock,
     erros.length ? h('div', { class: 'cols even' }, ranking('Erros por tema', temaCount, erros.length, 'obmep'), ranking('Erros por motivo', tipoCount, erros.length, 'olimp')) : null,
     errosBlock,
