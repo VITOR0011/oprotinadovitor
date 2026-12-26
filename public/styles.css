@@ -7419,3 +7419,7 @@ dialog.treino-player::backdrop { background: var(--paper); }
 .timer-setup-footer .btn.big { margin-left: auto; max-width: 100%; }
 .timer-setup { grid-template-columns: minmax(0, 1fr); }
 .timer-setup > * { min-width: 0; }
+
+/* Estudo: cabeçalhos da tabela semanal sem sublinhado fixo */
+.time-table th a { text-decoration: none; }
+.time-table th a:hover { text-decoration: underline; }

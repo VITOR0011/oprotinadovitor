@@ -1,4 +1,4 @@
-import { h, mount, bubble, empty, toast, sortable, dragHandle } from '../ui.js';
+import { h, mount, bubble, empty, toast, sortable, dragHandle, info } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catVar } from '../cats.js';
 import { ymd, addDays, weekStart, DIAS, fmtDate } from '../util.js';
@@ -107,7 +107,7 @@ export function render(root) {
   mount(root,
     h('header', { class: 'page-head row-head' },
       h('div', {},
-        h('h1', {}, 'Hábitos'),
+        h('h1', {}, 'Hábitos', info('Hábito é uma ação que se repete. Defina os dias em que pretende fazê-la e marque cada dia. Tarefas pontuais ficam em Metas. Toque na bolinha de novo para marcar como não concluída (X vermelho).')),
         h('p', { class: 'muted' }, 'Semana de ' + label + '. ' + (planned ? pct + '% concluído até hoje.' : '')),
       ),
       h('div', { class: 'head-actions' },
@@ -116,10 +116,6 @@ export function render(root) {
         h('button', { class: 'btn', onclick: () => ((offset += 1), render(root)) }, 'Próxima'),
         h('button', { class: 'btn primary', onclick: () => habitForm() }, 'Novo hábito'),
       ),
-    ),
-    h('p', { class: 'page-explainer' },
-      h('strong', {}, 'Hábito é uma ação que se repete. '),
-      'Defina os dias em que pretende fazê-la e marque cada dia quando concluir. Tarefas pontuais ficam em Metas.',
     ),
     habits.length
       ? h('div', { class: 'sheet-wrap habits-table' },

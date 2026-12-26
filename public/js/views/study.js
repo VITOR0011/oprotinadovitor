@@ -141,7 +141,7 @@ export function render(root) {
         ),
       )
     : empty(
-        erros.length ? 'Nenhum erro pendente. Bom sinal.' : 'Sem erros registrados. Faça de 2 a 3 provas antigas, cronometradas e sem consulta, e registre cada erro aqui. É assim que o painel descobre seus pontos fracos.',
+        erros.length ? 'Nenhum erro pendente. Bom sinal.' : 'Sem erros registrados.',
         h('button', { class: 'btn primary', onclick: () => erroForm() }, 'Registrar erro'),
       );
 
@@ -151,7 +151,7 @@ export function render(root) {
     h(
       'div',
       { class: 'block-head' },
-      h('h2', {}, 'Caderno de erros'),
+      h('h2', {}, 'Caderno de erros', info('Faça de 2 a 3 provas antigas, cronometradas e sem consulta, e registre cada erro aqui. É assim que o painel descobre seus pontos fracos.')),
       h('div', { class: 'head-actions' }, h('button', { class: 'btn small' + (onlyPending ? ' on' : ''), 'aria-pressed': String(onlyPending), onclick: () => ((onlyPending = !onlyPending), render(root)) }, 'Só para refazer'), h('button', { class: 'btn primary small', onclick: () => erroForm() }, 'Registrar erro')),
     ),
     top.length ? h('p', { class: 'lead' }, 'Pontos fracos agora: ', top.map(([t, n], i) => `${t} (${n})${i < top.length - 1 ? ', ' : '.'}`)) : null,

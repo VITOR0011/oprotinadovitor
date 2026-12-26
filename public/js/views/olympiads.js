@@ -6,7 +6,7 @@ import { olimpForm, ESTUDO } from '../forms.js';
 const daysTo = (s) => Math.round((parseYmd(s) - parseYmd(ymd())) / 86400000);
 
 function when(s, label) {
-  if (!s) return h('span', { class: 'muted' }, `${label}: a definir`);
+  if (!s) return null;
   const d = daysTo(s);
   const text = d < 0 ? 'passou' : d === 0 ? 'hoje' : `em ${d} dia${d === 1 ? '' : 's'}`;
   return h('span', {}, `${label}: ${fmtDate(s)} `, h('span', { class: d < 0 ? 'muted' : d <= 14 ? 'late' : 'muted' }, `(${text})`));
@@ -39,7 +39,7 @@ export function render(root) {
                 'div',
                 { class: 'grow' },
                 h('h3', {}, o.nome),
-                h('div', { class: 'olimp-dates' }, when(o.inscricao, 'Inscrições até'), when(o.prova, 'Prova')),
+                h('div', { class: 'olimp-dates' }, (o.inscricao || o.prova) ? [when(o.inscricao, 'Inscrições até'), when(o.prova, 'Prova')] : h('span', { class: 'muted' }, 'Datas a definir')),
                 o.notas ? h('p', { class: 'muted pre' }, o.notas) : null,
               ),
               h(
