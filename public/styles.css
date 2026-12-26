@@ -7395,3 +7395,5 @@ dialog.treino-player::backdrop { background: var(--paper); }
   .side a, .side summary { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
   .side-brand { margin-bottom: 4px; }
 }
+.habit-goal { display: block; font-size: 0.74rem; font-weight: 600; color: var(--accent-strong); text-decoration: none; }
+.goal-habits { margin-bottom: 10px; }

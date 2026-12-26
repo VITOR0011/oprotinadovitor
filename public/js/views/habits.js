@@ -89,6 +89,7 @@ export function render(root) {
         dragHandle('Reordenar hábito ' + item.nome),
         h('div', { class: 'habit-name-info' },
           h('strong', {}, item.nome),
+          store.get(item.goalId)?.titulo ? h('a', { class: 'habit-goal', href: '#/metas', title: 'Meta associada' }, '◎ ' + store.get(item.goalId).titulo) : null,
           item.hora ? h('small', {}, item.fim ? item.hora + '–' + item.fim : item.hora) : item.fim ? h('small', {}, 'até ' + item.fim) : null,
         ),
         actions,

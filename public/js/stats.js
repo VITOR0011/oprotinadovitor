@@ -107,3 +107,17 @@ export function taskProgress(goal) {
   const done = tasks.filter((t) => t.done).length;
   return { pct: Math.round((done / tasks.length) * 100), auto: true, total: tasks.length, done };
 }
+
+// Regularidade dos últimos N dias (só conta os dias em que o hábito estava marcado; hoje só entra se já foi feito).
+export function habitRate(habit, days = 30, today = new Date()) {
+  let scheduled = 0; let done = 0;
+  for (let i = 0; i < days; i++) {
+    const d = addDays(today, -i);
+    if (!(habit.days ?? [0, 1, 2, 3, 4, 5, 6]).includes(dow(d))) continue;
+    const ok = isDone(habit.id, ymd(d));
+    if (i === 0 && !ok) continue;
+    scheduled++;
+    if (ok) done++;
+  }
+  return { scheduled, done, pct: scheduled ? Math.round((done / scheduled) * 100) : 0 };
+}

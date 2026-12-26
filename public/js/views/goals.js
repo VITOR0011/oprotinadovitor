@@ -2,8 +2,8 @@ import { h, mount, bubble, chip, bar, empty, sortable, dragHandle, info } from '
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 import { ymd, parseYmd, fmtDate } from '../util.js';
-import { taskProgress } from '../stats.js';
-import { goalForm, taskForm } from '../forms.js';
+import { taskProgress, streak, habitRate } from '../stats.js';
+import { goalForm, taskForm, habitForm } from '../forms.js';
 
 let filter = 'todas';
 
@@ -101,6 +101,7 @@ function goalCard(goal) {
       || (a.prazo || '9').localeCompare(b.prazo || '9'),
     );
 
+  const habits = store.list('habit').filter((x) => x.goalId === goal.id);
   return h('article', {
     class: 'goal goal-card',
     'data-sort-item': '',
@@ -126,6 +127,19 @@ function goalCard(goal) {
         ? progress.done + ' de ' + progress.total + ' tarefas'
         : progress.pct + '% manual'),
     ),
+    h('div', { class: 'goal-task-heading' },
+      h('strong', {}, 'Hábitos desta meta'),
+      h('button', { class: 'btn ghost small', onclick: () => habitForm(null, { goalId: goal.id, cat: goal.cat }) }, '＋ Novo hábito'),
+    ),
+    habits.length
+      ? h('ul', { class: 'rows tight goal-habits' }, habits.map((x) => {
+          const r = habitRate(x);
+          return h('li', { class: 'row' },
+            h('button', { class: 'grow linklike', onclick: () => habitForm(x) }, x.nome),
+            h('span', { class: 'muted small-text' }, r.scheduled ? r.pct + '% em 30 dias' : 'sem dados'),
+            h('span', { class: 'time', title: 'Sequência atual' }, streak(x) + ' seguidos'));
+        }))
+      : h('p', { class: 'muted goal-no-tasks' }, 'Nenhum hábito ligado. Crie um aqui ou escolha esta meta ao editar um hábito.'),
     h('div', { class: 'goal-task-heading' },
       h('strong', {}, 'Próximas ações'),
       h('span', { class: 'muted small-text' }, tasks.length ? tasks.length + ' cadastradas' : 'Nenhuma tarefa ainda'),
