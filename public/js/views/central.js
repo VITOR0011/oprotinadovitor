@@ -3,7 +3,8 @@ import { pickerField } from '../pickers.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 import { taskForm, sessionForm } from '../forms.js';
-import { fmtH, ymd } from '../util.js';
+import { fmtH, ymd, weekStart, sum } from '../util.js';
+import { weekDays } from '../stats.js';
 
 const KIND_LABELS = {
   material: 'Materiais',
@@ -281,6 +282,22 @@ function itemGrid(items, renderer, emptyText, kind, area) {
     ? h('div', { class: 'central-items-grid' }, items.map(renderer))
     : empty(emptyText, addButton(kind, area));
 }
+// Resumo do Estudo dentro da área: horas da semana, planos e tarefas pendentes.
+function studyStrip(area, items) {
+  const days = weekDays(weekStart(new Date()));
+  const minutes = sum(store.list('session')
+    .filter((s) => s.cat === area.id && days.some((d) => ymd(d) === s.date))
+    .map((s) => Number(s.min || 0)));
+  const open = items.filter((x) => x.kind === 'plan' && x.status !== 'done').length;
+  const pending = store.list('task').filter((t) => t.sourceArea === area.id && !t.done).length;
+  return h('section', { class: 'central-study-strip', vars: { '--area-color': 'var(--c-' + area.id + ')' } },
+    h('div', { class: 'css-item' }, h('strong', {}, fmtH(minutes)), h('span', {}, 'estudo na semana')),
+    h('div', { class: 'css-item' }, h('strong', {}, String(open)), h('span', {}, open === 1 ? 'plano em aberto' : 'planos em aberto')),
+    h('div', { class: 'css-item' }, h('strong', {}, String(pending)), h('span', {}, pending === 1 ? 'tarefa pendente' : 'tarefas pendentes')),
+    h('a', { class: 'btn small', href: '#/estudo' }, 'Ver no Estudo'),
+  );
+}
+
 function overview(root, area, items) {
   const recent = items.slice().sort(byNewest).slice(0, 6);
   const tabsFor = {
@@ -303,6 +320,7 @@ function overview(root, area, items) {
   mount(root,
     h('div', { class: 'central-overview-grid' },
       h('section', { class: 'central-overview-main' },
+        studyStrip(area, items),
         h('section', { class: 'central-start-panel' },
           h('div', {}, h('h2', {}, 'Adicionar à área', info('Salve uma referência, registre uma ideia ou organize o próximo passo.'))),
           addMenu,

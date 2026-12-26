@@ -7,6 +7,26 @@ import { dayPlan } from '../plan.js';
 
 const timeLabel = (x) => (x.hora ? (x.fim ? x.hora + '–' + x.fim : x.hora) : '');
 
+// Anel de progresso do dia. SVG montado com createElementNS porque `h` só cria HTML.
+function progressRing(value) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const circumference = 2 * Math.PI * 56;
+  const circle = (className, offset) => {
+    const el = document.createElementNS(NS, 'circle');
+    el.setAttribute('class', className);
+    el.setAttribute('cx', '68');
+    el.setAttribute('cy', '68');
+    el.setAttribute('r', '56');
+    if (offset !== undefined) el.style.strokeDashoffset = String(offset);
+    return el;
+  };
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 136 136');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(circle('ring-track'), circle('ring-value', circumference - (Math.min(100, Math.max(0, value)) / 100) * circumference));
+  return svg;
+}
+
 function openOverdue() {
   const dlg = h('dialog', { class: 'sheet overdue-dialog' });
   const paint = () => {
@@ -80,11 +100,27 @@ export function render(root) {
   ));
 
   mount(root,
-    h('header', { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, greeting), h('p', { class: 'muted' }, fmtLong(parseYmd(today)))),
-      h('div', { class: 'head-actions' },
-        h('a', { class: 'btn primary', href: '#/semana' }, 'Planejar a semana'),
-        h('a', { class: 'btn', href: '#/caderno' }, 'Importar caderno'),
+    h('section', { class: 'hero' },
+      h('div', { class: 'hero-copy' },
+        h('p', { class: 'hero-kicker' }, fmtLong(parseYmd(today))),
+        h('h1', {}, greeting),
+        h('p', { class: 'hero-sub' }, plan.length ? `${done} de ${plan.length} hábitos e tarefas feitos hoje.` : 'Nada planejado para hoje ainda.'),
+        h('div', { class: 'hero-actions' },
+          h('a', { class: 'btn primary', href: '#/semana' }, 'Planejar a semana'),
+          h('a', { class: 'btn', href: '#/hoje' }, 'Abrir folha do dia'),
+          h('a', { class: 'btn', href: '#/caderno' }, 'Importar caderno'),
+        ),
+        h('div', { class: 'stat-row' },
+          h('div', { class: 'stat-tile' }, h('strong', {}, plan.length ? pct + '%' : '—'), h('span', {}, 'do dia')),
+          h('div', { class: 'stat-tile' }, h('strong', {}, fmtH(minutes)), h('span', {}, 'de estudo')),
+          h('div', { class: 'stat-tile' }, h('strong', {}, String(overdue.length)), h('span', {}, overdue.length === 1 ? 'atrasada' : 'atrasadas')),
+        ),
+      ),
+      h('div', { class: 'hero-side' },
+        h('div', { class: 'ring' },
+          progressRing(pct),
+          h('div', { class: 'ring-text' }, h('strong', {}, plan.length ? pct + '%' : '0%'), h('span', {}, 'hoje')),
+        ),
       ),
     ),
     overdue.length ? h('section', { class: 'overview-alert' },
