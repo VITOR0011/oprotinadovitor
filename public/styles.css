@@ -6811,7 +6811,8 @@ dialog.sheet {
   font-size: 0.74rem;
   font-weight: 650;
 }
-.bottom a[aria-current="page"] {
+.bottom a[aria-current="page"],
+.bottom summary[aria-current="page"] {
   color: var(--accent-strong);
   background: var(--accent-soft);
 }
@@ -7746,8 +7747,8 @@ dialog::backdrop {
     border-radius: 22px;
   }
   .hero-side {
-    grid-template-columns: auto minmax(0, 1fr);
-    justify-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
     gap: 16px;
   }
   .stat-row {
