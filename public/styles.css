@@ -7377,3 +7377,11 @@ dialog.treino-player::backdrop { background: var(--paper); }
 .btn.big { min-height: 58px; padding: 0 28px; font-size: 1.1rem; }
 .tp-done { width: 100%; }
 .tp-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tr-item-top .drag-handle { flex: none; }
+.tr-f { display: grid; gap: 3px; min-width: 0; }
+.tr-f > span { font-size: 0.76rem; font-weight: 700; color: var(--ink-2); }
+.tr-f small { font-size: 0.7rem; }
+.tr-item-fields { align-items: start; }
+.tr-ss-tag { margin: 0; padding: 4px 8px; border-radius: 8px; background: var(--accent-soft); }
+.tr-item.is-super { margin-top: -4px; }
+.tr-ss { display: flex; align-items: center; gap: 8px; }

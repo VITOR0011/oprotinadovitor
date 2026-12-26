@@ -1,4 +1,4 @@
-import { h, mount, empty, toast, info } from '../ui.js';
+import { h, mount, empty, toast, info, sortable, dragHandle } from '../ui.js';
 import * as store from '../store.js';
 import { chime } from '../notifications.js';
 import { ymd, dow, DIAS } from '../util.js';
@@ -115,28 +115,47 @@ function workoutForm(item) {
   }));
   const list = h('div', { class: 'tr-items' });
   const num = (v, min, max, def) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
+  let seq = 0;
+  itens.forEach((i) => { i._k = 'k' + (seq++); });
+  const blank = () => ({ _k: 'k' + (seq++), ex: '', series: 3, reps: '10', carga: '', descanso: 60, ss: false });
+  const labeled = (label, input, hint) => h('label', { class: 'tr-f' }, h('span', {}, label), input, hint ? h('small', { class: 'muted' }, hint) : null);
   const paint = () => {
     const lib = exercises();
-    list.replaceChildren(...itens.map((it, idx) => {
-      const sel = h('select', { value: it.ex || '', 'aria-label': 'Exercício' }, [h('option', { value: '' }, 'Escolher exercício…'), ...lib.map((e) => h('option', { value: e.id }, e.nome))]);
+    const rows = itens.map((it, idx) => {
+      const opts = lib.length
+        ? [h('option', { value: '' }, 'Escolher exercício…'), ...lib.map((e) => h('option', { value: e.id }, e.nome))]
+        : [h('option', { value: '', disabled: true }, 'Sem exercícios adicionados')];
+      const sel = h('select', { value: it.ex || '', 'aria-label': 'Exercício' }, opts);
       sel.addEventListener('change', () => { it.ex = sel.value; });
-      const f = (label, key, type, w) => {
-        const i = h('input', { type, value: it[key] ?? '', 'aria-label': label, placeholder: label, class: w });
-        i.addEventListener('input', () => { it[key] = type === 'number' ? i.value : i.value; });
-        return i;
+      const field = (label, key, type, hint, extra = {}) => {
+        const i = h('input', { type, value: it[key] ?? '', 'aria-label': label, inputmode: type === 'number' ? 'numeric' : undefined, ...extra });
+        i.addEventListener('input', () => { it[key] = i.value; });
+        return labeled(label, i, hint);
       };
-      return h('div', { class: 'tr-item' + (it.ss ? ' is-super' : '') },
-        h('div', { class: 'tr-item-top' },
-          it.ss && idx > 0 ? h('span', { class: 'tr-ss-tag' }, 'Superset') : null, sel,
-          btn('↑', () => { if (idx > 0) { [itens[idx - 1], itens[idx]] = [itens[idx], itens[idx - 1]]; paint(); } }, 'btn small ghost'),
-          btn('↓', () => { if (idx < itens.length - 1) { [itens[idx + 1], itens[idx]] = [itens[idx], itens[idx + 1]]; paint(); } }, 'btn small ghost'),
-          btn('✕', () => { itens.splice(idx, 1); if (itens[0]) itens[0].ss = false; paint(); }, 'btn small ghost danger-text')),
-        h('div', { class: 'tr-item-fields' }, f('Séries', 'series', 'number'), f('Repetições', 'reps', 'text'), f('Carga', 'carga', 'text'), f('Descanso (s)', 'descanso', 'number')),
-        idx > 0 ? h('label', { class: 'check tr-ss' }, h('input', { type: 'checkbox', checked: !!it.ss, onchange: (e) => { it.ss = e.target.checked; paint(); } }), 'Junto com o exercício anterior (superset)') : null);
-    }), itens.length ? null : h('p', { class: 'muted small-text' }, 'Nenhum exercício ainda.'));
+      const joined = idx > 0 && it.ss;
+      return h('div', { class: 'tr-item' + (joined ? ' is-super' : ''), 'data-sort-item': '', 'data-sort-id': it._k },
+        joined ? h('p', { class: 'tr-ss-tag' }, 'Superset: faz logo depois do exercício acima, sem descanso entre os dois') : null,
+        h('div', { class: 'tr-item-top' }, dragHandle('Arrastar para reordenar'), sel, btn('✕', () => { itens = itens.filter((x) => x !== it); if (itens[0]) itens[0].ss = false; paint(); }, 'btn small ghost danger-text')),
+        h('div', { class: 'tr-item-fields' },
+          field('Séries', 'series', 'number', 'quantas vezes', { min: 1, max: 20 }),
+          field('Repetições', 'reps', 'text', 'por série'),
+          field('Carga', 'carga', 'text', 'peso (opcional)'),
+          field('Descanso (s)', 'descanso', 'number', 'após a série', { min: 0, max: 900 })),
+        idx > 0 ? h('label', { class: 'check tr-ss' },
+          h('input', { type: 'checkbox', checked: !!it.ss, onchange: (e) => { it.ss = e.target.checked; paint(); } }),
+          h('span', {}, 'Fazer em superset com o exercício acima ', info('Os dois são feitos um logo após o outro e o descanso vem só depois do par. Vale o maior descanso dos dois.'))) : null);
+    });
+    list.replaceChildren(...rows);
+    emptyMsg.hidden = itens.length > 0;
   };
+  const emptyMsg = h('p', { class: 'muted small-text' }, 'Sem exercícios adicionados.');
+  sortable(list, (ids) => {
+    itens = ids.map((k) => itens.find((x) => x._k === k)).filter(Boolean);
+    if (itens[0]) itens[0].ss = false;
+    paint();
+  });
   paint();
-  const add = () => { itens.push({ ex: '', series: 3, reps: '10', carga: '', descanso: 60, ss: false }); paint(); };
+  const add = () => { itens.push(blank()); paint(); };
   const dlg = modal('treino-dialog treino-edit',
     h('form', { onsubmit: (e) => {
       e.preventDefault();
@@ -148,8 +167,8 @@ function workoutForm(item) {
       h('h2', {}, item ? 'Editar treino' : 'Novo treino'),
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Nome'), nome),
       h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Dias da semana'), daysRow),
-      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Exercícios'), list,
-        h('div', { class: 'actions' }, btn('＋ Adicionar exercício', add, 'btn small'), btn('Novo exercício…', () => exerciseForm(null, (id) => { itens.push({ ex: id, series: 3, reps: '10', carga: '', descanso: 60, ss: false }); paint(); }), 'btn small ghost'))),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Exercícios', info('Arraste pela alça ⠿ para mudar a ordem.')), emptyMsg, list,
+        h('div', { class: 'actions' }, btn('＋ Adicionar exercício', add, 'btn small'), btn('Novo exercício…', () => exerciseForm(null, (id) => { const n = blank(); n.ex = id; itens.push(n); paint(); }), 'btn small ghost'))),
       h('div', { class: 'actions' },
         item ? btn('Apagar', () => { if (confirm('Apagar o treino "' + item.nome + '"?')) { store.remove(item.id); dlg.close(); } }, 'btn danger') : null,
         h('span', { class: 'grow' }), btn('Cancelar', () => dlg.close()), h('button', { type: 'submit', class: 'btn primary' }, 'Salvar')),
