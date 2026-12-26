@@ -7412,3 +7412,10 @@ dialog.treino-player::backdrop { background: var(--paper); }
 .row.is-failed { box-shadow: inset 3px 0 0 #c0392b; }
 .row.is-failed .grow::after { content: "não concluída"; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, #c0392b 12%, transparent); color: #c0392b; font-size: 0.7rem; font-weight: 700; vertical-align: middle; }
 .overdue-sub { margin: 14px 0 4px; font-size: 0.9rem; color: var(--ink-2); }
+
+/* Folha do dia: o botão de iniciar não pode passar da borda do cartão */
+.timer-setup-footer { flex-wrap: wrap; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.timer-setup-footer > * { min-width: 0; }
+.timer-setup-footer .btn.big { margin-left: auto; max-width: 100%; }
+.timer-setup { grid-template-columns: minmax(0, 1fr); }
+.timer-setup > * { min-width: 0; }
