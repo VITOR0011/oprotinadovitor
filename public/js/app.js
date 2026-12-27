@@ -11,6 +11,7 @@ import * as habits from './views/habits.js';
 import * as study from './views/study.js';
 import * as central from './views/central.js';
 import * as treino from './views/treino.js';
+import * as notas from './views/notas.js';
 import * as olympiads from './views/olympiads.js';
 import * as week from './views/week.js';
 import * as calendar from './views/calendar.js';
@@ -29,6 +30,7 @@ const ROUTES = [
   ['estudo', 'Estudo', study, true],
   ['central', 'Central', central, true],
   ['treino', 'Treino', treino, true],
+  ['notas', 'Anotações', notas, true],
   ['olimpiadas', 'Olimpíadas', olympiads],
   ['semana', 'Semana', week],
   ['calendario', 'Calendário', calendar],
@@ -199,7 +201,7 @@ function showApp() {
   const route = (id) => ROUTES.find((item) => item[0] === id);
   const navIcons = {
     inicio: '⌂', hoje: '◷', estudo: '▤', central: '◇',
-    semana: '▦', habitos: '✓', metas: '◎', calendario: '▣', treino: '✚',
+    semana: '▦', habitos: '✓', metas: '◎', calendario: '▣', treino: '✚', notas: '✎',
     olimpiadas: '★', caderno: '▧', revisao: '↻', ajustes: '⚙', tutorial: '?',
   };
   const groupIcons = {
@@ -234,7 +236,7 @@ function showApp() {
 
   const primaryIds = ['inicio', 'hoje', 'estudo', 'central'];
   const secondaryGroups = [
-    { label: 'Planejamento', ids: ['treino', 'semana', 'habitos', 'metas', 'calendario'] },
+    { label: 'Planejamento', ids: ['notas', 'treino', 'semana', 'habitos', 'metas', 'calendario'] },
     { label: 'Competições e revisão', ids: ['olimpiadas', 'caderno', 'revisao'] },
     { label: 'Sistema', ids: ['ajustes', 'tutorial'] },
   ];
