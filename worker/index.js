@@ -989,9 +989,12 @@ export default {
       });
     }
     if (!url.pathname.startsWith('/api/')) {
-      // A raiz deve entregar o documento HTML explicitamente, nunca um asset binário.
-      const assetRequest = url.pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')
-        ? new Request(new URL('/index.html', url), request)
+      // A raiz e as rotas do painel (ex.: /inicio) entregam o documento HTML, nunca um asset binário.
+      // A navegação interna é por hash, então caminhos sem extensão abrem o app.
+      const documentRequest = (request.method === 'GET' || request.method === 'HEAD')
+        && (url.pathname === '/' || url.pathname === '/index.html' || !/\.[a-z0-9]+$/i.test(url.pathname));
+      const assetRequest = documentRequest
+        ? new Request(new URL('/', url), request)
         : request;
       const response = await env.ASSETS.fetch(assetRequest);
       const headers = new Headers(response.headers);
@@ -1001,7 +1004,7 @@ export default {
       headers.set('Referrer-Policy', 'no-referrer');
       headers.set('X-Content-Type-Options', 'nosniff');
       headers.set('X-Frame-Options', 'DENY');
-      if (url.pathname === '/' || url.pathname === '/index.html') {
+      if (documentRequest) {
         headers.set('Content-Type', 'text/html; charset=utf-8');
         headers.set('Content-Disposition', 'inline; filename="index.html"');
         headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
