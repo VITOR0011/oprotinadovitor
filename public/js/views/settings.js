@@ -1,4 +1,5 @@
 import { h, mount, toast, info } from '../ui.js';
+import { selectField } from '../pickers.js';
 import * as store from '../store.js';
 import * as auth from '../auth.js';
 import * as notifications from '../notifications.js';
@@ -14,11 +15,11 @@ export function render(root) {
     hint ? h('span', { class: 'hint' }, hint) : null,
   );
 
-  const themeSelect = h('select', { value: S.theme || 'system', 'aria-label': 'Tema do Rotinas' },
-    h('option', { value: 'system' }, 'Seguir o sistema'),
-    h('option', { value: 'light' }, 'Claro'),
-    h('option', { value: 'dark' }, 'Escuro'),
-  );
+  const themeSelect = selectField([
+    ['system', 'Seguir o sistema'],
+    ['light', 'Claro'],
+    ['dark', 'Escuro'],
+  ], { value: S.theme || 'system', label: 'Tema do Rotinas' });
   const appearance = h('section', { class: 'settings-panel appearance-panel' },
     h('h2', {}, 'Aparência', info('Escolha se o Rotinas acompanha o tema do aparelho ou mantém uma aparência fixa. A preferência é sincronizada com seus dados.')),
     h('label', { class: 'field' },

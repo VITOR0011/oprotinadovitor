@@ -1,5 +1,5 @@
 import { h, mount, empty, toast, info } from '../ui.js';
-import { pickerField } from '../pickers.js';
+import { pickerField, selectField } from '../pickers.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 import { taskForm, sessionForm } from '../forms.js';
@@ -76,7 +76,7 @@ function openEditor(area, kind, item = null) {
   const title = h('input', { type: 'text', value: values.title || '', maxlength: 100, placeholder: kind === 'material' ? 'Ex.: Banco de provas da OBMEP' : 'Dê um título claro' });
   const description = h('textarea', { rows: kind === 'note' ? 9 : 4, maxlength: 12000, placeholder: kind === 'material' ? 'Para que este material serve? O que vale observar?' : 'Escreva aqui…', value: values.body || '' });
   const url = h('input', { type: 'url', value: values.url || '', placeholder: 'https://…', inputmode: 'url' });
-  const resourceType = h('select', { value: values.resourceType || 'site' }, TYPE_OPTIONS.map(([v, label]) => h('option', { value: v }, label)));
+  const resourceType = selectField(TYPE_OPTIONS, { value: values.resourceType || 'site', label: 'Tipo de material' });
   const due = pickerField('date', { value: values.due || '', label: 'Prazo' });
   const wins = h('textarea', { rows: 3, maxlength: 5000, placeholder: 'O que funcionou bem?', value: values.wins || '' });
   const gaps = h('textarea', { rows: 3, maxlength: 5000, placeholder: 'O que ainda precisa melhorar ou ser entendido?', value: values.gaps || '' });

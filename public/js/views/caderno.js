@@ -1,5 +1,5 @@
 import { h, mount, toast, empty, info } from '../ui.js';
-import { pickerField } from '../pickers.js';
+import { pickerField, selectField } from '../pickers.js';
 import * as store from '../store.js';
 import { catOptions } from '../cats.js';
 import { ymd } from '../util.js';
@@ -185,7 +185,7 @@ export function render(root) {
           pickerField('time', { value: it.hora, label: 'Começa', onChange: (v) => (it.hora = v) }),
           pickerField('time', { value: it.fim, label: 'Termina', onChange: (v) => (it.fim = v) }),
           h('input', { type: 'text', value: it.titulo, 'aria-label': 'Atividade', onchange: (e) => (it.titulo = e.target.value) }),
-          h('select', { 'aria-label': 'Categoria', onchange: (e) => (it.cat = e.target.value) }, catOptions.map(([v, n]) => h('option', { value: v, selected: v === it.cat }, n))),
+          selectField(catOptions, { value: it.cat, label: 'Categoria', onChange: (v) => (it.cat = v) }),
         ),
       ),
     );

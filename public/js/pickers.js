@@ -107,9 +107,9 @@ function pickOption(title, options, current, onPick) {
 
 // Seletor de opções no lugar do <select> nativo: botão com o texto escolhido
 // e uma lista própria para trocar. Mantém .value e dispara "input" e "change".
-export function selectField(options, { value, label = '', onChange } = {}) {
+export function selectField(options, { value, label = '', onChange, className = '' } = {}) {
   let val = options.some(([v]) => v === value) ? value : options[0][0];
-  const btn = h('button', { type: 'button', class: 'picker-btn', 'aria-label': label || undefined });
+  const btn = h('button', { type: 'button', class: 'picker-btn' + (className ? ' ' + className : ''), 'aria-label': label || undefined });
   const paint = () => { btn.textContent = (options.find(([v]) => v === val) || options[0])[1]; };
   Object.defineProperty(btn, 'value', {
     get: () => val,

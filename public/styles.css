@@ -4785,6 +4785,10 @@ main > .home-panel {
 .picker-btn.empty {
   color: var(--ink-3, var(--ink-2));
 }
+.picker-btn.state-select {
+  width: auto;
+  min-width: 180px;
+}
 .picker-btn:disabled {
   opacity: 0.6;
   cursor: default;
