@@ -1,8 +1,8 @@
-import { h, mount, bubble, empty, toast, sortable, dragHandle } from '../ui.js';
+import { h, mount, bubble, empty, toast, sortable, dragHandle, info } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catVar } from '../cats.js';
 import { ymd, addDays, weekStart, DIAS, fmtDate } from '../util.js';
-import { habitLogId, isDone, streak, weekDays } from '../stats.js';
+import { habitLogId, isDone, isFailed, setHabitState, streak, weekDays } from '../stats.js';
 import { habitForm } from '../forms.js';
 
 let offset = 0;
@@ -59,10 +59,11 @@ export function render(root) {
       return h('span', { class: 'cell' }, bubble({
         id: habitLogId(item.id, dateKey),
         checked,
+        failed: isFailed(item.id, dateKey),
         label: item.nome + ', ' + DIAS[i] + ' ' + date.getDate(),
         cat: item.cat,
         disabled: future,
-        onToggle: (value) => store.save('log', { habitId: item.id, date: dateKey, done: value }, habitLogId(item.id, dateKey)),
+        onState: (next) => setHabitState(item.id, dateKey, next),
       }));
     });
 
@@ -89,6 +90,7 @@ export function render(root) {
         dragHandle('Reordenar hábito ' + item.nome),
         h('div', { class: 'habit-name-info' },
           h('strong', {}, item.nome),
+          store.get(item.goalId)?.titulo ? h('a', { class: 'habit-goal', href: '#/metas', title: 'Meta associada' }, '◎ ' + store.get(item.goalId).titulo) : null,
           item.hora ? h('small', {}, item.fim ? item.hora + '–' + item.fim : item.hora) : item.fim ? h('small', {}, 'até ' + item.fim) : null,
         ),
         actions,
@@ -105,7 +107,7 @@ export function render(root) {
   mount(root,
     h('header', { class: 'page-head row-head' },
       h('div', {},
-        h('h1', {}, 'Hábitos'),
+        h('h1', {}, 'Hábitos', info('Hábito é uma ação que se repete. Defina os dias em que pretende fazê-la e marque cada dia. Tarefas pontuais ficam em Metas. Toque na bolinha de novo para marcar como não concluída (X vermelho).')),
         h('p', { class: 'muted' }, 'Semana de ' + label + '. ' + (planned ? pct + '% concluído até hoje.' : '')),
       ),
       h('div', { class: 'head-actions' },
@@ -114,10 +116,6 @@ export function render(root) {
         h('button', { class: 'btn', onclick: () => ((offset += 1), render(root)) }, 'Próxima'),
         h('button', { class: 'btn primary', onclick: () => habitForm() }, 'Novo hábito'),
       ),
-    ),
-    h('p', { class: 'page-explainer' },
-      h('strong', {}, 'Hábito é uma ação que se repete. '),
-      'Defina os dias em que pretende fazê-la e marque cada dia quando concluir. Tarefas pontuais ficam em Metas.',
     ),
     habits.length
       ? h('div', { class: 'sheet-wrap habits-table' },

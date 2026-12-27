@@ -30,7 +30,7 @@ export function render(root) {
   const stat = (label, value, hint) => h('div', { class: 'stat' }, h('small', { class: 'muted' }, label), h('strong', {}, value), hint ? h('small', { class: 'muted' }, hint) : null);
   mount(root,
     h('header', { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Balanço semanal'), h('p', { class: 'muted' }, fmtDate(dates[0]) + ' a ' + fmtDate(dates[6]) + '. Observe o que aconteceu, aprenda e escolha um ajuste possível — sem transformar a revisão em punição.')),
+      h('div', {}, h('h1', {}, 'Balanço semanal', info('Observe o que aconteceu, aprenda e escolha um ajuste possível, sem transformar a revisão em punição.')), h('p', { class: 'muted' }, fmtDate(dates[0]) + ' a ' + fmtDate(dates[6]))),
       h('div', { class: 'head-actions' },
         h('button', { class: 'btn', onclick: () => ((offset -= 1), render(root)) }, 'Anterior'),
         offset ? h('button', { class: 'btn', onclick: () => ((offset = 0), render(root)) }, 'Esta semana') : null,

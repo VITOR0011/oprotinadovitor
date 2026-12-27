@@ -2,12 +2,11 @@ import { h, mount, chip, empty, sortable, dragHandle, info } from '../ui.js';
 import * as store from '../store.js';
 import { ymd, parseYmd, fmtDate } from '../util.js';
 import { olimpForm, ESTUDO } from '../forms.js';
-import { selectField } from '../pickers.js';
 
 const daysTo = (s) => Math.round((parseYmd(s) - parseYmd(ymd())) / 86400000);
 
 function when(s, label) {
-  if (!s) return h('span', { class: 'muted' }, `${label}: a definir`);
+  if (!s) return null;
   const d = daysTo(s);
   const text = d < 0 ? 'passou' : d === 0 ? 'hoje' : `em ${d} dia${d === 1 ? '' : 's'}`;
   return h('span', {}, `${label}: ${fmtDate(s)} `, h('span', { class: d < 0 ? 'muted' : d <= 14 ? 'late' : 'muted' }, `(${text})`));
@@ -40,15 +39,19 @@ export function render(root) {
                 'div',
                 { class: 'grow' },
                 h('h3', {}, o.nome),
-                h('div', { class: 'olimp-dates' }, when(o.inscricao, 'Inscrições até'), when(o.prova, 'Prova')),
+                h('div', { class: 'olimp-dates' }, (o.inscricao || o.prova) ? [when(o.inscricao, 'Inscrições até'), when(o.prova, 'Prova')] : h('span', { class: 'muted' }, 'Datas a definir')),
                 o.notas ? h('p', { class: 'muted pre' }, o.notas) : null,
               ),
-              selectField(ESTUDO, {
-                className: 'state-select',
-                label: `Estudo básico de ${o.nome}`,
-                value: o.estudo ?? 'nao',
-                onChange: (v) => store.patch(o.id, { estudo: v }),
-              }),
+              h(
+                'select',
+                {
+                  class: 'state-select',
+                  'aria-label': `Estudo básico de ${o.nome}`,
+                  value: o.estudo ?? 'nao',
+                  onchange: (e) => store.patch(o.id, { estudo: e.target.value }),
+                },
+                ESTUDO.map(([v, t]) => h('option', { value: v }, t)),
+              ),
               h('div', { class: 'olimp-actions' }, h('button', { class: 'btn ghost small', onclick: () => olimpForm(o), 'aria-label': `Editar ${o.nome}` }, 'Editar')),
             ),
           ),

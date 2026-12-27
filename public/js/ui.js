@@ -1,7 +1,7 @@
 // Peças de interface. Tudo é montado com createElement (nunca innerHTML),
 // então texto digitado pelo usuário nunca vira código.
 import { catById } from './cats.js';
-import { pickerField, remindersField, selectField } from './pickers.js';
+import { pickerField, remindersField, enhanceSelect } from './pickers.js';
 import { DIAS } from './util.js';
 
 export function h(tag, props = {}, ...kids) {
@@ -21,6 +21,7 @@ export function h(tag, props = {}, ...kids) {
     el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
   }
   if (value !== undefined) el.value = value;
+  if (tag === 'select') enhanceSelect(el);
   return el;
 }
 
@@ -30,20 +31,25 @@ export const mount = (parent, ...kids) => parent.replaceChildren(...kids.flat(In
 const fresh = new Set();
 export const markFresh = (id) => fresh.add(id);
 
-export function bubble({ id, checked, label, cat, disabled, onToggle }) {
+export function bubble({ id, checked, failed, label, cat, disabled, onToggle, onState }) {
+  // Com onState a bolinha tem 3 estados: vazia → marcada → X vermelho (não concluída) → vazia.
+  const state = failed ? 'failed' : checked ? 'done' : 'none';
   const b = h(
     'button',
     {
       type: 'button',
       class: 'bubble' + (fresh.delete(id) ? ' fresh' : ''),
       role: 'checkbox',
-      'aria-checked': String(!!checked),
-      'aria-label': label,
+      'aria-checked': state === 'failed' ? 'mixed' : String(!!checked),
+      'aria-label': label + (state === 'failed' ? ', não concluída' : ''),
+      'data-state': state,
+      title: onState ? (state === 'none' ? 'Toque para concluir' : state === 'done' ? 'Toque para marcar como não concluída' : 'Toque para limpar') : undefined,
       disabled,
       vars: { '--tint': `var(--c-${catById(cat).id})` },
       onclick: () => {
         markFresh(id);
-        onToggle(!checked);
+        if (onState) onState({ none: 'done', done: 'failed', failed: 'none' }[state]);
+        else onToggle(!checked);
       },
     },
     h('span', { class: 'bubble-fill' }),
@@ -51,13 +57,11 @@ export function bubble({ id, checked, label, cat, disabled, onToggle }) {
   return b;
 }
 
-// Um arraste em andamento: a tela não pode ser redesenhada no meio dele, senão
-// a lista é recriada, o cartão flutuante sobrevive ao soltar e o item cai no
-// lugar errado. Quem desenha a tela espera o arraste terminar.
-let dragActive = false;
-export const isDragging = () => dragActive;
-
 // Reordenação por posição: permite atravessar vários itens em um único arraste.
+// Enquanto algo está sendo arrastado, a tela não pode ser redesenhada (ex.: por uma sincronização).
+let activeDrags = 0;
+export const isDragging = () => activeDrags > 0;
+
 export function sortable(container, onChange) {
   if (!container || container.dataset.sortableReady === 'true') return;
   container.dataset.sortableReady = 'true';
@@ -145,7 +149,7 @@ export function sortable(container, onChange) {
     if (!drag) return;
     const current = drag;
     drag = null;
-    dragActive = false;
+    activeDrags = Math.max(0, activeDrags - 1);
     clearDragListeners();
 
     // Remove primeiro o cartão flutuante: ele nunca pode sobreviver ao fim do arraste.
@@ -175,9 +179,7 @@ export function sortable(container, onChange) {
     window.setTimeout(() => current.item.classList.remove('is-settling'), 230);
 
     if (current.moved && !cancelled) onChange(orderedIds());
-
-    // Avisa quem desenha a tela para aplicar o que ficou esperando o arraste.
-    document.dispatchEvent(new CustomEvent('sortend'));
+    window.dispatchEvent(new Event('sortable-end'));
   };
 
   function onPointerMove(event) {
@@ -285,6 +287,7 @@ export function sortable(container, onChange) {
     item.remove();
     document.body.append(ghost);
 
+    activeDrags += 1;
     drag = {
       item, handle, ghost, placeholder, originalPrevious, originalNext,
       pointerId: event.pointerId,
@@ -295,7 +298,6 @@ export function sortable(container, onChange) {
       offsetY: event.clientY - rect.top,
       moved: false,
     };
-    dragActive = true;
     handle.setAttribute('aria-grabbed', 'true');
     document.addEventListener('pointermove', onPointerMove, { passive: false });
     document.addEventListener('pointerup', onPointerUp);
@@ -357,7 +359,8 @@ export function form({ title, fields, values = {}, submit = 'Salvar', onSubmit, 
     const v = values[f.name];
     let input;
     if (f.type === 'select') {
-      input = selectField(f.options, { value: v ?? f.options[0][0], label: f.label });
+      input = h('select', { value: v ?? f.options[0][0] }, f.options.map(([val, text]) => h('option', { value: val }, text)));
+      input.value = v ?? f.options[0][0];
     } else if (f.type === 'textarea') {
       input = h('textarea', { rows: f.rows || 3, value: v ?? '', placeholder: f.placeholder });
     } else if (f.type === 'days') {

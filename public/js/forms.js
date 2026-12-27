@@ -100,7 +100,7 @@ export function taskForm(item, defaults = {}) {
     },
   );
 }
-export function habitForm(item) {
+export function habitForm(item, defaults = {}) {
   const current = item ? {
     ...item,
     lembretes: remList(item),
@@ -122,6 +122,7 @@ export function habitForm(item) {
     [
       { name: 'nome', label: 'Ação que quero repetir', required: true, hint: 'Ex.: Ler a Bíblia, revisar matemática ou treinar. Escolha os dias em que isso deve acontecer.' },
       { name: 'cat', label: 'Categoria', type: 'select', options: catOptions },
+      { name: 'goalId', label: 'Meta associada (opcional)', type: 'select', options: [['', 'Nenhuma meta'], ...store.list('goal').map((g) => [g.id, g.titulo])], hint: 'O hábito aparece dentro da meta, com a sequência e a regularidade dos últimos 30 dias.' },
       { name: 'hora', label: 'Horário de início (opcional)', type: 'time' },
       { name: 'fim', label: 'Horário de término (opcional)', type: 'time' },
       { name: 'days', label: 'Dias da semana', type: 'days' },
@@ -129,8 +130,8 @@ export function habitForm(item) {
     ],
     {
       title: item ? 'Editar hábito' : 'Novo hábito',
-      defaults: { cat: 'pessoal', lembretes: [] },
-      keep: (it) => ({ ordem: it?.ordem }),
+      defaults: { cat: 'pessoal', lembretes: [], goalId: '', ...defaults },
+      keep: (it) => ({ ordem: it?.ordem, criadoEm: it?.criadoEm ?? Date.now() }),
       validate,
       onDelete: (it) => { store.list('log').filter((log) => log.habitId === it.id).forEach((log) => store.remove(log.id)); store.remove(it.id); },
     },

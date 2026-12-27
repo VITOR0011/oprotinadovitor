@@ -1,10 +1,9 @@
 import { h, mount, empty, toast, info } from '../ui.js';
-import { pickerField, selectField } from '../pickers.js';
+import { pickerField } from '../pickers.js';
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 import { taskForm, sessionForm } from '../forms.js';
-import { fmtH, ymd, weekStart, sum } from '../util.js';
-import { weekDays } from '../stats.js';
+import { fmtH, ymd, addDays, weekStart } from '../util.js';
 
 const KIND_LABELS = {
   material: 'Materiais',
@@ -76,7 +75,7 @@ function openEditor(area, kind, item = null) {
   const title = h('input', { type: 'text', value: values.title || '', maxlength: 100, placeholder: kind === 'material' ? 'Ex.: Banco de provas da OBMEP' : 'Dê um título claro' });
   const description = h('textarea', { rows: kind === 'note' ? 9 : 4, maxlength: 12000, placeholder: kind === 'material' ? 'Para que este material serve? O que vale observar?' : 'Escreva aqui…', value: values.body || '' });
   const url = h('input', { type: 'url', value: values.url || '', placeholder: 'https://…', inputmode: 'url' });
-  const resourceType = selectField(TYPE_OPTIONS, { value: values.resourceType || 'site', label: 'Tipo de material' });
+  const resourceType = h('select', { value: values.resourceType || 'site' }, TYPE_OPTIONS.map(([v, label]) => h('option', { value: v }, label)));
   const due = pickerField('date', { value: values.due || '', label: 'Prazo' });
   const wins = h('textarea', { rows: 3, maxlength: 5000, placeholder: 'O que funcionou bem?', value: values.wins || '' });
   const gaps = h('textarea', { rows: 3, maxlength: 5000, placeholder: 'O que ainda precisa melhorar ou ser entendido?', value: values.gaps || '' });
@@ -250,7 +249,7 @@ function areaCard(area, items) {
   ].filter(([n]) => n > 0);
   const summary = counts.length
     ? counts.map(([n, label]) => n + ' ' + label).join(' · ')
-    : 'Ainda não há itens salvos';
+    : 'Vazia';
   return h('a', {
     class: 'central-area-card',
     href: areaUrl(area.id),
@@ -268,11 +267,7 @@ function areaIndex(root) {
   const all = store.list('area_item');
   mount(root,
     h('header', { class: 'page-head central-page-head' },
-      h('div', {}, h('h1', {}, 'Central', info('Materiais, anotações e planos separados por área.'))),
-    ),
-    h('div', { class: 'central-section-heading' },
-      h('h2', {}, 'Áreas'),
-      h('span', { class: 'muted' }, CATS.length + ' áreas'),
+      h('div', {}, h('h1', {}, 'Central', info('Materiais, anotações e planos separados por área.')), h('p', { class: 'muted' }, 'Escolha uma área.')),
     ),
     h('div', { class: 'central-area-grid' }, CATS.map((area) => areaCard(area, all.filter((x) => x.area === area.id)))),
   );
@@ -282,22 +277,6 @@ function itemGrid(items, renderer, emptyText, kind, area) {
     ? h('div', { class: 'central-items-grid' }, items.map(renderer))
     : empty(emptyText, addButton(kind, area));
 }
-// Resumo do Estudo dentro da área: horas da semana, planos e tarefas pendentes.
-function studyStrip(area, items) {
-  const days = weekDays(weekStart(new Date()));
-  const minutes = sum(store.list('session')
-    .filter((s) => s.cat === area.id && days.some((d) => ymd(d) === s.date))
-    .map((s) => Number(s.min || 0)));
-  const open = items.filter((x) => x.kind === 'plan' && x.status !== 'done').length;
-  const pending = store.list('task').filter((t) => t.sourceArea === area.id && !t.done).length;
-  return h('section', { class: 'central-study-strip', vars: { '--area-color': 'var(--c-' + area.id + ')' } },
-    h('div', { class: 'css-item' }, h('strong', {}, fmtH(minutes)), h('span', {}, 'estudo na semana')),
-    h('div', { class: 'css-item' }, h('strong', {}, String(open)), h('span', {}, open === 1 ? 'plano em aberto' : 'planos em aberto')),
-    h('div', { class: 'css-item' }, h('strong', {}, String(pending)), h('span', {}, pending === 1 ? 'tarefa pendente' : 'tarefas pendentes')),
-    h('a', { class: 'btn small', href: '#/estudo' }, 'Ver no Estudo'),
-  );
-}
-
 function overview(root, area, items) {
   const recent = items.slice().sort(byNewest).slice(0, 6);
   const tabsFor = {
@@ -317,10 +296,26 @@ function overview(root, area, items) {
       ),
     ),
   );
+  const wk = weekStart(new Date());
+  const weekDates = Array.from({ length: 7 }, (_, n) => ymd(addDays(wk, n)));
+  const areaSessions = store.list('session').filter((x) => x.cat === area.id);
+  const weekMin = areaSessions.filter((x) => weekDates.includes(x.date)).reduce((t, x) => t + Number(x.min || 0), 0);
+  const lastSession = areaSessions.slice().sort((x, y) => (y.date || '').localeCompare(x.date || ''))[0];
+  const openPlans = items.filter((x) => x.kind === 'plan' && x.status !== 'done').length;
+  const studyStrip = h('section', { class: 'central-study-strip' },
+    h('div', {},
+      h('strong', {}, fmtH(weekMin)), h('span', { class: 'muted' }, ' nesta semana'),
+      h('small', { class: 'muted' }, (openPlans ? openPlans + (openPlans === 1 ? ' plano em aberto' : ' planos em aberto') : 'Nenhum plano em aberto') + (lastSession ? ' · último estudo: ' + (lastSession.label || 'sem descrição') : '')),
+    ),
+    h('div', { class: 'central-study-actions' },
+      elButton('Registrar estudo', () => sessionForm(null, { data: ymd(), cat: area.id }), 'btn small primary'),
+      link('Ver no Estudo', '#/estudo', 'btn small'),
+    ),
+  );
   mount(root,
     h('div', { class: 'central-overview-grid' },
       h('section', { class: 'central-overview-main' },
-        studyStrip(area, items),
+        studyStrip,
         h('section', { class: 'central-start-panel' },
           h('div', {}, h('h2', {}, 'Adicionar à área', info('Salve uma referência, registre uma ideia ou organize o próximo passo.'))),
           addMenu,
@@ -422,8 +417,11 @@ function youtubeThumbnailCandidates(video) {
     ? ['maxresdefault', 'sddefault', 'hqdefault', 'mqdefault', 'default']
       .map((quality) => 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/' + quality + '.jpg')
     : [];
+  const proxied = /^[a-zA-Z0-9_-]{6,32}$/.test(id)
+    ? ['hqdefault', 'mqdefault'].map((quality) => '/api/ytimg?id=' + encodeURIComponent(id) + '&q=' + quality)
+    : [];
   const candidates = [video?.thumbnail, ...variants, video?.thumbnailFallback];
-  return [...new Set(candidates.filter((value) => {
+  return [...proxied, ...new Set(candidates.filter((value) => {
     try {
       const url = new URL(value);
       return url.protocol === 'https:'

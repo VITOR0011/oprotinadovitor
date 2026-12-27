@@ -3,7 +3,7 @@ import * as store from '../store.js';
 import { CATS, TEMAS, TIPOS_ERRO } from '../cats.js';
 import { ymd, addDays, weekStart, DIAS, fmtH, fmtDate, sum } from '../util.js';
 import { settings, weekDays, counts } from '../stats.js';
-import { erroForm } from '../forms.js';
+import { erroForm, sessionForm } from '../forms.js';
 
 let offset = 0;
 let onlyPending = false;
@@ -58,7 +58,7 @@ export function render(root) {
   const timeTable = perCat.length
     ? h('div', { class: 'time-table-wrap' }, h('table', { class: 'time-table' },
         h('thead', {}, h('tr', {}, h('th', {}, 'Tipo'), days.map((d, i) => h('th', {}, h('a', { href: '#/hoje?data=' + ymd(d), title: 'Abrir a folha do dia' }, DIAS[i]))), h('th', {}, 'Total'))),
-        h('tbody', {}, perCat.map(([c, row]) => h('tr', {}, h('th', { scope: 'row' }, chip(c.id)), row.map((m) => h('td', {}, m ? fmtH(m) : '–')), h('td', {}, h('strong', {}, fmtH(sum(row)))))))))
+        h('tbody', {}, perCat.map(([c, row]) => h('tr', {}, h('th', { scope: 'row' }, h('a', { href: '#/central?area=' + c.id, title: 'Abrir ' + c.nome + ' na Central' }, chip(c.id))), row.map((m) => h('td', {}, m ? fmtH(m) : '–')), h('td', {}, h('strong', {}, fmtH(sum(row)))))))))
     : null;
 
   const weekBlock = h(
@@ -69,34 +69,6 @@ export function render(root) {
     bars,
     timeTable,
     byCat.length ? null : h('p', { class: 'muted' }, 'Nenhuma sessão cronometrada nesta semana.'),
-  );
-
-  // ---------- áreas de estudo: o elo com a Central ----------
-  const areaMinutes = new Map(byCat.map(([cat, min]) => [cat.id, min]));
-  const areaItems = store.list('area_item');
-  const areasBlock = h(
-    'section',
-    { class: 'block' },
-    h('div', { class: 'block-head' }, h('h2', {}, 'Áreas de estudo'), h('a', { class: 'text-link', href: '#/central' }, 'Abrir a Central')),
-    h('p', { class: 'lead' }, 'O tempo desta semana em cada área, com o que já está guardado na Central dela.'),
-    h('div', { class: 'study-areas' }, CATS.map((c) => {
-      const min = areaMinutes.get(c.id) || 0;
-      const items = areaItems.filter((x) => x.area === c.id);
-      const open = items.filter((x) => x.kind === 'plan' && x.status !== 'done').length;
-      const share = weekTotal ? Math.min(100, (min / weekTotal) * 100) : 0;
-      return h('a', {
-        class: 'area-study-card',
-        href: '#/central?area=' + encodeURIComponent(c.id),
-        vars: { '--area-color': 'var(--c-' + c.id + ')' },
-      },
-        h('div', { class: 'asc-head' }, h('h3', {}, c.nome), h('span', { class: 'asc-hours' }, min ? fmtH(min) : '—')),
-        h('div', { class: 'asc-bar' }, h('i', { vars: { '--fill': share + '%' } })),
-        h('p', { class: 'asc-meta' }, items.length
-          ? items.length + (items.length === 1 ? ' item na Central' : ' itens na Central')
-            + (open ? ' · ' + open + (open === 1 ? ' plano em aberto' : ' planos em aberto') : '')
-          : 'Nada guardado na Central ainda'),
-      );
-    })),
   );
 
   // ---------- sessões vinculadas a planos da Central ---------- 
@@ -121,6 +93,20 @@ export function render(root) {
             }, 'Abrir Central'),
           );
         })),
+      )
+    : null;
+
+  // ---------- planos em aberto na Central ----------
+  const openPlans = store.list('area_item').filter((x) => x.kind === 'plan' && x.status !== 'done')
+    .sort((x, y) => (x.due || '9999').localeCompare(y.due || '9999')).slice(0, 6);
+  const plansBlock = openPlans.length
+    ? h('section', { class: 'block' },
+        h('div', { class: 'block-head' }, h('h2', {}, 'Planos da Central'), h('a', { class: 'text-link', href: '#/central' }, 'Abrir Central')),
+        h('ul', { class: 'rows tight' }, openPlans.map((pl) => h('li', { class: 'row' },
+          h('div', { class: 'grow' }, h('strong', {}, pl.title), h('small', { class: 'muted' }, (CATS.find((c) => c.id === pl.area)?.nome || '') + (pl.due ? ' · prazo ' + fmtDate(pl.due) : ''))),
+          h('button', { class: 'btn small primary', onclick: () => sessionForm(null, { data: ymd(), cat: pl.area, label: pl.title, sourceItemId: pl.id, sourceArea: pl.area }) }, 'Estudar'),
+          h('a', { class: 'btn small', href: '#/central?area=' + encodeURIComponent(pl.area) + '&tab=plan' }, 'Abrir'),
+        ))),
       )
     : null;
 
@@ -155,7 +141,7 @@ export function render(root) {
         ),
       )
     : empty(
-        erros.length ? 'Nenhum erro pendente. Bom sinal.' : 'Sem erros registrados. Faça de 2 a 3 provas antigas, cronometradas e sem consulta, e registre cada erro aqui. É assim que o painel descobre seus pontos fracos.',
+        erros.length ? 'Nenhum erro pendente. Bom sinal.' : 'Sem erros registrados.',
         h('button', { class: 'btn primary', onclick: () => erroForm() }, 'Registrar erro'),
       );
 
@@ -165,7 +151,7 @@ export function render(root) {
     h(
       'div',
       { class: 'block-head' },
-      h('h2', {}, 'Caderno de erros'),
+      h('h2', {}, 'Caderno de erros', info('Faça de 2 a 3 provas antigas, cronometradas e sem consulta, e registre cada erro aqui. É assim que o painel descobre seus pontos fracos.')),
       h('div', { class: 'head-actions' }, h('button', { class: 'btn small' + (onlyPending ? ' on' : ''), 'aria-pressed': String(onlyPending), onclick: () => ((onlyPending = !onlyPending), render(root)) }, 'Só para refazer'), h('button', { class: 'btn primary small', onclick: () => erroForm() }, 'Registrar erro')),
     ),
     top.length ? h('p', { class: 'lead' }, 'Pontos fracos agora: ', top.map(([t, n], i) => `${t} (${n})${i < top.length - 1 ? ', ' : '.'}`)) : null,
@@ -181,7 +167,7 @@ export function render(root) {
       h('div', { class: 'head-actions' }, h('button', { class: 'btn', onclick: () => ((offset -= 1), render(root)) }, 'Anterior'), offset ? h('button', { class: 'btn', onclick: () => ((offset = 0), render(root)) }, 'Esta semana') : null, h('button', { class: 'btn', onclick: () => ((offset += 1), render(root)) }, 'Próxima')),
     ),
     weekBlock,
-    areasBlock,
+    plansBlock,
     linkedBlock,
     erros.length ? h('div', { class: 'cols even' }, ranking('Erros por tema', temaCount, erros.length, 'obmep'), ranking('Erros por motivo', tipoCount, erros.length, 'olimp')) : null,
     errosBlock,

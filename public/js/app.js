@@ -10,6 +10,8 @@ import * as goals from './views/goals.js';
 import * as habits from './views/habits.js';
 import * as study from './views/study.js';
 import * as central from './views/central.js';
+import * as treino from './views/treino.js';
+import * as notas from './views/notas.js';
 import * as olympiads from './views/olympiads.js';
 import * as week from './views/week.js';
 import * as calendar from './views/calendar.js';
@@ -27,6 +29,8 @@ const ROUTES = [
   ['habitos', 'Hábitos', habits, true],
   ['estudo', 'Estudo', study, true],
   ['central', 'Central', central, true],
+  ['treino', 'Treino', treino, true],
+  ['notas', 'Anotações', notas, true],
   ['olimpiadas', 'Olimpíadas', olympiads],
   ['semana', 'Semana', week],
   ['calendario', 'Calendário', calendar],
@@ -197,7 +201,7 @@ function showApp() {
   const route = (id) => ROUTES.find((item) => item[0] === id);
   const navIcons = {
     inicio: '⌂', hoje: '◷', estudo: '▤', central: '◇',
-    semana: '▦', habitos: '✓', metas: '◎', calendario: '▣',
+    semana: '▦', habitos: '✓', metas: '◎', calendario: '▣', treino: '✚', notas: '✎',
     olimpiadas: '★', caderno: '▧', revisao: '↻', ajustes: '⚙', tutorial: '?',
   };
   const groupIcons = {
@@ -232,7 +236,7 @@ function showApp() {
 
   const primaryIds = ['inicio', 'hoje', 'estudo', 'central'];
   const secondaryGroups = [
-    { label: 'Planejamento', ids: ['semana', 'habitos', 'metas', 'calendario'] },
+    { label: 'Planejamento', ids: ['notas', 'treino', 'semana', 'habitos', 'metas', 'calendario'] },
     { label: 'Competições e revisão', ids: ['olimpiadas', 'caderno', 'revisao'] },
     { label: 'Sistema', ids: ['ajustes', 'tutorial'] },
   ];
@@ -260,7 +264,7 @@ function showApp() {
     sideBrand,
     h('p', { class: 'side-section-label' }, 'PRINCIPAL'),
     h('div', { class: 'side-primary' }, primaryLinks),
-    h('p', { class: 'side-section-label side-section-label-secondary' }, 'ÁREAS'),
+    h('p', { class: 'side-section-label side-section-label-secondary' }, 'MAIS'),
     ...sideGroups,
     status(),
     sideResize,
@@ -452,14 +456,18 @@ store.subscribe(() => {
   if (editing() || isDragging()) pending = true;
   else rerender();
 });
+// Depois de soltar o item, aplica a atualização que ficou esperando.
+window.addEventListener('sortable-end', () => {
+  setTimeout(() => {
+    if (pending && !editing() && !isDragging()) {
+      pending = false;
+      rerender();
+    }
+  }, 0);
+});
 store.onStatus(() => {
   paintStatus();
   if (store.sync.status === 'auth' && main) showLogin('Sua sessão expirou. Entre de novo.');
-});
-// O que chegou durante o arraste é aplicado assim que ele termina.
-document.addEventListener('sortend', () => {
-  if (!pending || editing() || isDragging()) return;
-  rerender();
 });
 
 const editing = () => {
@@ -474,7 +482,6 @@ function currentRoute() {
 
 function rerender() {
   if (!main) return;
-  pending = false;
   capture(main);
   dispose?.();
   dispose = currentRoute()[2].render(main) || null;

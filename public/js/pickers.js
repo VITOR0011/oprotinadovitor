@@ -90,42 +90,6 @@ function pickDate(current, onPick, canClear) {
   paint();
 }
 
-function pickOption(title, options, current, onPick) {
-  const dlg = sheet(title,
-    h('div', { class: 'picker-list' },
-      options.map(([val, text]) => h('button', {
-        type: 'button',
-        class: 'picker-opt' + (val === current ? ' on' : ''),
-        'aria-pressed': String(val === current),
-        onclick: () => { onPick(val); dlg.close(); },
-      }, text))),
-    h('div', { class: 'actions' },
-      h('span', { class: 'grow' }),
-      h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'Cancelar'),
-    ));
-}
-
-// Seletor de opções no lugar do <select> nativo: botão com o texto escolhido
-// e uma lista própria para trocar. Mantém .value e dispara "input" e "change".
-export function selectField(options, { value, label = '', onChange, className = '' } = {}) {
-  let val = options.some(([v]) => v === value) ? value : options[0][0];
-  const btn = h('button', { type: 'button', class: 'picker-btn' + (className ? ' ' + className : ''), 'aria-label': label || undefined });
-  const paint = () => { btn.textContent = (options.find(([v]) => v === val) || options[0])[1]; };
-  Object.defineProperty(btn, 'value', {
-    get: () => val,
-    set: (v) => { val = options.some(([o]) => o === v) ? v : options[0][0]; paint(); },
-  });
-  const set = (v) => {
-    val = v; paint();
-    btn.dispatchEvent(new Event('input', { bubbles: true }));
-    btn.dispatchEvent(new Event('change', { bubbles: true }));
-    onChange?.(v);
-  };
-  btn.addEventListener('click', () => pickOption(label || 'Escolher', options, val, set));
-  paint();
-  return btn;
-}
-
 const show = (type, v) => {
   if (!v) return type === 'time' ? 'Escolher horário' : 'Escolher data';
   if (type === 'time') return v;
@@ -216,4 +180,45 @@ export function remindersField(initial) {
   Object.defineProperty(box, 'value', { get: () => list.map((r) => ({ ...r })) });
   paint();
   return box;
+}
+
+
+// Seletor próprio do Rotinas: o <select> continua no lugar (valor, change, rascunhos),
+// mas em vez da lista nativa do navegador abre uma caixa no estilo do site.
+export function enhanceSelect(sel) {
+  if (sel.dataset.custom) return sel;
+  sel.dataset.custom = '1';
+  sel.classList.add('select-custom');
+  const open = () => {
+    if (sel.disabled) return;
+    const title = sel.getAttribute('aria-label') || sel.closest('label')?.querySelector('.field-label')?.textContent || 'Escolher';
+    const list = h('div', { class: 'select-list', role: 'listbox' });
+    const dlg = sheet(title, list, null);
+    dlg.classList.add('select-dialog');
+    [...sel.options].forEach((opt) => {
+      const on = opt.value === sel.value;
+      const b = h('button', {
+        type: 'button', role: 'option', class: 'select-opt' + (on ? ' on' : ''), 'aria-selected': String(on), disabled: opt.disabled,
+        onclick: () => {
+          dlg.close();
+          if (opt.value !== sel.value) {
+            sel.value = opt.value;
+            sel.dispatchEvent(new Event('input', { bubbles: true }));
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          sel.focus({ preventScroll: true });
+        },
+      }, h('span', {}, opt.textContent), on ? h('span', { class: 'select-check', 'aria-hidden': 'true' }, '✓') : null);
+      list.append(b);
+    });
+    list.querySelector('.on')?.scrollIntoView({ block: 'center' });
+    (list.querySelector('.on') || list.querySelector('button'))?.focus({ preventScroll: true });
+  };
+  const block = (e) => { e.preventDefault(); sel.focus({ preventScroll: true }); };
+  sel.addEventListener('mousedown', block);
+  sel.addEventListener('click', (e) => { e.preventDefault(); open(); });
+  sel.addEventListener('keydown', (e) => {
+    if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); open(); }
+  });
+  return sel;
 }

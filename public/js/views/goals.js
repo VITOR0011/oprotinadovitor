@@ -2,8 +2,8 @@ import { h, mount, bubble, chip, bar, empty, sortable, dragHandle, info } from '
 import * as store from '../store.js';
 import { CATS } from '../cats.js';
 import { ymd, parseYmd, fmtDate } from '../util.js';
-import { taskProgress } from '../stats.js';
-import { goalForm, taskForm } from '../forms.js';
+import { taskProgress, streak, habitRate, setTaskState } from '../stats.js';
+import { goalForm, taskForm, habitForm } from '../forms.js';
 
 let filter = 'todas';
 
@@ -59,7 +59,7 @@ function taskRow(task, cat, loose = false) {
       )
     : null;
   return h('li', {
-    class: 'row task-row' + (task.done ? ' is-done' : ''),
+    class: 'row task-row' + (task.done ? ' is-done' : '') + (task.naoFeita ? ' is-failed' : ''),
     'data-sort-item': '',
     'data-sort-id': task.id,
   },
@@ -67,9 +67,10 @@ function taskRow(task, cat, loose = false) {
     bubble({
       id: task.id,
       checked: !!task.done,
+      failed: !!task.naoFeita,
       label: task.titulo,
       cat,
-      onToggle: (value) => store.patch(task.id, { done: value }),
+      onState: (next) => setTaskState(task.id, next),
     }),
     h('span', { class: 'grow task-title' }, task.titulo),
     h('div', { class: 'task-meta' },
@@ -101,6 +102,7 @@ function goalCard(goal) {
       || (a.prazo || '9').localeCompare(b.prazo || '9'),
     );
 
+  const habits = store.list('habit').filter((x) => x.goalId === goal.id);
   return h('article', {
     class: 'goal goal-card',
     'data-sort-item': '',
@@ -127,12 +129,25 @@ function goalCard(goal) {
         : progress.pct + '% manual'),
     ),
     h('div', { class: 'goal-task-heading' },
+      h('strong', {}, 'Hábitos', habits.length ? h('span', { class: 'muted small-text' }, ' · ' + habits.length) : null),
+      h('button', { class: 'btn ghost small', onclick: () => habitForm(null, { goalId: goal.id, cat: goal.cat }) }, '＋ Novo hábito'),
+    ),
+    habits.length
+      ? h('ul', { class: 'rows tight goal-habits' }, habits.map((x) => {
+          const r = habitRate(x);
+          return h('li', { class: 'row' },
+            h('button', { class: 'grow linklike', onclick: () => habitForm(x) }, x.nome),
+            h('span', { class: 'muted small-text' }, r.scheduled ? r.pct + '% em 30 dias' : 'sem dados'),
+            h('span', { class: 'time', title: 'Sequência atual' }, streak(x) + ' seguidos'));
+        }))
+      : null,
+    h('div', { class: 'goal-task-heading' },
       h('strong', {}, 'Próximas ações'),
       h('span', { class: 'muted small-text' }, tasks.length ? tasks.length + ' cadastradas' : 'Nenhuma tarefa ainda'),
     ),
     tasks.length
       ? h('ul', { class: 'rows tight sortable-tasks' }, tasks.map((task) => taskRow(task, goal.cat)))
-      : h('p', { class: 'muted goal-no-tasks' }, 'Divida esse resultado em ações menores para acompanhar o avanço.'),
+      : null,
     h('button', {
       class: 'btn small goal-add-task',
       onclick: () => taskForm(null, { goalId: goal.id, cat: goal.cat }),
@@ -199,16 +214,11 @@ export function render(root) {
 
   mount(root,
     h('header', { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Metas e tarefas', info('Defina um resultado, transforme-o em ações e acompanhe o avanço.'))),
+      h('div', {}, h('h1', {}, 'Metas e tarefas', info('Meta: um resultado maior que você quer alcançar (ex.: conquistar uma medalha). Tarefa: ação pontual que ajuda a avançar. Hábito: ação que se repete em dias definidos. Ligue tarefas e hábitos a uma meta para acompanhar o avanço.'))),
       h('div', { class: 'head-actions' },
         h('button', { class: 'btn', onclick: () => taskForm() }, 'Nova tarefa avulsa'),
         h('button', { class: 'btn primary', onclick: () => goalForm() }, 'Nova meta'),
       ),
-    ),
-    h('section', { class: 'concept-guide', 'aria-label': 'Diferença entre metas, tarefas e hábitos' },
-      h('div', {}, h('strong', {}, 'Meta'), h('p', {}, 'Um resultado maior que você quer alcançar. Ex.: conquistar uma medalha.')),
-      h('div', {}, h('strong', {}, 'Tarefa'), h('p', {}, 'Uma ação pontual que ajuda a avançar. Ex.: resolver uma prova antiga.')),
-      h('div', {}, h('strong', {}, 'Hábito'), h('p', {}, 'Uma ação que se repete em dias definidos. Ex.: estudar matemática toda manhã.')),
     ),
     filters,
     sections.length || looseBlock

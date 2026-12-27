@@ -5,8 +5,8 @@ import { ymd, parseYmd, addDays, fmtH, fmtClock, fmtLong, fmtTime, dow, toMin, s
 import { parseQuick } from '../parse.js';
 import { settings, timer, timerElapsedMs, timerRemainingMs, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
 import { taskForm, eventoForm, sessionForm, habitForm } from '../forms.js';
-import { pickerField, selectField } from '../pickers.js';
-import { dayPlan, saveDayOrder, resetDayOrder } from '../plan.js';
+import { pickerField } from '../pickers.js';
+import { dayPlan, saveDayOrder, resetDayOrder, saveDefaultOrder, setItemState } from '../plan.js';
 
 let viewDay = ymd();
 
@@ -43,24 +43,27 @@ export function render(root) {
 
   // ---------- cronômetro e temporizador ----------
   const clock = h('div', { class: 'clock', 'aria-live': 'off' });
-  const catSel = selectField(catOptions, { value: EFETIVA, label: 'Tipo de estudo' });
+  const catSel = h('select', { 'aria-label': 'Categoria do estudo' },
+    CATS.map((category) => h('option', { value: category.id }, category.nome)),
+  );
+  catSel.value = EFETIVA;
   const labelIn = h('input', {
     type: 'text', placeholder: 'Assunto ou atividade (opcional)',
     'aria-label': 'Assunto da sessão', maxlength: 80, autocomplete: 'off',
   });
-  const modeSel = selectField([
-    ['stopwatch', 'Cronômetro livre'],
-    ['countdown', 'Temporizador'],
-  ], { value: 'stopwatch', label: 'Tipo de contagem' });
+  const modeSel = h('select', { 'aria-label': 'Tipo de contagem' },
+    h('option', { value: 'stopwatch' }, 'Cronômetro livre'),
+    h('option', { value: 'countdown' }, 'Temporizador'),
+  );
   const MAX_MIN = 600;
   const durationIn = h('input', {
     type: 'number', min: 1, max: MAX_MIN, step: 5, value: 60,
     'aria-label': 'Duração do temporizador em minutos',
   });
-  const startSel = selectField([
-    ['now', 'Agora'],
-    ['at', 'Outro horário'],
-  ], { value: 'now', label: 'Quando começa' });
+  const startSel = h('select', { 'aria-label': 'Quando começa' },
+    h('option', { value: 'now' }, 'Agora'),
+    h('option', { value: 'at' }, 'Outro horário'),
+  );
   const startIn = pickerField('time', { label: 'Horário de início', required: true });
   const endIn = pickerField('time', { label: 'Horário de término', required: true });
   const windowInfo = h('p', { class: 'timer-window-info', 'aria-live': 'polite' });
@@ -355,17 +358,16 @@ export function render(root) {
   const planRows = plan.map((i) =>
     h(
       'li',
-      { class: 'row plan-row' + (i.done ? ' is-done' : ''), 'data-sort-item': '', 'data-sort-id': i.id },
+      { class: 'row plan-row' + (i.done ? ' is-done' : '') + (i.failed ? ' is-failed' : ''), 'data-sort-item': '', 'data-sort-id': i.id },
       dragHandle('Reordenar ' + i.nome),
       bubble({
-        id: i.kind === 'habit' ? habitLogId(i.id, day) : i.id,
+        id: i.kind === 'habit' ? habitLogId(i.redo ? i.x.id : i.id, i.redo ? i.logDay : day) : i.id,
         checked: i.done,
+        failed: i.failed,
         label: i.nome,
         cat: i.cat,
         disabled: i.kind === 'habit' && day > today,
-        onToggle: (v) => (i.kind === 'habit'
-          ? store.save('log', { habitId: i.id, date: day, done: v }, habitLogId(i.id, day))
-          : store.patch(i.id, { done: v })),
+        onState: (next) => setItemState(i, day, next),
       }),
       h('button', { class: 'grow linklike', onclick: () => (i.kind === 'task' ? taskForm(i.x) : habitForm(i.x)) }, i.nome, i.kind === 'habit' ? h('small', { class: 'muted plan-kind' }, ' hábito') : null),
       timeLabel(i) ? h('span', { class: 'time' }, timeLabel(i)) : null,
@@ -402,7 +404,11 @@ export function render(root) {
     plan.length
       ? h('ul', { class: 'rows today-plan-list' }, planRows)
       : empty('Nada para este dia ainda.', h('a', { class: 'btn', href: '#/habitos' }, 'Criar hábitos')),
-    customOrder ? h('p', { class: 'muted small-text' }, h('button', { class: 'linklike', onclick: () => resetDayOrder(day) }, 'Voltar à ordem automática')) : null,
+    customOrder ? h('p', { class: 'muted small-text order-actions' },
+      h('button', { class: 'linklike', onclick: () => { const n = saveDefaultOrder(plan, day); toast(n ? 'Ordem padrão dos hábitos atualizada.' : 'Não há hábitos para ordenar.'); } }, 'Salvar como ordem padrão dos hábitos'),
+      ' · ',
+      h('button', { class: 'linklike', onclick: () => resetDayOrder(day) }, 'Voltar à ordem automática'),
+    ) : null,
   );
 
   // ---------- agenda: só os compromissos fixos do dia (blocos da semana e compromissos) ----------

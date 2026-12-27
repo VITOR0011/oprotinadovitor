@@ -1,7 +1,7 @@
 // Mantém, por tela, o que você digitou (mesmo sem salvar) e a posição da rolagem.
 // Vale ao trocar de tela, ao atualizar/sincronizar e ao sair do site e voltar.
 const KEY = 'rotinas:ui-state';
-const SKIP = 'input[type=password],input[type=checkbox],input[type=radio],input[type=file],input[type=hidden],input[type=button],input[type=submit],input[type=range]';
+const SKIP = 'input[type=password],input[type=checkbox],input[type=radio],input[type=file],input[type=hidden],input[type=button],input[type=submit],input[type=range],[data-nodraft]';
 const initial = new WeakMap();
 let state = {};
 let current = null;
