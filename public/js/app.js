@@ -432,7 +432,7 @@ function showApp() {
 
   main.addEventListener('focusout', () =>
     setTimeout(() => {
-      if (pending && !editing()) {
+      if (pending && !editing() && !isDragging()) {
         pending = false;
         rerender();
       }
@@ -452,6 +452,7 @@ startDrafts(() => main);
 store.subscribe(() => {
   applyTheme(store.get('settings:main')?.theme || 'system');
   if (!main) return;
+  // Sincronizar no meio de um arraste recriava a lista e o item caía no lugar errado.
   if (editing() || isDragging()) pending = true;
   else rerender();
 });
@@ -503,8 +504,10 @@ function show(navigated) {
   rerender();
   if (navigated && routeId !== id) {
     routeId = id;
-    main.focus({ preventScroll: true });
-    main.classList.add('entering');
+    // Sem sessão ainda não existe main (a tela é a de senha): um link de lembrete
+    // aberto nesse momento trocava a rota e quebrava aqui.
+    main?.focus({ preventScroll: true });
+    main?.classList.add('entering');
     setTimeout(() => main?.classList.remove('entering'), 900);
   }
 }
