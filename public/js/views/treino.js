@@ -206,7 +206,6 @@ function exerciseForm(item, after) {
   };
   sortable(photoFields, (ids) => {
     photoItems = ids.map((id) => photoItems.find((entry) => entry.id === id)).filter(Boolean);
-    fotos = photoItems.map((entry) => entry.url);
     paintPhotoFields();
     paintPreview();
   });
