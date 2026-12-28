@@ -152,7 +152,6 @@ function exerciseForm(item, after) {
   let fotos = Array.isArray(item?.fotos)
     ? item.fotos.map(externalImageUrl).filter(Boolean).slice(0, MAX_EXERCISE_IMAGES)
     : [externalImageUrl(item?.foto)].filter(Boolean);
-  if (!externalImageUrl(item?.foto) && !localPhoto(item?.foto)) foto = '';
   let foto = localPhoto(item?.foto);
   const intervalo = h('input', { type: 'number', min: '2', max: '60', step: '1', value: String(item?.intervalo || 5), inputmode: 'numeric', 'aria-label': 'Segundos por imagem' });
   let imageSequence = 0;
@@ -287,7 +286,7 @@ function workoutForm(item) {
   const nome = h('input', { type: 'text', value: item?.nome || '', maxlength: 60, placeholder: 'Ex.: Treino A — Peito e tríceps' });
   let dias = new Set(item?.dias || []);
   let itens = (item?.itens || []).map((i) => ({ ...i }));
-  const daysRow = h('div', { class: 'tr-days' }, DIAS.map((d, n) => {
+  const daysRow = h('div', { class: 'tr-days' }, [6, 0, 1, 2, 3, 4, 5].map((n) => { const d = DIAS[n];
     const b = h('button', { type: 'button', class: 'tr-day' + (dias.has(n) ? ' on' : ''), 'aria-pressed': String(dias.has(n)), onclick: () => {
       dias.has(n) ? dias.delete(n) : dias.add(n); b.classList.toggle('on', dias.has(n)); b.setAttribute('aria-pressed', String(dias.has(n)));
     } }, d);
