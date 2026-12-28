@@ -161,3 +161,27 @@ for (const token of ['grid-template-columns: auto minmax(0, 1fr) auto', '.tr-pho
   if (!css.includes(token)) throw new Error('Exercise image reorder styling missing: ' + token);
 }
 console.log('External exercise images, 5-second fade carousel, video removal and drag reordering are present.');
+
+const manifest = JSON.parse(fs.readFileSync('public/manifest.webmanifest', 'utf8'));
+const splashHtml = fs.readFileSync('public/index.html', 'utf8');
+const appSource = fs.readFileSync('public/js/app.js', 'utf8');
+const icon = fs.readFileSync('public/icon.svg', 'utf8');
+for (const [path, width, height] of [['public/icon-192.png', 192, 192], ['public/icon-512.png', 512, 512]]) {
+  const png = fs.readFileSync(path);
+  if (png.readUInt32BE(16) !== width || png.readUInt32BE(20) !== height) {
+    throw new Error('PWA icon has incorrect dimensions: ' + path);
+  }
+}
+for (const token of ['#142b24', '/icon.svg']) {
+  if (!manifest.background_color.includes(token) && !manifest.theme_color.includes(token) && !JSON.stringify(manifest.icons).includes(token)) {
+    throw new Error('PWA launch identity missing: ' + token);
+  }
+}
+if (!splashHtml.includes('class="boot-screen"') || !appSource.includes('function loadingScreen()')) {
+  throw new Error('Branded loading screen is missing from initial HTML or app boot.');
+}
+for (const token of ['.boot-screen', '.boot-mark', '.boot-progress', 'prefers-reduced-motion']) {
+  if (!css.includes(token)) throw new Error('Loading screen styling missing: ' + token);
+}
+if (!icon.includes('linearGradient') || !icon.includes('path')) throw new Error('New vector app icon is missing its gradient or mark.');
+console.log('PWA launch screen, vector icon, responsive styling and reduced-motion behavior are present.');
