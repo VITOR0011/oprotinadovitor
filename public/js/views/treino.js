@@ -121,7 +121,6 @@ export function exerciseImage(ex, cls = 'tr-img') {
 }
 
 // ---------- exercício ----------
-// ---------- exercício ----------
 function exerciseForm(item, after) {
   const nome = h('input', { type: 'text', value: item?.nome || '', maxlength: 80, placeholder: 'Ex.: Agachamento livre' });
   const grupo = h('select', { value: item?.grupo || 'Outro', 'aria-label': 'Grupo muscular' }, GRUPOS.map((g) => h('option', { value: g }, g)));
@@ -188,7 +187,7 @@ function exerciseForm(item, after) {
         toast('Confira os links: use links completos de imagens começando com https://.');
         return;
       }
-      const cleanFotos = [...new Set(fotos.map(safeUrl).filter(Boolean))];
+      const cleanFotos = [...new Set(fotos.map(externalImageUrl).filter(Boolean))];
       const id = store.save('exercicio', {
         nome: nome.value.trim(),
         grupo: grupo.value,
