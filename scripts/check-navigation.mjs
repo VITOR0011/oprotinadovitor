@@ -86,7 +86,9 @@ console.log('Compact menu expansion marker, clean resize edge and Central alignm
 
 const auth = fs.readFileSync('public/js/auth.js', 'utf8');
 const worker = fs.readFileSync('worker/index.js', 'utf8');
-if (!worker.includes("img-src 'self' data: https:")) throw new Error('CSP must permit external HTTPS exercise images.');
+const assetHeaders = fs.readFileSync('public/_headers', 'utf8');
+if (!worker.includes("img-src 'self' data: https:")) throw new Error('Worker CSP must permit external HTTPS exercise images.');
+if (!assetHeaders.includes("img-src 'self' data: https:")) throw new Error('Static asset CSP must permit external HTTPS exercise images.');
 const googleAuth = fs.readFileSync('worker/google-auth.js', 'utf8');
 for (const [source, tokens] of [
   [app, ['prepareGoogleLogin', 'google.accounts.id.initialize', 'google.accounts.id.renderButton']],
