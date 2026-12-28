@@ -28,9 +28,43 @@ function externalImageUrl(value) {
   const url = safeUrl(value);
   return url && url.startsWith('https://') ? url : '';
 }
+// Foto enviada do aparelho (data URL reduzida), guardada em `foto`.
+const localPhoto = (v) => (/^data:image\/(jpeg|png|webp);base64,/.test(String(v || '')) ? v : '');
+function youtubeId(url) {
+  try {
+    const u = new URL(url);
+    let id = '';
+    if (u.hostname.includes('youtu.be')) id = u.pathname.slice(1);
+    else if (u.hostname.includes('youtube.com')) id = u.searchParams.get('v') || u.pathname.split('/').pop();
+    return /^[\w-]{6,32}$/.test(id) ? id : '';
+  } catch { return ''; }
+}
+// Reduz a foto antes de guardar (cabe no registro e sincroniza como o resto).
+function shrink(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      for (const [max, q] of [[640, 0.72], [560, 0.66], [480, 0.6], [400, 0.55], [320, 0.5]]) {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const out = c.toDataURL('image/jpeg', q);
+        if (out.length <= 95000) return resolve(out);
+      }
+      reject(new Error('grande'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('imagem')); };
+    img.src = url;
+  });
+}
 function externalImageUrls(ex) {
-  const candidates = Array.isArray(ex?.fotos) ? ex.fotos : [ex?.foto];
-  return [...new Set(candidates.map(externalImageUrl).filter(Boolean))].slice(0, MAX_EXERCISE_IMAGES);
+  const list = [localPhoto(ex?.foto) || externalImageUrl(ex?.foto), ...(Array.isArray(ex?.fotos) ? ex.fotos.map(externalImageUrl) : [])].filter(Boolean);
+  const yt = !list.length && youtubeId(ex?.video || '');
+  if (yt) list.push('/api/ytimg?id=' + yt + '&q=hqdefault');
+  return [...new Set(list)].slice(0, MAX_EXERCISE_IMAGES);
 }
 function imagePlaceholder(cls) {
   return h('div', { class: cls + ' tr-img-empty', 'aria-hidden': 'true' }, '◉');
@@ -128,6 +162,9 @@ function exerciseForm(item, after) {
   let fotos = Array.isArray(item?.fotos)
     ? item.fotos.map(externalImageUrl).filter(Boolean).slice(0, MAX_EXERCISE_IMAGES)
     : [externalImageUrl(item?.foto)].filter(Boolean);
+  if (!externalImageUrl(item?.foto) && !localPhoto(item?.foto)) foto = '';
+  let foto = localPhoto(item?.foto);
+  const video = h('input', { type: 'url', value: item?.video || '', placeholder: 'Link do vídeo (YouTube ou outro)', inputmode: 'url' });
   let imageSequence = 0;
   let photoItems = fotos.map((url) => ({ id: 'photo-' + imageSequence++, url }));
   const urlInputs = [];
@@ -136,10 +173,10 @@ function exerciseForm(item, after) {
   const field = (l, c) => h('label', { class: 'field' }, h('span', { class: 'field-label' }, l), c);
 
   const paintPreview = () => {
-    const urls = externalImageUrls({ fotos });
+    const urls = externalImageUrls({ foto, fotos, video: video.value });
     prev.replaceChildren(urls.length
-      ? exerciseImage({ nome: nome.value, fotos: urls }, 'tr-img')
-      : h('p', { class: 'muted small-text' }, 'Adicione ao menos um link para visualizar as imagens.'));
+      ? exerciseImage({ nome: nome.value, foto, fotos, video: video.value }, 'tr-img')
+      : h('p', { class: 'muted small-text' }, 'Sem imagem.'));
   };
   const paintPhotoFields = () => {
     urlInputs.length = 0;
@@ -193,13 +230,20 @@ function exerciseForm(item, after) {
   paintPhotoFields();
   paintPreview();
 
-  const legacyPhotoNotice = item?.foto && !externalImageUrl(item.foto)
-    ? h('p', { class: 'muted small-text' }, 'A foto antiga estava salva no dispositivo. Para usar uma imagem aqui, substitua por um link externo.')
-    : null;
+  const file = h('input', { type: 'file', accept: 'image/*', class: 'visually-hidden', onchange: async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    try { foto = await shrink(f); paintPreview(); removeFoto.hidden = false; } catch { toast('Não consegui ler essa imagem.'); }
+  } });
+  const removeFoto = btn('Remover foto', () => { foto = ''; removeFoto.hidden = true; paintPreview(); }, 'btn small ghost');
+  removeFoto.hidden = !foto;
+  video.addEventListener('change', paintPreview);
   const dlg = modal('treino-dialog',
     h('form', { onsubmit: (e) => {
       e.preventDefault();
       if (!nome.value.trim()) { nome.focus(); toast('Dê um nome ao exercício.'); return; }
+      const v = video.value.trim();
+      if (v && !safeUrl(v)) { video.focus(); toast('O link do vídeo precisa começar com http:// ou https://.'); return; }
       const invalidIndex = fotos.findIndex((url) => String(url || '').trim() && !externalImageUrl(url));
       if (invalidIndex >= 0) {
         urlInputs[invalidIndex]?.focus();
@@ -212,6 +256,8 @@ function exerciseForm(item, after) {
         nome: nome.value.trim(),
         grupo: grupo.value,
         fotos: cleanFotos,
+        foto,
+        video: v ? safeUrl(v) : '',
         obs: obs.value.trim(),
       }, item?.id);
       dlg.close();
@@ -221,12 +267,12 @@ function exerciseForm(item, after) {
       h('h2', {}, item ? 'Editar exercício' : 'Novo exercício'),
       field('Nome', nome),
       field('Grupo muscular', grupo),
+      field('Vídeo', video),
       h('div', { class: 'field' },
-        h('span', { class: 'field-label' }, 'Imagens externas'),
+        h('span', { class: 'field-label' }, 'Imagens'),
         h('p', { class: 'muted small-text' }, 'Cole um link direto para cada imagem. São aceitos formatos como GIF, PNG, JPEG e WebP.'),
-        legacyPhotoNotice,
         photoFields,
-        addPhotoButton,
+        h('div', { class: 'actions' }, addPhotoButton, btn('Foto do aparelho', () => file.click(), 'btn small'), removeFoto, file),
         prev,
         h('small', { class: 'muted' }, 'Quando houver mais de uma imagem, elas alternam automaticamente a cada 5 segundos com transição suave.'),
       ),
@@ -451,6 +497,7 @@ function player(t) {
           h('p', { class: 'tp-reps' }, (cur.it.reps ? cur.it.reps + ' repetições' : 'Sem repetições definidas')),
           h('label', { class: 'tp-carga-row' }, h('span', {}, 'Carga'), carga),
           cur.ex.obs ? h('p', { class: 'muted' }, cur.ex.obs) : null,
+          safeUrl(cur.ex.video) ? h('a', { class: 'btn small', href: safeUrl(cur.ex.video), target: '_blank', rel: 'noopener noreferrer' }, 'Ver vídeo ↗') : null,
           b.list.length > 1 && st.e < here.length - 1 ? h('p', { class: 'muted small-text' }, 'Depois: ' + here[st.e + 1].ex.nome + ' (sem descanso)') : null),
         btn('Série concluída ✓', doneSet, 'btn primary big tp-done'));
     }
