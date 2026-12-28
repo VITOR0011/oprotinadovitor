@@ -24,9 +24,13 @@ const MAX_EXERCISE_IMAGES = 12;
 const activeImageRotators = new Set();
 let imageRotationTimer = null;
 
+function externalImageUrl(value) {
+  const url = safeUrl(value);
+  return url && url.startsWith('https://') ? url : '';
+}
 function externalImageUrls(ex) {
   const candidates = Array.isArray(ex?.fotos) ? ex.fotos : [ex?.foto];
-  return [...new Set(candidates.map(safeUrl).filter(Boolean))].slice(0, MAX_EXERCISE_IMAGES);
+  return [...new Set(candidates.map(externalImageUrl).filter(Boolean))].slice(0, MAX_EXERCISE_IMAGES);
 }
 function imagePlaceholder(cls) {
   return h('div', { class: cls + ' tr-img-empty', 'aria-hidden': 'true' }, '◉');
@@ -123,7 +127,7 @@ function exerciseForm(item, after) {
   const grupo = h('select', { value: item?.grupo || 'Outro', 'aria-label': 'Grupo muscular' }, GRUPOS.map((g) => h('option', { value: g }, g)));
   const obs = h('textarea', { rows: 3, maxlength: 600, placeholder: 'Dicas de execução (opcional)' }, item?.obs || '');
   let fotos = Array.isArray(item?.fotos)
-    ? item.fotos.map(safeUrl).filter(Boolean).slice(0, MAX_EXERCISE_IMAGES)
+    ? item.fotos.map(externalImageUrl).filter(Boolean).slice(0, MAX_EXERCISE_IMAGES)
     : [safeUrl(item?.foto)].filter(Boolean);
   const urlInputs = [];
   const photoFields = h('div', { class: 'tr-photo-url-list' });
@@ -171,17 +175,17 @@ function exerciseForm(item, after) {
   paintPhotoFields();
   paintPreview();
 
-  const legacyPhotoNotice = item?.foto && !safeUrl(item.foto)
+  const legacyPhotoNotice = item?.foto && !externalImageUrl(item.foto)
     ? h('p', { class: 'muted small-text' }, 'A foto antiga estava salva no dispositivo. Para usar uma imagem aqui, substitua por um link externo.')
     : null;
   const dlg = modal('treino-dialog',
     h('form', { onsubmit: (e) => {
       e.preventDefault();
       if (!nome.value.trim()) { nome.focus(); toast('Dê um nome ao exercício.'); return; }
-      const invalidIndex = fotos.findIndex((url) => String(url || '').trim() && !safeUrl(url));
+      const invalidIndex = fotos.findIndex((url) => String(url || '').trim() && !externalImageUrl(url));
       if (invalidIndex >= 0) {
         urlInputs[invalidIndex]?.focus();
-        toast('Confira os links: use endereços completos começando com http:// ou https://.');
+        toast('Confira os links: use links completos de imagens começando com https://.');
         return;
       }
       const cleanFotos = [...new Set(fotos.map(safeUrl).filter(Boolean))];
