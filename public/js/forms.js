@@ -249,6 +249,8 @@ export function sessionForm(item, defaults = {}) {
         start,
         end,
         min: (end - start) / 60000,
+        durationMinutes: (end - start) / 60000,
+        durationMs: end - start,
         cat: v.cat,
         label: v.label,
         sourceItemId: item?.sourceItemId ?? defaults.sourceItemId ?? '',
