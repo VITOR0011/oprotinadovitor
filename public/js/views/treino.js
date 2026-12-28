@@ -28,9 +28,20 @@ function externalImageUrl(value) {
   const url = safeUrl(value);
   return url && url.startsWith('https://') ? url : '';
 }
-function externalImageUrls(ex) {
+function externalImageEntries(ex) {
   const candidates = Array.isArray(ex?.fotos) ? ex.fotos : [ex?.foto];
-  return [...new Set(candidates.map(externalImageUrl).filter(Boolean))].slice(0, MAX_EXERCISE_IMAGES);
+  const durations = Array.isArray(ex?.duracoesFotos) ? ex.duracoesFotos : [];
+  const seen = new Set();
+  return candidates.map((value, index) => {
+    const url = externalImageUrl(value);
+    if (!url || seen.has(url)) return null;
+    seen.add(url);
+    const seconds = Number(durations[index]);
+    return { url, seconds: Number.isFinite(seconds) ? Math.min(60, Math.max(1, Math.round(seconds))) : 5 };
+  }).filter(Boolean).slice(0, MAX_EXERCISE_IMAGES);
+}
+function externalImageUrls(ex) {
+  return externalImageEntries(ex).map((entry) => entry.url);
 }
 function imagePlaceholder(cls) {
   return h('div', { class: cls + ' tr-img-empty', 'aria-hidden': 'true' }, '◉');
@@ -38,6 +49,7 @@ function imagePlaceholder(cls) {
 function failRotatorImage(state, index, layer) {
   state.broken.add(index);
   layer.removeAttribute('src');
+  state.nextAt = Date.now();
   if (state.broken.size >= state.urls.length && state.root.isConnected) {
     activeImageRotators.delete(state);
     state.root.replaceWith(imagePlaceholder(state.cls));
@@ -51,7 +63,7 @@ function nextImageIndex(state) {
   return -1;
 }
 function showNextImage(state) {
-  if (!state.root.isConnected || state.loading) return;
+  if (!state.root.isConnected || state.loading || Date.now() < state.nextAt) return;
   const nextIndex = nextImageIndex(state);
   if (nextIndex < 0) return;
   const incomingIndex = 1 - state.active;
@@ -64,6 +76,7 @@ function showNextImage(state) {
     incoming.classList.add('is-active');
     state.active = incomingIndex;
     state.index = nextIndex;
+    state.nextAt = Date.now() + state.durations[nextIndex] * 1000;
   };
   incoming.onerror = () => {
     state.loading = false;
@@ -83,10 +96,11 @@ function registerImageRotator(state) {
       clearInterval(imageRotationTimer);
       imageRotationTimer = null;
     }
-  }, 5000);
+  }, 250);
 }
 export function exerciseImage(ex, cls = 'tr-img') {
-  const urls = externalImageUrls(ex);
+  const entries = externalImageEntries(ex);
+  const urls = entries.map((entry) => entry.url);
   if (!urls.length) return imagePlaceholder(cls);
   const alt = ex?.nome ? 'Imagem de ' + ex.nome : 'Imagem do exercício';
   const makeLayer = (url, active) => {
@@ -114,7 +128,7 @@ export function exerciseImage(ex, cls = 'tr-img') {
   const first = makeLayer(urls[0], true);
   const second = makeLayer('', false);
   root.append(first, second);
-  const state = { root, cls, urls, layers: [first, second], active: 0, index: 0, broken: new Set(), loading: false };
+  const state = { root, cls, urls, durations: entries.map((entry) => entry.seconds), layers: [first, second], active: 0, index: 0, nextAt: Date.now() + entries[0].seconds * 1000, broken: new Set(), loading: false };
   first.addEventListener('error', () => failRotatorImage(state, 0, first), { once: true });
   registerImageRotator(state);
   return root;
@@ -125,20 +139,18 @@ function exerciseForm(item, after) {
   const nome = h('input', { type: 'text', value: item?.nome || '', maxlength: 80, placeholder: 'Ex.: Agachamento livre' });
   const grupo = h('select', { value: item?.grupo || 'Outro', 'aria-label': 'Grupo muscular' }, GRUPOS.map((g) => h('option', { value: g }, g)));
   const obs = h('textarea', { rows: 3, maxlength: 600, placeholder: 'Dicas de execução (opcional)' }, item?.obs || '');
-  let fotos = Array.isArray(item?.fotos)
-    ? item.fotos.map(externalImageUrl).filter(Boolean).slice(0, MAX_EXERCISE_IMAGES)
-    : [externalImageUrl(item?.foto)].filter(Boolean);
   let imageSequence = 0;
-  let photoItems = fotos.map((url) => ({ id: 'photo-' + imageSequence++, url }));
+  let photoItems = externalImageEntries(item).map((entry) => ({ id: 'photo-' + imageSequence++, ...entry }));
   const urlInputs = [];
   const photoFields = h('div', { class: 'tr-photo-url-list' });
   const prev = h('div', { class: 'tr-photo-prev' });
   const field = (l, c) => h('label', { class: 'field' }, h('span', { class: 'field-label' }, l), c);
 
   const paintPreview = () => {
-    const urls = externalImageUrls({ fotos });
+    const previewData = { nome: nome.value, fotos: photoItems.map((entry) => entry.url), duracoesFotos: photoItems.map((entry) => entry.seconds) };
+    const urls = externalImageUrls(previewData);
     prev.replaceChildren(urls.length
-      ? exerciseImage({ nome: nome.value, fotos: urls }, 'tr-img')
+      ? exerciseImage(previewData, 'tr-img')
       : h('p', { class: 'muted small-text' }, 'Adicione ao menos um link para visualizar as imagens.'));
   };
   const paintPhotoFields = () => {
@@ -152,22 +164,38 @@ function exerciseForm(item, after) {
         'aria-label': 'Link da imagem ' + (index + 1),
       });
       urlInputs.push(input);
-      input.addEventListener('input', () => {
-        entry.url = input.value;
-        fotos[index] = input.value;
+      const duration = h('input', {
+        type: 'number',
+        min: 1,
+        max: 60,
+        step: 1,
+        value: entry.seconds,
+        inputmode: 'numeric',
+        'aria-label': 'Tempo da imagem ' + (index + 1) + ' em segundos',
       });
+      input.addEventListener('input', () => { entry.url = input.value; });
       input.addEventListener('change', paintPreview);
       input.addEventListener('blur', paintPreview);
+      duration.addEventListener('input', () => {
+        const value = Number(duration.value);
+        entry.seconds = Number.isFinite(value) ? Math.min(60, Math.max(1, Math.round(value))) : 5;
+      });
+      duration.addEventListener('change', () => {
+        duration.value = String(entry.seconds);
+        paintPreview();
+      });
       return h('div', {
         class: 'tr-photo-url-row',
         'data-sort-item': '',
         'data-sort-id': entry.id,
       },
         dragHandle('Arrastar para reordenar imagem ' + (index + 1)),
-        input,
+        h('div', { class: 'tr-photo-fields' },
+          input,
+          h('label', { class: 'tr-photo-duration' }, h('span', {}, 'Tempo (s)'), duration),
+        ),
         btn('Remover', () => {
           photoItems.splice(index, 1);
-          fotos.splice(index, 1);
           paintPhotoFields();
           paintPreview();
         }, 'btn small ghost danger-text'),
@@ -183,10 +211,9 @@ function exerciseForm(item, after) {
     paintPreview();
   });
   const addPhotoButton = btn('＋ Adicionar link', () => {
-    if (fotos.length >= MAX_EXERCISE_IMAGES) return;
-    const entry = { id: 'photo-' + imageSequence++, url: '' };
+    if (photoItems.length >= MAX_EXERCISE_IMAGES) return;
+    const entry = { id: 'photo-' + imageSequence++, url: '', seconds: 5 };
     photoItems.push(entry);
-    fotos.push('');
     paintPhotoFields();
     urlInputs[urlInputs.length - 1]?.focus();
   }, 'btn small');
@@ -200,18 +227,25 @@ function exerciseForm(item, after) {
     h('form', { onsubmit: (e) => {
       e.preventDefault();
       if (!nome.value.trim()) { nome.focus(); toast('Dê um nome ao exercício.'); return; }
-      const invalidIndex = fotos.findIndex((url) => String(url || '').trim() && !externalImageUrl(url));
+      const invalidIndex = photoItems.findIndex((entry) => String(entry.url || '').trim() && !externalImageUrl(entry.url));
       if (invalidIndex >= 0) {
         urlInputs[invalidIndex]?.focus();
         toast('Confira os links: use links completos de imagens começando com https://.');
         return;
       }
-      fotos = photoItems.map((entry) => entry.url);
-      const cleanFotos = [...new Set(fotos.map(externalImageUrl).filter(Boolean))];
+      const cleanPhotos = [];
+      const seenPhotos = new Set();
+      photoItems.forEach((entry) => {
+        const url = externalImageUrl(entry.url);
+        if (!url || seenPhotos.has(url)) return;
+        seenPhotos.add(url);
+        cleanPhotos.push({ url, seconds: Math.min(60, Math.max(1, Math.round(Number(entry.seconds) || 5))) });
+      });
       const id = store.save('exercicio', {
         nome: nome.value.trim(),
         grupo: grupo.value,
-        fotos: cleanFotos,
+        fotos: cleanPhotos.map((entry) => entry.url),
+        duracoesFotos: cleanPhotos.map((entry) => entry.seconds),
         obs: obs.value.trim(),
       }, item?.id);
       dlg.close();
@@ -228,7 +262,7 @@ function exerciseForm(item, after) {
         photoFields,
         addPhotoButton,
         prev,
-        h('small', { class: 'muted' }, 'Quando houver mais de uma imagem, elas alternam automaticamente a cada 5 segundos com transição suave.'),
+        h('small', { class: 'muted' }, 'Defina por quantos segundos cada imagem ficará visível (1 a 60 s). O padrão é 5 segundos; a ordem pode ser alterada arrastando.'),
       ),
       field('Observações', obs),
       h('div', { class: 'actions' },
