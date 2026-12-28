@@ -7362,13 +7362,15 @@ select.select-custom:disabled { cursor: default; opacity: 0.6; }
 }
 .tr-photo-url-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
 }
+.tr-photo-url-row.is-dragging { opacity: 0.42; }
+.tr-photo-url-row .drag-handle { flex: none; touch-action: none; }
 .tr-photo-prev { min-width: 0; }
 @media (max-width: 520px) {
-  .tr-photo-url-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .tr-photo-url-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .tr-photo-url-row .btn { min-width: 74px; }
 }
 @media (prefers-reduced-motion: reduce) {
