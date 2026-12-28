@@ -146,4 +146,16 @@ for (const obsolete of [
 for (const token of ['.tr-image-rotator', 'opacity 520ms ease-in-out', '.tr-thumb-rotator', '.tr-player-rotator']) {
   if (!css.includes(token)) throw new Error('Exercise image carousel styling missing: ' + token);
 }
-console.log('External exercise images, 5-second fade carousel and video removal are present.');
+for (const token of [
+  'sortable(photoFields,',
+  "dragHandle('Arrastar para reordenar imagem '",
+  "'data-sort-item': ''",
+  "'data-sort-id': entry.id",
+  'photoItems = ids.map',
+]) {
+  if (!treino.includes(token)) throw new Error('Exercise image drag-reorder contract missing: ' + token);
+}
+for (const token of ['grid-template-columns: auto minmax(0, 1fr) auto', '.tr-photo-url-row.is-dragging']) {
+  if (!css.includes(token)) throw new Error('Exercise image reorder styling missing: ' + token);
+}
+console.log('External exercise images, 5-second fade carousel, video removal and drag reordering are present.');
