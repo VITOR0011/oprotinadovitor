@@ -62,6 +62,21 @@ window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',
 });
 
 // ---------- entrada ----------
+function loadingScreen() {
+  return h('main', { class: 'boot-screen', role: 'status', 'aria-label': 'Carregando Rotinas' },
+    h('div', { class: 'boot-content' },
+      h('img', { class: 'boot-mark', src: '/icon.svg', alt: '', width: '76', height: '76' }),
+      h('div', { class: 'boot-copy' },
+        h('strong', {}, 'Rotinas'),
+        h('span', {}, 'Um passo de cada vez.'),
+      ),
+      h('div', { class: 'boot-progress', 'aria-hidden': 'true' },
+        h('span'),
+      ),
+    ),
+  );
+}
+
 function showMessage(title, text, action) {
   mount(app, h('main', { class: 'gate' }, h('h1', {}, title), h('p', { class: 'muted' }, text), action));
 }
@@ -513,7 +528,7 @@ function show(navigated) {
 async function boot() {
   await store.init();
   applyTheme(store.get('settings:main')?.theme || 'system');
-  mount(app, h('p', { class: 'boot' }, 'Carregando'));
+  mount(app, loadingScreen());
   const session = await auth.checkSession();
   if (session === 'login') return showLogin();
   if (session === 'error') {
