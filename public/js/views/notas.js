@@ -62,18 +62,21 @@ async function importFiles(files, rerender) {
   if (last) { selId = last; rerender(); toast(n === 1 ? 'Arquivo importado.' : `${n} arquivos importados.`); }
 }
 
+let forced = false;
 export function render(root) {
   if (busy) { queueMicrotask(() => render(root)); return; }
+  // Atualizações vindas do salvamento/sincronização só refazem a lista: o editor aberto não é recriado.
+  const soft = !forced && !!editor && editor.el.isConnected && editor.noteId === selId && !!store.get(selId);
+  forced = false;
   busy = true;
   try {
-    editor?.flush();
-    editor?.destroy(); editor = null;
-    draw(root);
+    if (!soft) { editor?.flush(); editor?.destroy(); editor = null; }
+    draw(root, soft);
   } finally { busy = false; }
 }
 
-function draw(root) {
-  const rerender = () => render(root);
+function draw(root, soft) {
+  const rerender = () => { forced = true; render(root); };
   const all = notes();
   const current = selId ? all.find((n) => n.id === selId) : null;
   if (selId && !current) selId = null;
@@ -139,6 +142,10 @@ function draw(root) {
           rest.length ? [pinned.length ? h('h3', { class: 'nt-group' }, 'Outras') : null, h('ul', { class: 'nt-items' }, rest.map(card))] : null)
       : empty(q ? 'Nada encontrado.' : filter.kind === 'arch' ? 'O arquivo está vazio.' : 'Você ainda não tem anotações.', q || filter.kind === 'arch' ? null : btn('Criar anotação', () => templatePicker(rerender), 'btn primary')));
 
+  if (soft) {
+    const old = root.querySelector('.nt-list');
+    if (old) { old.replaceWith(list); return; }
+  }
   let pane;
   if (current) {
     editor = createEditor(current, {

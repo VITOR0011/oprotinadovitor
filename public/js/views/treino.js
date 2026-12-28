@@ -30,15 +30,6 @@ function externalImageUrl(value) {
 }
 // Foto enviada do aparelho (data URL reduzida), guardada em `foto`.
 const localPhoto = (v) => (/^data:image\/(jpeg|png|webp);base64,/.test(String(v || '')) ? v : '');
-function youtubeId(url) {
-  try {
-    const u = new URL(url);
-    let id = '';
-    if (u.hostname.includes('youtu.be')) id = u.pathname.slice(1);
-    else if (u.hostname.includes('youtube.com')) id = u.searchParams.get('v') || u.pathname.split('/').pop();
-    return /^[\w-]{6,32}$/.test(id) ? id : '';
-  } catch { return ''; }
-}
 // Reduz a foto antes de guardar (cabe no registro e sincroniza como o resto).
 function shrink(file) {
   return new Promise((resolve, reject) => {
@@ -62,8 +53,6 @@ function shrink(file) {
 }
 function externalImageUrls(ex) {
   const list = [localPhoto(ex?.foto) || externalImageUrl(ex?.foto), ...(Array.isArray(ex?.fotos) ? ex.fotos.map(externalImageUrl) : [])].filter(Boolean);
-  const yt = !list.length && youtubeId(ex?.video || '');
-  if (yt) list.push('/api/ytimg?id=' + yt + '&q=hqdefault');
   return [...new Set(list)].slice(0, MAX_EXERCISE_IMAGES);
 }
 function imagePlaceholder(cls) {
@@ -109,15 +98,16 @@ function registerImageRotator(state) {
   activeImageRotators.add(state);
   if (imageRotationTimer) return;
   imageRotationTimer = setInterval(() => {
+    const now = Date.now();
     for (const rotator of [...activeImageRotators]) {
       if (!rotator.root.isConnected) activeImageRotators.delete(rotator);
-      else showNextImage(rotator);
+      else if (now - rotator.last >= rotator.every) { rotator.last = now; showNextImage(rotator); }
     }
     if (!activeImageRotators.size) {
       clearInterval(imageRotationTimer);
       imageRotationTimer = null;
     }
-  }, 5000);
+  }, 1000);
 }
 export function exerciseImage(ex, cls = 'tr-img') {
   const urls = externalImageUrls(ex);
@@ -148,7 +138,7 @@ export function exerciseImage(ex, cls = 'tr-img') {
   const first = makeLayer(urls[0], true);
   const second = makeLayer('', false);
   root.append(first, second);
-  const state = { root, cls, urls, layers: [first, second], active: 0, index: 0, broken: new Set(), loading: false };
+  const state = { root, cls, urls, every: Math.min(60, Math.max(2, Number(ex?.intervalo) || 5)) * 1000, last: Date.now(), layers: [first, second], active: 0, index: 0, broken: new Set(), loading: false };
   first.addEventListener('error', () => failRotatorImage(state, 0, first), { once: true });
   registerImageRotator(state);
   return root;
@@ -164,7 +154,7 @@ function exerciseForm(item, after) {
     : [externalImageUrl(item?.foto)].filter(Boolean);
   if (!externalImageUrl(item?.foto) && !localPhoto(item?.foto)) foto = '';
   let foto = localPhoto(item?.foto);
-  const video = h('input', { type: 'url', value: item?.video || '', placeholder: 'Link do vídeo (YouTube ou outro)', inputmode: 'url' });
+  const intervalo = h('input', { type: 'number', min: '2', max: '60', step: '1', value: String(item?.intervalo || 5), inputmode: 'numeric', 'aria-label': 'Segundos por imagem' });
   let imageSequence = 0;
   let photoItems = fotos.map((url) => ({ id: 'photo-' + imageSequence++, url }));
   const urlInputs = [];
@@ -173,9 +163,9 @@ function exerciseForm(item, after) {
   const field = (l, c) => h('label', { class: 'field' }, h('span', { class: 'field-label' }, l), c);
 
   const paintPreview = () => {
-    const urls = externalImageUrls({ foto, fotos, video: video.value });
+    const urls = externalImageUrls({ foto, fotos });
     prev.replaceChildren(urls.length
-      ? exerciseImage({ nome: nome.value, foto, fotos, video: video.value }, 'tr-img')
+      ? exerciseImage({ nome: nome.value, foto, fotos, intervalo: Number(intervalo.value) || 5 }, 'tr-img')
       : h('p', { class: 'muted small-text' }, 'Sem imagem.'));
   };
   const paintPhotoFields = () => {
@@ -237,13 +227,12 @@ function exerciseForm(item, after) {
   } });
   const removeFoto = btn('Remover foto', () => { foto = ''; removeFoto.hidden = true; paintPreview(); }, 'btn small ghost');
   removeFoto.hidden = !foto;
-  video.addEventListener('change', paintPreview);
+  intervalo.addEventListener('change', paintPreview);
   const dlg = modal('treino-dialog',
     h('form', { onsubmit: (e) => {
       e.preventDefault();
       if (!nome.value.trim()) { nome.focus(); toast('Dê um nome ao exercício.'); return; }
-      const v = video.value.trim();
-      if (v && !safeUrl(v)) { video.focus(); toast('O link do vídeo precisa começar com http:// ou https://.'); return; }
+      const seg = Math.min(60, Math.max(2, Math.round(Number(intervalo.value) || 5)));
       const invalidIndex = fotos.findIndex((url) => String(url || '').trim() && !externalImageUrl(url));
       if (invalidIndex >= 0) {
         urlInputs[invalidIndex]?.focus();
@@ -257,7 +246,7 @@ function exerciseForm(item, after) {
         grupo: grupo.value,
         fotos: cleanFotos,
         foto,
-        video: v ? safeUrl(v) : '',
+        intervalo: seg,
         obs: obs.value.trim(),
       }, item?.id);
       dlg.close();
@@ -267,14 +256,13 @@ function exerciseForm(item, after) {
       h('h2', {}, item ? 'Editar exercício' : 'Novo exercício'),
       field('Nome', nome),
       field('Grupo muscular', grupo),
-      field('Vídeo', video),
       h('div', { class: 'field' },
         h('span', { class: 'field-label' }, 'Imagens'),
         h('p', { class: 'muted small-text' }, 'Cole um link direto para cada imagem. São aceitos formatos como GIF, PNG, JPEG e WebP.'),
         photoFields,
         h('div', { class: 'actions' }, addPhotoButton, btn('Foto do aparelho', () => file.click(), 'btn small'), removeFoto, file),
         prev,
-        h('small', { class: 'muted' }, 'Quando houver mais de uma imagem, elas alternam automaticamente a cada 5 segundos com transição suave.'),
+        h('label', { class: 'tr-interval' }, h('span', {}, 'Segundos antes de trocar de imagem'), intervalo),
       ),
       field('Observações', obs),
       h('div', { class: 'actions' },
@@ -497,7 +485,6 @@ function player(t) {
           h('p', { class: 'tp-reps' }, (cur.it.reps ? cur.it.reps + ' repetições' : 'Sem repetições definidas')),
           h('label', { class: 'tp-carga-row' }, h('span', {}, 'Carga'), carga),
           cur.ex.obs ? h('p', { class: 'muted' }, cur.ex.obs) : null,
-          safeUrl(cur.ex.video) ? h('a', { class: 'btn small', href: safeUrl(cur.ex.video), target: '_blank', rel: 'noopener noreferrer' }, 'Ver vídeo ↗') : null,
           b.list.length > 1 && st.e < here.length - 1 ? h('p', { class: 'muted small-text' }, 'Depois: ' + here[st.e + 1].ex.nome + ' (sem descanso)') : null),
         btn('Série concluída ✓', doneSet, 'btn primary big tp-done'));
     }

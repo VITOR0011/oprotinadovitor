@@ -82,9 +82,14 @@ export function weekDays(start) {
 export const habitLogId = (habitId, date) => `log:${habitId}:${date}`;
 export const isDone = (habitId, date) => !!store.get(habitLogId(habitId, date))?.done;
 
-export function habitsOn(date) {
+// Dia em que o hábito foi marcado como "não se aplica" (com motivo). Não entra nas contas.
+export const habitSkip = (habitId, date) => { const l = store.get(habitLogId(habitId, date)); return l?.skip ? l : null; };
+export function habitsScheduled(date) {
   const wd = dow(parseYmd(date));
   return store.list('habit').filter((x) => (x.days ?? [0, 1, 2, 3, 4, 5, 6]).includes(wd));
+}
+export function habitsOn(date) {
+  return habitsScheduled(date).filter((x) => !habitSkip(x.id, date));
 }
 
 // Sequência de dias seguidos (contando só os dias em que o hábito estava marcado para acontecer)
@@ -93,7 +98,7 @@ export function streak(habit, today = new Date()) {
   for (let i = 0; i < 400; i++) {
     const d = addDays(today, -i);
     const scheduled = (habit.days ?? [0, 1, 2, 3, 4, 5, 6]).includes(dow(d));
-    if (!scheduled) continue;
+    if (!scheduled || habitSkip(habit.id, ymd(d))) continue;
     if (isDone(habit.id, ymd(d))) n++;
     else if (i === 0) continue; // hoje ainda pode ser feito
     else break;
@@ -113,7 +118,7 @@ export function habitRate(habit, days = 30, today = new Date()) {
   let scheduled = 0; let done = 0;
   for (let i = 0; i < days; i++) {
     const d = addDays(today, -i);
-    if (!(habit.days ?? [0, 1, 2, 3, 4, 5, 6]).includes(dow(d))) continue;
+    if (!(habit.days ?? [0, 1, 2, 3, 4, 5, 6]).includes(dow(d)) || habitSkip(habit.id, ymd(d))) continue;
     const ok = isDone(habit.id, ymd(d));
     if (i === 0 && !ok) continue;
     scheduled++;
@@ -128,6 +133,12 @@ export const habitState = (habitId, date) => (isDone(habitId, date) ? 'done' : i
 export function setHabitState(habitId, date, state, redo = false) {
   store.save('log', { habitId, date, done: state === 'done', failed: state === 'failed', ...(redo ? { redo: true } : {}) }, habitLogId(habitId, date));
 }
+export function setHabitSkip(habitId, date, motivo) {
+  store.save('log', { habitId, date, done: false, failed: false, skip: true, motivo: String(motivo || '').trim().slice(0, 200) }, habitLogId(habitId, date));
+}
+export function clearHabitSkip(habitId, date) {
+  setHabitState(habitId, date, 'none');
+}
 export function setTaskState(id, state) {
   store.patch(id, { done: state === 'done', naoFeita: state === 'failed' });
 }
@@ -141,7 +152,7 @@ export function yesterdayHabits(today = new Date()) {
     if (!(x.days ?? [0, 1, 2, 3, 4, 5, 6]).includes(wd)) return false;
     if (x.criadoEm && x.criadoEm > dayEnd) return false;
     const log = store.get(habitLogId(x.id, key));
-    return !(log?.done || log?.failed || log?.redo);
+    return !(log?.done || log?.failed || log?.redo || log?.skip);
   });
 }
 // Hábitos que o usuário escolheu refazer hoje (do dia anterior).

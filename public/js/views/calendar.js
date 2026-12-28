@@ -10,7 +10,7 @@ let cursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
 function openDay(ds, list, root) {
   const d = parseYmd(ds);
-  const plan = dayPlan(ds).items;
+  const plan = dayPlan(ds).items.filter((i) => !i.skipped);
   const dlg = h('dialog', { class: 'sheet day-dialog' });
   const close = () => dlg.close();
   const rows = [

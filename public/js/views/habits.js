@@ -1,7 +1,7 @@
 import { h, mount, bubble, empty, toast, sortable, dragHandle, info } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, catVar } from '../cats.js';
-import { ymd, addDays, weekStart, DIAS, fmtDate } from '../util.js';
+import { ymd, addDays, weekStart, SEMANA_DIAS, fmtDate } from '../util.js';
 import { habitLogId, isDone, isFailed, setHabitState, streak, weekDays } from '../stats.js';
 import { habitForm } from '../forms.js';
 
@@ -41,7 +41,7 @@ export function render(root) {
   const dayHead = h('div', { class: 'habit-week-head' },
     days.map((d, i) => h('span', {
       class: 'dayhead' + (ymd(d) === todayStr ? ' today' : ''),
-    }, h('b', {}, DIAS[i]), h('small', {}, String(d.getDate())))),
+    }, h('b', {}, SEMANA_DIAS[i]), h('small', {}, String(d.getDate())))),
     h('span', { class: 'dayhead streak-head' }, h('b', {}, 'Seq.')),
   );
 
@@ -60,7 +60,7 @@ export function render(root) {
         id: habitLogId(item.id, dateKey),
         checked,
         failed: isFailed(item.id, dateKey),
-        label: item.nome + ', ' + DIAS[i] + ' ' + date.getDate(),
+        label: item.nome + ', ' + SEMANA_DIAS[i] + ' ' + date.getDate(),
         cat: item.cat,
         disabled: future,
         onState: (next) => setHabitState(item.id, dateKey, next),

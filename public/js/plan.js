@@ -1,13 +1,13 @@
 // Plano do dia: hábitos e tarefas na mesma lista, com ordem editável por dia.
 import * as store from './store.js';
 import { toMin, ymd, parseYmd, addDays } from './util.js';
-import { habitsOn, isDone, isFailed, redoHabits, setHabitState, setTaskState } from './stats.js';
+import { habitsOn, habitsScheduled, habitSkip, isDone, isFailed, redoHabits, setHabitState, setTaskState } from './stats.js';
 
 const orderId = (day) => 'dayorder:' + day;
 
 export function dayPlan(day) {
   const items = [
-    ...habitsOn(day).map((x) => ({ kind: 'habit', x, id: x.id, nome: x.nome, cat: x.cat, hora: x.hora, fim: x.fim, base: Number(x.ordem ?? 9999), done: isDone(x.id, day), failed: isFailed(x.id, day) })),
+    ...habitsScheduled(day).map((x) => ({ kind: 'habit', skipped: habitSkip(x.id, day), x, id: x.id, nome: x.nome, cat: x.cat, hora: x.hora, fim: x.fim, base: Number(x.ordem ?? 9999), done: isDone(x.id, day), failed: isFailed(x.id, day) })),
     ...store.list('task').filter((t) => t.prazo === day).map((t) => ({ kind: 'task', x: t, id: t.id, nome: t.titulo, cat: t.cat, hora: t.hora, fim: t.fim, base: 10000 + Number(t.ordemDia ?? t.ordem ?? 9999), done: !!t.done, failed: !!t.naoFeita })),
   ];
   // Hábitos de ontem que você escolheu refazer aparecem hoje, no topo.

@@ -112,7 +112,36 @@ export function createEditor(note, ctx) {
     store.patch(note.id, data);
     status.textContent = 'Salvo agora';
   }
-  const touch = () => { dirty = true; status.textContent = 'Salvando…'; clearTimeout(timer); timer = setTimeout(save, 700); refreshSoon(); };
+  // ---------- desfazer / refazer (histórico próprio, pois o do navegador não acompanha os blocos) ----------
+  const snapJson = () => JSON.stringify(cleanBlocks());
+  const sigOf = (j) => JSON.parse(j).map((b) => b.id + b.t + (b.i || 0) + (b.c ? 1 : 0)).join('|');
+  let undoStack = []; let redoStack = []; let lastSnap = null; let lastPushAt = 0;
+  function recordUndo() {
+    if (restoring) return;
+    const now = snapJson();
+    if (lastSnap === null) { lastSnap = now; return; }
+    if (now === lastSnap) return;
+    const t = Date.now();
+    if (t - lastPushAt > 900 || sigOf(now) !== sigOf(lastSnap)) { undoStack.push(lastSnap); if (undoStack.length > 100) undoStack.shift(); }
+    lastPushAt = t; lastSnap = now; redoStack = [];
+  }
+  let restoring = false;
+  function restore(json) {
+    restoring = true;
+    const prevCur = cur;
+    blocks = JSON.parse(json).map((b) => ({ ...b }));
+    if (!blocks.length) blocks = [{ id: uid(), t: 'p', x: '' }];
+    rows.clear();
+    [...container.querySelectorAll('.nb-row')].forEach((r) => r.remove());
+    blocks.forEach((b) => menu.before(buildRow(b)));
+    renumber(); dirty = true; status.textContent = 'Salvando…'; clearTimeout(timer); timer = setTimeout(save, 1500); refreshSoon();
+    const target = byId(prevCur) || blocks[0];
+    setCaret(rows.get(target.id).text, 'end');
+    restoring = false;
+  }
+  function undo() { if (!undoStack.length) return; redoStack.push(lastSnap); lastSnap = undoStack.pop(); lastPushAt = 0; restore(lastSnap); }
+  function redo() { if (!redoStack.length) return; undoStack.push(lastSnap); lastSnap = redoStack.pop(); lastPushAt = 0; restore(lastSnap); }
+  const touch = () => { dirty = true; status.textContent = 'Salvando…'; clearTimeout(timer); timer = setTimeout(save, 1500); refreshSoon(); recordUndo(); };
   let infoTimer = null;
   const refreshSoon = () => { clearTimeout(infoTimer); infoTimer = setTimeout(refreshInfo, 400); };
 
@@ -274,6 +303,8 @@ export function createEditor(note, ctx) {
       if (e.key === 'Escape') { e.preventDefault(); closeMenu(); return; }
     }
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
+    if (mod && ((e.key.toLowerCase() === 'z' && e.shiftKey) || e.key.toLowerCase() === 'y')) { e.preventDefault(); redo(); return; }
     if (mod && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); linkDialog(); return; }
     if (mod && !e.shiftKey && e.key.toLowerCase() === 'e') { e.preventDefault(); wrap('code'); return; }
     if (mod && e.shiftKey && e.key.toLowerCase() === 'h') { e.preventDefault(); wrap('mark'); return; }
@@ -372,6 +403,9 @@ export function createEditor(note, ctx) {
     fb('</>', 'Código em linha (Ctrl+E)', () => wrap('code'), 'code'),
     fb('◐', 'Marca-texto (Ctrl+Shift+H)', () => wrap('mark'), 'mark'),
     fb('🔗', 'Link (Ctrl+K)', linkDialog, 'link'),
+    h('span', { class: 'nb-sep' }),
+    fb('↶', 'Desfazer (Ctrl+Z)', () => undo()),
+    fb('↷', 'Refazer (Ctrl+Shift+Z)', () => redo()),
     h('span', { class: 'nb-sep' }),
     fb('⇤', 'Diminuir recuo (Shift+Tab)', () => { const b = byId(cur); if (b && LISTY.includes(b.t) && b.i) { b.i -= 1; paintRow(b); renumber(); touch(); } }),
     fb('⇥', 'Aumentar recuo (Tab)', () => { const b = byId(cur); if (b && LISTY.includes(b.t) && (b.i || 0) < 3) { b.i = (b.i || 0) + 1; paintRow(b); renumber(); touch(); } }),
@@ -491,11 +525,13 @@ export function createEditor(note, ctx) {
         tail),
       outline));
   refreshInfo();
+  lastSnap = snapJson();
 
   return {
     el,
     isNew: !note.titulo && !(note.blocos?.length) && !note.texto,
     focusTitle: () => titleIn.focus(),
+    noteId: note.id,
     flush: () => { if (dirty) save(); },
     destroy: () => { save(); document.removeEventListener('selectionchange', onSel); clearTimeout(infoTimer); },
   };

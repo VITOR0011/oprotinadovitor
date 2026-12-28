@@ -1,6 +1,6 @@
 import { h, mount, chip, bar, bubble, empty } from '../ui.js';
 import * as store from '../store.js';
-import { ymd, parseYmd, addDays, fmtLong, fmtDate, fmtH, toMin, dow, DIAS, DIAS_LONGOS } from '../util.js';
+import { ymd, parseYmd, addDays, fmtLong, fmtDate, fmtH, toMin, dow, DIAS, DIAS_LONGOS, SEMANA_DIAS } from '../util.js';
 import { habitsOn, habitLogId, isDone, effectiveMinutes, settings, yesterdayHabits, redoHabit, setHabitState } from '../stats.js';
 import { taskForm, habitForm } from '../forms.js';
 import { dayPlan, setItemState } from '../plan.js';
@@ -57,7 +57,7 @@ export function render(root) {
   const pendingN = overdue.length + yHabits.length;
 
   // Mesma lista e mesma ordem da Folha do dia.
-  const { items: plan } = dayPlan(today);
+  const plan = dayPlan(today).items.filter((i) => !i.skipped);
   const done = plan.filter((i) => i.done).length;
   const pct = plan.length ? Math.round((done / plan.length) * 100) : 0;
   // Mesma ordem escolhida na Folha do dia.
@@ -97,11 +97,11 @@ export function render(root) {
     h('div', { class: 'ov-ring', role: 'img', 'aria-label': label, style: `--p:${pct}` }, h('div', { class: 'ov-ring-in' }, h('strong', {}, big), small ? h('small', {}, small) : null)),
   );
 
-  // Semana (segunda a domingo) com as horas efetivas de cada dia.
-  const monday = addDays(now, -wd);
+  // Semana (domingo a sábado) com as horas efetivas de cada dia.
+  const monday = addDays(now, -now.getDay());
   const week = Array.from({ length: 7 }, (_, n) => {
     const d = addDays(monday, n);
-    return { key: ymd(d), label: DIAS[n], min: effectiveMinutes(ymd(d)), today: n === wd, future: ymd(d) > today };
+    return { key: ymd(d), label: SEMANA_DIAS[n], min: effectiveMinutes(ymd(d)), today: n === now.getDay(), future: ymd(d) > today };
   });
   const peak = Math.max(goalMin || 60, ...week.map((d) => d.min), 1);
   const weekTotal = week.reduce((t, d) => t + d.min, 0);

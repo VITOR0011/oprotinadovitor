@@ -11,11 +11,14 @@ export const addDays = (d, n) => {
   return x;
 };
 export const dow = (d) => (d.getDay() + 6) % 7; // 0 = segunda
+// A semana começa no domingo (padrão do site).
 export const weekStart = (d) => {
-  const x = addDays(d, -dow(d));
+  const x = addDays(d, -d.getDay());
   x.setHours(0, 0, 0, 0);
   return x;
 };
+export const SEMANA_DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+export const SEMANA_LONGOS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 export const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 export const DIAS_LONGOS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];

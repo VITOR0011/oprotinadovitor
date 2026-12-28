@@ -6,6 +6,7 @@ import { parseQuick } from '../parse.js';
 import { settings, timer, timerElapsedMs, timerRemainingMs, effectiveMinutes, habitsOn, habitLogId, isDone, EFETIVA } from '../stats.js';
 import { taskForm, eventoForm, sessionForm, habitForm } from '../forms.js';
 import { pickerField } from '../pickers.js';
+import { skipDialog } from '../skip.js';
 import { dayPlan, saveDayOrder, resetDayOrder, saveDefaultOrder, setItemState } from '../plan.js';
 
 let viewDay = ymd();
@@ -356,11 +357,12 @@ export function render(root) {
   // ---------- plano do dia: hábitos e tarefas numa lista só, com ordem editável ----------
   const timeLabel = (x) => (x.hora ? (x.fim ? x.hora + '–' + x.fim : x.hora) : x.fim ? 'até ' + x.fim : '');
   const { items: plan, custom: customOrder } = dayPlan(day);
-  const doneCount = plan.filter((i) => i.done).length;
+  const counted = plan.filter((i) => !i.skipped);
+  const doneCount = counted.filter((i) => i.done).length;
   const planRows = plan.map((i) =>
     h(
       'li',
-      { class: 'row plan-row' + (i.done ? ' is-done' : '') + (i.failed ? ' is-failed' : ''), 'data-sort-item': '', 'data-sort-id': i.id },
+      { class: 'row plan-row' + (i.done ? ' is-done' : '') + (i.failed ? ' is-failed' : '') + (i.skipped ? ' is-skipped' : ''), 'data-sort-item': '', 'data-sort-id': i.id },
       dragHandle('Reordenar ' + i.nome),
       bubble({
         id: i.kind === 'habit' ? habitLogId(i.redo ? i.x.id : i.id, i.redo ? i.logDay : day) : i.id,
@@ -368,10 +370,10 @@ export function render(root) {
         failed: i.failed,
         label: i.nome,
         cat: i.cat,
-        disabled: i.kind === 'habit' && day > today,
+        disabled: i.skipped || (i.kind === 'habit' && day > today),
         onState: (next) => setItemState(i, day, next),
       }),
-      h('button', { class: 'grow linklike', onclick: () => (i.kind === 'task' ? taskForm(i.x) : habitForm(i.x)) }, i.nome, i.kind === 'habit' ? h('small', { class: 'muted plan-kind' }, ' hábito') : null),
+      h('button', { class: 'grow linklike', onclick: () => (i.kind === 'task' ? taskForm(i.x) : i.redo ? habitForm(i.x) : skipDialog(i.x, day, { onEdit: () => habitForm(i.x) })) }, i.nome, i.kind === 'habit' ? h('small', { class: 'muted plan-kind' }, i.skipped ? ' · não aplicado: ' + (i.skipped.motivo || 'sem motivo') : ' hábito') : null),
       timeLabel(i) ? h('span', { class: 'time' }, timeLabel(i)) : null,
       i.kind === 'task' ? chip(i.cat) : null,
     ),
@@ -401,7 +403,7 @@ export function render(root) {
   const sheet = h(
     'section',
     { class: 'block' },
-    h('div', { class: 'block-head' }, h('h2', {}, 'Hábitos e tarefas', info('Arraste pela alça para reordenar hábitos e tarefas deste dia. Toque no nome para editar.')), h('span', { class: 'muted' }, plan.length ? `${doneCount} de ${plan.length}` : '')),
+    h('div', { class: 'block-head' }, h('h2', {}, 'Hábitos e tarefas', info('Arraste pela alça para reordenar hábitos e tarefas deste dia. Toque no nome de um hábito para não aplicá-lo no dia ou editá-lo.')), h('span', { class: 'muted' }, plan.length ? `${doneCount} de ${counted.length}` : '')),
     quickForm,
     plan.length
       ? h('ul', { class: 'rows today-plan-list' }, planRows)

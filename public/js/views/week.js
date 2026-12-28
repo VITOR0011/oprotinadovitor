@@ -28,15 +28,16 @@ export function render(root) {
     return list;
   });
 
-  const columns = perDay.map((list, d) =>
+  const order = [6, 0, 1, 2, 3, 4, 5]; // domingo primeiro
+  const columns = order.map((d, pos) => [perDay[d], d, pos]).map(([list, d, pos]) =>
     h(
       'section',
       { class: 'daycol' + (d === today ? ' today' : '') },
       h('h3', {},
         h('span', { class: 'long' }, DIAS_LONGOS[d]),
         h('span', { class: 'short' }, DIAS[d]),
-        h('small', { class: 'day-date' }, ymd(addDays(start, d)).split('-').reverse().slice(0, 2).join('/')),
-        h('a', { class: 'day-open', href: '#/hoje?data=' + ymd(addDays(start, d)) }, 'Abrir dia'),
+        h('small', { class: 'day-date' }, ymd(addDays(start, pos)).split('-').reverse().slice(0, 2).join('/')),
+        h('a', { class: 'day-open', href: '#/hoje?data=' + ymd(addDays(start, pos)) }, 'Abrir dia'),
       ),
       list.length
         ? list.map((b) =>
