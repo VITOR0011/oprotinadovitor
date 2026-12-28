@@ -1,7 +1,7 @@
 import { h, mount, bubble, chip, bar, empty, info } from '../ui.js';
 import * as store from '../store.js';
 import { CATS, TEMAS, TIPOS_ERRO } from '../cats.js';
-import { ymd, addDays, weekStart, DIAS, fmtH, fmtDate, sum } from '../util.js';
+import { ymd, addDays, fmtH, fmtDate, sum } from '../util.js';
 import { settings, weekDays, counts } from '../stats.js';
 import { erroForm, sessionForm } from '../forms.js';
 
@@ -28,8 +28,11 @@ function ranking(title, counts, total, hue) {
 
 export function render(root) {
   const S = settings();
-  const start = addDays(weekStart(new Date()), offset * 7);
+  const todayDate = new Date();
+  const start = addDays(todayDate, -todayDate.getDay() + offset * 7);
+  start.setHours(0, 0, 0, 0);
   const days = weekDays(start);
+  const studyDays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const sessions = store.list('session');
   const scale = Math.max(8, Math.ceil(S.teto) + 1);
 
@@ -39,13 +42,13 @@ export function render(root) {
   const weekMeta = S.meta * 60 * 6; // domingo é livre de olimpíada
   const bars = h(
     'div',
-    { class: 'columns', role: 'img', vars: { '--meta': `${(S.meta / scale) * 100}%` }, 'aria-label': `Horas efetivas por dia: ${perDay.map((m, i) => `${DIAS[i]} ${fmtH(m)}`).join(', ')}` },
+    { class: 'columns', role: 'img', vars: { '--meta': `${(S.meta / scale) * 100}%` }, 'aria-label': `Horas efetivas por dia: ${perDay.map((m, i) => `${studyDays[i]} ${fmtH(m)}`).join(', ')}` },
     perDay.map((m, i) =>
       h(
         'a',
-        { class: 'col' + (ymd(days[i]) === ymd() ? ' today' : ''), href: '#/hoje?data=' + ymd(days[i]), title: 'Abrir a folha do dia', 'aria-label': `Abrir a folha de ${DIAS[i]}, ${fmtDate(ymd(days[i]))}` },
+        { class: 'col' + (ymd(days[i]) === ymd() ? ' today' : ''), href: '#/hoje?data=' + ymd(days[i]), title: 'Abrir a folha do dia', 'aria-label': `Abrir a folha de ${studyDays[i]}, ${fmtDate(ymd(days[i]))}` },
         h('div', { class: 'col-bar' }, h('div', { class: 'col-fill' + (m / 60 > S.teto ? ' over' : m / 60 >= S.meta ? ' done' : ''), vars: { '--h': `${Math.min(100, (m / 60 / scale) * 100)}%` } })),
-        h('b', {}, DIAS[i]),
+        h('b', {}, studyDays[i]),
         h('small', {}, m ? fmtH(m) : '–'),
       ),
     ),
@@ -57,7 +60,7 @@ export function render(root) {
   const perCat = CATS.map((c) => [c, days.map((d) => sum(sessions.filter((s) => s.cat === c.id && s.date === ymd(d)).map((s) => s.min)))]).filter(([, row]) => sum(row) > 0);
   const timeTable = perCat.length
     ? h('div', { class: 'time-table-wrap' }, h('table', { class: 'time-table' },
-        h('thead', {}, h('tr', {}, h('th', {}, 'Tipo'), days.map((d, i) => h('th', {}, h('a', { href: '#/hoje?data=' + ymd(d), title: 'Abrir a folha do dia' }, DIAS[i]))), h('th', {}, 'Total'))),
+        h('thead', {}, h('tr', {}, h('th', {}, 'Tipo'), days.map((d, i) => h('th', {}, h('a', { href: '#/hoje?data=' + ymd(d), title: 'Abrir a folha do dia' }, studyDays[i]))), h('th', {}, 'Total'))),
         h('tbody', {}, perCat.map(([c, row]) => h('tr', {}, h('th', { scope: 'row' }, h('a', { href: '#/central?area=' + c.id, title: 'Abrir ' + c.nome + ' na Central' }, chip(c.id))), row.map((m) => h('td', {}, m ? fmtH(m) : '–')), h('td', {}, h('strong', {}, fmtH(sum(row)))))))))
     : null;
 

@@ -51,8 +51,11 @@ const dateLabel = (value) => {
 };
 const safeUrl = (value) => {
   try {
-    const url = new URL(String(value || '').trim());
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+    const raw = String(value || '').trim();
+    const url = new URL(raw);
+    if (['http:', 'https:'].includes(url.protocol)) return url.href;
+    if (url.protocol === 'file:' && !url.host && url.pathname) return url.href;
+    return '';
   } catch {
     return '';
   }
@@ -74,7 +77,7 @@ function openEditor(area, kind, item = null) {
   const values = item || {};
   const title = h('input', { type: 'text', value: values.title || '', maxlength: 100, placeholder: kind === 'material' ? 'Ex.: Banco de provas da OBMEP' : 'Dê um título claro' });
   const description = h('textarea', { rows: kind === 'note' ? 9 : 4, maxlength: 12000, placeholder: kind === 'material' ? 'Para que este material serve? O que vale observar?' : 'Escreva aqui…', value: values.body || '' });
-  const url = h('input', { type: 'url', value: values.url || '', placeholder: 'https://…', inputmode: 'url' });
+  const url = h('input', { type: 'text', value: values.url || '', placeholder: 'https://… ou file:///C:/…', inputmode: 'url', autocomplete: 'off' });
   const resourceType = h('select', { value: values.resourceType || 'site' }, TYPE_OPTIONS.map(([v, label]) => h('option', { value: v }, label)));
   const due = pickerField('date', { value: values.due || '', label: 'Prazo' });
   const wins = h('textarea', { rows: 3, maxlength: 5000, placeholder: 'O que funcionou bem?', value: values.wins || '' });
@@ -85,7 +88,7 @@ function openEditor(area, kind, item = null) {
   const fields = [];
   fields.push(addField(kind === 'material' ? 'Nome do material' : kind === 'plan' ? 'O que você pretende fazer?' : kind === 'review' ? 'Título da revisão' : 'Título da anotação', title));
   if (kind === 'material') {
-    fields.push(addField('Endereço do link', url, 'Use links de sites, YouTube, Google Drive, imagens ou documentos compartilhados.'));
+    fields.push(addField('Endereço do link', url, 'Aceita sites (https://) e arquivos locais (file:///). Links locais só funcionam no computador onde o arquivo existe.'));
     fields.push(addField('Tipo de material', resourceType));
     fields.push(addField('Descrição e observações', description));
   } else if (kind === 'note') {
@@ -110,7 +113,7 @@ function openEditor(area, kind, item = null) {
       const href = safeUrl(url.value);
       if (!href) {
         url.focus();
-        toast('Informe um endereço válido, começando por http:// ou https://.');
+        toast('Informe um link HTTPS ou um caminho local file:/// válido.');
         return;
       }
       Object.assign(data, { url: href, resourceType: resourceType.value, body: description.value.trim() });
@@ -143,7 +146,7 @@ function openEditor(area, kind, item = null) {
   );
   dlg.append(form);
   dlg.addEventListener('close', () => dlg.remove());
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('cancel', (e) => e.preventDefault());
   document.body.append(dlg);
   dlg.showModal();
   title.focus();
