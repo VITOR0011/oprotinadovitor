@@ -86,6 +86,7 @@ console.log('Compact menu expansion marker, clean resize edge and Central alignm
 
 const auth = fs.readFileSync('public/js/auth.js', 'utf8');
 const worker = fs.readFileSync('worker/index.js', 'utf8');
+if (!worker.includes("img-src 'self' data: https:")) throw new Error('CSP must permit external HTTPS exercise images.');
 const googleAuth = fs.readFileSync('worker/google-auth.js', 'utf8');
 for (const [source, tokens] of [
   [app, ['prepareGoogleLogin', 'google.accounts.id.initialize', 'google.accounts.id.renderButton']],
@@ -119,3 +120,42 @@ for (const token of [
   if (!css.includes(token)) throw new Error('Responsive design refinement missing: ' + token);
 }
 console.log('Central-to-task/study links and responsive component refinements are present.');
+
+const treino = fs.readFileSync('public/js/views/treino.js', 'utf8');
+for (const token of [
+  'function externalImageUrls(ex)',
+  'MAX_EXERCISE_IMAGES = 12',
+  'setInterval(() =>',
+  '}, 5000)',
+  'tr-image-rotator',
+  'fotos: cleanFotos',
+  'Imagens externas',
+  "url.startsWith('https://')",
+]) {
+  if (!treino.includes(token)) throw new Error('External exercise image contract missing: ' + token);
+}
+for (const obsolete of [
+  'function shrink(file)',
+  "type: 'file'",
+  'Link do vídeo',
+  'Ver vídeo ↗',
+  'Escolher foto',
+]) {
+  if (treino.includes(obsolete)) throw new Error('Exercise editor still exposes local upload/video UI: ' + obsolete);
+}
+for (const token of ['.tr-image-rotator', 'opacity 520ms ease-in-out', '.tr-thumb-rotator', '.tr-player-rotator']) {
+  if (!css.includes(token)) throw new Error('Exercise image carousel styling missing: ' + token);
+}
+for (const token of [
+  'sortable(photoFields,',
+  "dragHandle('Arrastar para reordenar imagem '",
+  "'data-sort-item': ''",
+  "'data-sort-id': entry.id",
+  'photoItems = ids.map',
+]) {
+  if (!treino.includes(token)) throw new Error('Exercise image drag-reorder contract missing: ' + token);
+}
+for (const token of ['grid-template-columns: auto minmax(0, 1fr) auto', '.tr-photo-url-row.is-dragging']) {
+  if (!css.includes(token)) throw new Error('Exercise image reorder styling missing: ' + token);
+}
+console.log('External exercise images, 5-second fade carousel, video removal and drag reordering are present.');
