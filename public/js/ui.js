@@ -449,9 +449,7 @@ export function form({ title, fields, values = {}, submit = 'Salvar', onSubmit, 
   );
   dlg.append(f);
   dlg.addEventListener('close', () => dlg.remove());
-  dlg.addEventListener('click', (e) => {
-    if (e.target === dlg) dlg.close();
-  });
+  dlg.addEventListener('cancel', (e) => e.preventDefault());
   document.body.append(dlg);
   dlg.showModal();
   dlg.querySelector('input:not([type=checkbox]), select, textarea')?.focus();
