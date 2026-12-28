@@ -7597,13 +7597,57 @@ dialog.treino-player::backdrop { background: var(--paper); }
   .nt-body { min-height: 60vh; }
 }
 
-/* Instalação do aplicativo */
-.install-app-button {
-  position: fixed; z-index: 1200; right: max(18px, env(safe-area-inset-right));
-  bottom: max(18px, env(safe-area-inset-bottom)); min-height: 46px; padding: 10px 16px;
-  border: 1px solid rgba(255,255,255,.18); border-radius: 999px;
-  background: #173c2d; color: #f4f6ef; font: 650 14px/1.2 inherit;
-  box-shadow: 0 8px 28px rgba(0,0,0,.22); cursor: pointer;
+/* Aviso de instalação do aplicativo */
+.install-app-prompt {
+  position: fixed;
+  z-index: 1200;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100vw - 28px);
+  padding: 5px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 999px;
+  background: #173c2d;
+  box-shadow: 0 8px 28px rgba(0,0,0,.22);
 }
-.install-app-button[hidden] { display: none; }
-@media (max-width: 600px) { .install-app-button { right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); } }
+.install-app-button {
+  min-height: 42px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #f4f6ef;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.install-app-button:hover { background: rgba(255,255,255,.1); }
+.install-app-button:disabled { opacity: .65; cursor: wait; }
+.install-app-dismiss {
+  display: grid;
+  flex: 0 0 34px;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0 0 3px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255,255,255,.12);
+  color: #f4f6ef;
+  font: inherit;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+}
+.install-app-dismiss:hover { background: rgba(255,255,255,.22); }
+@media (max-width: 600px) {
+  .install-app-prompt {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .install-app-button { min-height: 40px; padding-inline: 12px; }
+}
