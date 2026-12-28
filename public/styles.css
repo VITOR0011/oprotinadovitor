@@ -1077,6 +1077,83 @@ form.block {
   padding: 40px;
   color: var(--ink-2);
 }
+.boot-screen {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  min-height: 100svh;
+  min-height: 100dvh;
+  place-items: center;
+  overflow: hidden;
+  padding: max(28px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
+  color: #f4f6ef;
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(105, 157, 119, 0.22), transparent 42%),
+    linear-gradient(155deg, #183b30 0%, #102a22 52%, #0b1c17 100%);
+}
+.boot-content {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  width: min(100%, 320px);
+  text-align: center;
+  animation: boot-arrive 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.boot-mark {
+  display: block;
+  width: 76px;
+  height: 76px;
+  border: 1px solid rgba(244, 246, 239, 0.12);
+  border-radius: 24px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+}
+.boot-copy {
+  display: grid;
+  gap: 7px;
+}
+.boot-copy strong {
+  color: #f4f6ef;
+  font-size: 1.72rem;
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+.boot-copy span {
+  color: rgba(226, 237, 225, 0.72);
+  font-size: 0.9rem;
+  letter-spacing: 0.01em;
+}
+.boot-progress {
+  position: relative;
+  width: 44px;
+  height: 3px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(240, 246, 236, 0.18);
+}
+.boot-progress span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  border-radius: inherit;
+  background: #e8b85d;
+  animation: boot-progress 1.35s ease-in-out infinite;
+}
+@keyframes boot-progress {
+  0% { transform: translateX(-110%); }
+  55% { transform: translateX(145%); }
+  100% { transform: translateX(245%); }
+}
+@keyframes boot-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-content { animation: none; }
+  .boot-progress span { animation: none; transform: translateX(70%); }
+}
 .toast {
   position: fixed;
   left: 50%;
