@@ -86,6 +86,7 @@ console.log('Compact menu expansion marker, clean resize edge and Central alignm
 
 const auth = fs.readFileSync('public/js/auth.js', 'utf8');
 const worker = fs.readFileSync('worker/index.js', 'utf8');
+if (!worker.includes("img-src 'self' data: https:")) throw new Error('CSP must permit external HTTPS exercise images.');
 const googleAuth = fs.readFileSync('worker/google-auth.js', 'utf8');
 for (const [source, tokens] of [
   [app, ['prepareGoogleLogin', 'google.accounts.id.initialize', 'google.accounts.id.renderButton']],
@@ -129,6 +130,7 @@ for (const token of [
   'tr-image-rotator',
   'fotos: cleanFotos',
   'Imagens externas',
+  "url.startsWith('https://')",
 ]) {
   if (!treino.includes(token)) throw new Error('External exercise image contract missing: ' + token);
 }
