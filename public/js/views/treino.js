@@ -127,7 +127,9 @@ function exerciseForm(item, after) {
   const obs = h('textarea', { rows: 3, maxlength: 600, placeholder: 'Dicas de execução (opcional)' }, item?.obs || '');
   let fotos = Array.isArray(item?.fotos)
     ? item.fotos.map(externalImageUrl).filter(Boolean).slice(0, MAX_EXERCISE_IMAGES)
-    : [safeUrl(item?.foto)].filter(Boolean);
+    : [externalImageUrl(item?.foto)].filter(Boolean);
+  let imageSequence = 0;
+  let photoItems = fotos.map((url) => ({ id: 'photo-' + imageSequence++, url }));
   const urlInputs = [];
   const photoFields = h('div', { class: 'tr-photo-url-list' });
   const prev = h('div', { class: 'tr-photo-prev' });
@@ -141,32 +143,49 @@ function exerciseForm(item, after) {
   };
   const paintPhotoFields = () => {
     urlInputs.length = 0;
-    photoFields.replaceChildren(...fotos.map((value, index) => {
+    photoFields.replaceChildren(...photoItems.map((entry, index) => {
       const input = h('input', {
         type: 'url',
-        value,
+        value: entry.url,
         placeholder: 'https://exemplo.com/imagem.jpg',
         inputmode: 'url',
         'aria-label': 'Link da imagem ' + (index + 1),
       });
       urlInputs.push(input);
-      input.addEventListener('input', () => { fotos[index] = input.value; });
+      input.addEventListener('input', () => {
+        entry.url = input.value;
+        fotos[index] = input.value;
+      });
       input.addEventListener('change', paintPreview);
       input.addEventListener('blur', paintPreview);
-      return h('div', { class: 'tr-photo-url-row' },
+      return h('div', {
+        class: 'tr-photo-url-row',
+        'data-sort-item': '',
+        'data-sort-id': entry.id,
+      },
+        dragHandle('Arrastar para reordenar imagem ' + (index + 1)),
         input,
         btn('Remover', () => {
+          photoItems.splice(index, 1);
           fotos.splice(index, 1);
           paintPhotoFields();
           paintPreview();
         }, 'btn small ghost danger-text'),
       );
     }));
-    addPhotoButton.disabled = fotos.length >= MAX_EXERCISE_IMAGES;
-    addPhotoButton.textContent = fotos.length >= MAX_EXERCISE_IMAGES ? 'Limite de 12 links' : '＋ Adicionar link';
+    addPhotoButton.disabled = photoItems.length >= MAX_EXERCISE_IMAGES;
+    addPhotoButton.textContent = photoItems.length >= MAX_EXERCISE_IMAGES ? 'Limite de 12 links' : '＋ Adicionar link';
   };
+  sortable(photoFields, (ids) => {
+    photoItems = ids.map((id) => photoItems.find((entry) => entry.id === id)).filter(Boolean);
+    fotos = photoItems.map((entry) => entry.url);
+    paintPhotoFields();
+    paintPreview();
+  });
   const addPhotoButton = btn('＋ Adicionar link', () => {
     if (fotos.length >= MAX_EXERCISE_IMAGES) return;
+    const entry = { id: 'photo-' + imageSequence++, url: '' };
+    photoItems.push(entry);
     fotos.push('');
     paintPhotoFields();
     urlInputs[urlInputs.length - 1]?.focus();
@@ -187,6 +206,7 @@ function exerciseForm(item, after) {
         toast('Confira os links: use links completos de imagens começando com https://.');
         return;
       }
+      fotos = photoItems.map((entry) => entry.url);
       const cleanFotos = [...new Set(fotos.map(externalImageUrl).filter(Boolean))];
       const id = store.save('exercicio', {
         nome: nome.value.trim(),
