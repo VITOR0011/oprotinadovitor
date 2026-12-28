@@ -185,3 +185,19 @@ for (const token of ['.boot-screen', '.boot-mark', '.boot-progress', 'prefers-re
 }
 if (!icon.includes('linearGradient') || !icon.includes('path')) throw new Error('New vector app icon is missing its gradient or mark.');
 console.log('PWA launch screen, vector icon, responsive styling and reduced-motion behavior are present.');
+
+for (const token of [
+  "const INSTALL_DISMISSED_KEY = 'rotinas-install-dismissed'",
+  "function installPromptWasDismissed()",
+  "function removeInstallPrompt({ dismissed = false } = {})",
+  "setAttribute('aria-label', 'Dispensar aviso de instalação')",
+  "removeInstallPrompt({ dismissed: choice?.outcome === 'dismissed' })",
+  "window.addEventListener('appinstalled'",
+]) {
+  if (!appSource.includes(token)) throw new Error('PWA install dismissal behavior missing: ' + token);
+}
+for (const token of ['.install-app-prompt', '.install-app-button', '.install-app-dismiss']) {
+  if (!css.includes(token)) throw new Error('PWA install dismissal styling missing: ' + token);
+}
+console.log('PWA install prompt can be dismissed and remembered on this device.');
+
