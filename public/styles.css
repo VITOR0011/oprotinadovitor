@@ -7323,6 +7323,58 @@ select.select-custom:disabled { cursor: default; opacity: 0.6; }
 .central-study-strip small { display: block; margin-top: 2px; }
 .central-study-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
+/* Imagens externas dos exercícios com troca automática e transição em fade. */
+.tr-image-rotator {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: var(--paper);
+}
+.tr-image-rotator .tr-image-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 520ms ease-in-out;
+}
+.tr-image-rotator .tr-image-layer.is-active { opacity: 1; }
+.tr-thumb-rotator {
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+}
+.tr-card-rotator {
+  aspect-ratio: 4 / 3;
+  max-height: 220px;
+  border-radius: 12px;
+}
+.tr-player-rotator {
+  height: min(38vh, 420px);
+  min-height: 180px;
+  border-radius: 16px;
+}
+.tr-player-rotator .tr-image-layer { object-fit: contain; }
+.tr-photo-url-list {
+  display: grid;
+  gap: 8px;
+}
+.tr-photo-url-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.tr-photo-prev { min-width: 0; }
+@media (max-width: 520px) {
+  .tr-photo-url-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .tr-photo-url-row .btn { min-width: 74px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tr-image-rotator .tr-image-layer { transition: none; }
+}
+
 /* ---------- Treino ---------- */
 .tr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .tr-card { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
