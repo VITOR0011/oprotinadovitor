@@ -185,3 +185,26 @@ for (const token of ['.boot-screen', '.boot-mark', '.boot-progress', 'prefers-re
 }
 if (!icon.includes('linearGradient') || !icon.includes('path')) throw new Error('New vector app icon is missing its gradient or mark.');
 console.log('PWA launch screen, vector icon, responsive styling and reduced-motion behavior are present.');
+
+
+const study = fs.readFileSync('public/js/views/study.js', 'utf8');
+const centralSource = fs.readFileSync('public/js/views/central.js', 'utf8');
+const uiSource = fs.readFileSync('public/js/ui.js', 'utf8');
+const formsSource = fs.readFileSync('public/js/forms.js', 'utf8');
+const todaySource = fs.readFileSync('public/js/views/today.js', 'utf8');
+for (const token of [
+  'todayDate.getDay()', "['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']",
+  'const days = weekDays(start)',
+]) if (!study.includes(token)) throw new Error('Study week must run Sunday through Saturday: ' + token);
+if (study.includes('weekStart(new Date())') || study.includes('DIAS[i]')) throw new Error('Study week still uses Monday-first calendar labels.');
+if (!centralSource.includes("url.protocol === 'file:' && !url.host && url.pathname")) throw new Error('Central must accept local file:/// links.');
+if (!centralSource.includes('file:///') || !centralSource.includes('Links locais só funcionam no computador')) throw new Error('Central local-file guidance is missing.');
+for (const source of [centralSource, uiSource]) {
+  if (!source.includes("addEventListener('cancel', (e) => e.preventDefault())")) throw new Error('Dialogs must remain open on Escape until an explicit action.');
+  if (source.includes('if (e.target === dlg) dlg.close()')) throw new Error('Dialog still closes when its backdrop is clicked.');
+}
+for (const source of [formsSource, todaySource]) {
+  if (!source.includes('durationMinutes:')) throw new Error('Session duration must be persisted explicitly.');
+}
+if (!todaySource.includes('s.durationMinutes ?? s.min')) throw new Error('Session list must display the persisted duration with legacy fallback.');
+console.log('Study Sunday-first week, local file links, explicit dialog dismissal and session duration persistence are present.');
