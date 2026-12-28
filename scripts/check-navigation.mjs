@@ -166,6 +166,12 @@ const manifest = JSON.parse(fs.readFileSync('public/manifest.webmanifest', 'utf8
 const splashHtml = fs.readFileSync('public/index.html', 'utf8');
 const appSource = fs.readFileSync('public/js/app.js', 'utf8');
 const icon = fs.readFileSync('public/icon.svg', 'utf8');
+for (const [path, width, height] of [['public/icon-192.png', 192, 192], ['public/icon-512.png', 512, 512]]) {
+  const png = fs.readFileSync(path);
+  if (png.readUInt32BE(16) !== width || png.readUInt32BE(20) !== height) {
+    throw new Error('PWA icon has incorrect dimensions: ' + path);
+  }
+}
 for (const token of ['#142b24', '/icon.svg']) {
   if (!manifest.background_color.includes(token) && !manifest.theme_color.includes(token) && !JSON.stringify(manifest.icons).includes(token)) {
     throw new Error('PWA launch identity missing: ' + token);
