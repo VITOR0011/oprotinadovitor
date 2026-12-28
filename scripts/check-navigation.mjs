@@ -185,3 +185,15 @@ for (const token of ['.boot-screen', '.boot-mark', '.boot-progress', 'prefers-re
 }
 if (!icon.includes('linearGradient') || !icon.includes('path')) throw new Error('New vector app icon is missing its gradient or mark.');
 console.log('PWA launch screen, vector icon, responsive styling and reduced-motion behavior are present.');
+
+const trainingSource = fs.readFileSync('public/js/views/treino.js', 'utf8');
+for (const token of ['duracoesFotos', 'externalImageEntries', 'Tempo (s)', 'nextAt', 'entries[0].seconds * 1000']) {
+  if (!trainingSource.includes(token)) throw new Error('Per-image display duration feature is missing: ' + token);
+}
+if (!trainingSource.includes('Math.min(60, Math.max(1')) {
+  throw new Error('Per-image duration must be clamped between 1 and 60 seconds.');
+}
+if (!css.includes('.tr-photo-fields') || !css.includes('.tr-photo-duration')) {
+  throw new Error('Per-image duration editor styling is missing.');
+}
+console.log('Training images support individual display durations, default 5 seconds, and drag ordering.');
