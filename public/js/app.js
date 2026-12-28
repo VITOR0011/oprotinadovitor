@@ -563,32 +563,71 @@ boot().then(() => (started = true));
 
 
 // Instalação PWA: oferece o fluxo nativo do navegador quando disponível.
+const INSTALL_DISMISSED_KEY = 'rotinas-install-dismissed';
 let deferredInstallPrompt = null;
+
+function installPromptWasDismissed() {
+  try {
+    return localStorage.getItem(INSTALL_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function removeInstallPrompt({ dismissed = false } = {}) {
+  if (dismissed) {
+    try { localStorage.setItem(INSTALL_DISMISSED_KEY, '1'); } catch { /* armazenamento pode estar bloqueado */ }
+  }
+  document.getElementById('install-app-prompt')?.remove();
+  deferredInstallPrompt = null;
+}
+
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;
-  let button = document.getElementById('install-app-button');
-  if (!button) {
-    button = document.createElement('button');
-    button.id = 'install-app-button';
-    button.className = 'install-app-button';
-    button.type = 'button';
-    button.textContent = 'Instalar aplicativo';
-    document.body.append(button);
-    button.addEventListener('click', async () => {
-      if (!deferredInstallPrompt) return;
-      button.disabled = true;
-      try {
-        deferredInstallPrompt.prompt();
-        await deferredInstallPrompt.userChoice;
-      } finally {
-        deferredInstallPrompt = null;
-        button.remove();
-      }
-    });
-  }
+
+  const alreadyInstalled = window.matchMedia?.('(display-mode: standalone)').matches
+    || navigator.standalone === true;
+  if (alreadyInstalled || installPromptWasDismissed()) return;
+
+  if (document.getElementById('install-app-prompt')) return;
+  const prompt = document.createElement('div');
+  prompt.id = 'install-app-prompt';
+  prompt.className = 'install-app-prompt';
+  prompt.setAttribute('role', 'group');
+  prompt.setAttribute('aria-label', 'Instalar o aplicativo Rotinas');
+
+  const installButton = document.createElement('button');
+  installButton.id = 'install-app-button';
+  installButton.className = 'install-app-button';
+  installButton.type = 'button';
+  installButton.textContent = 'Instalar aplicativo';
+
+  const dismissButton = document.createElement('button');
+  dismissButton.className = 'install-app-dismiss';
+  dismissButton.type = 'button';
+  dismissButton.textContent = '×';
+  dismissButton.setAttribute('aria-label', 'Dispensar aviso de instalação');
+  dismissButton.title = 'Agora não';
+
+  dismissButton.addEventListener('click', () => removeInstallPrompt({ dismissed: true }));
+  installButton.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    installButton.disabled = true;
+    try {
+      const currentPrompt = deferredInstallPrompt;
+      currentPrompt.prompt();
+      const choice = await currentPrompt.userChoice;
+      removeInstallPrompt({ dismissed: choice?.outcome === 'dismissed' });
+    } catch {
+      installButton.disabled = false;
+    }
+  });
+
+  prompt.append(installButton, dismissButton);
+  document.body.append(prompt);
 });
+
 window.addEventListener('appinstalled', () => {
-  deferredInstallPrompt = null;
-  document.getElementById('install-app-button')?.remove();
+  removeInstallPrompt({ dismissed: true });
 });
