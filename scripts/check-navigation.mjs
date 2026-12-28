@@ -126,11 +126,14 @@ console.log('Central-to-task/study links and responsive component refinements ar
 const treino = fs.readFileSync('public/js/views/treino.js', 'utf8');
 for (const token of [
   'function externalImageUrls(ex)',
+  'function externalImageEntries(ex)',
   'MAX_EXERCISE_IMAGES = 12',
   'setInterval(() =>',
-  '}, 5000)',
+  '}, 250)',
   'tr-image-rotator',
-  'fotos: cleanFotos',
+  'fotos: cleanPhotos.map((entry) => entry.url)',
+  'duracoesFotos: cleanPhotos.map((entry) => entry.seconds)',
+  'nextAt: Date.now() + entries[0].seconds * 1000',
   'Imagens externas',
   "url.startsWith('https://')",
 ]) {
