@@ -86,14 +86,14 @@ export function exerciseImage(ex, cls = 'tr-img') {
   if (!urls.length) return imagePlaceholder(cls);
   const alt = ex?.nome ? 'Imagem de ' + ex.nome : 'Imagem do exercício';
   const makeLayer = (url, active) => {
-    const img = h('img', {
+    const attrs = {
       class: cls + ' tr-image-layer' + (active ? ' is-active' : ''),
-      src: url || undefined,
       alt,
       decoding: 'async',
       referrerpolicy: 'no-referrer',
-    });
-    return img;
+    };
+    if (url) attrs.src = url;
+    return h('img', attrs);
   };
   if (urls.length === 1) {
     const img = makeLayer(urls[0], true);
