@@ -1,13 +1,19 @@
 {
   "name": "Rotinas",
   "short_name": "Rotinas",
+  "id": "/",
   "description": "Organize sua rotina, hábitos, estudos e objetivos.",
-  "start_url": "/#/inicio",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#142b24",
-  "theme_color": "#142b24",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#102a22",
+  "theme_color": "#102a22",
   "lang": "pt-BR",
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "/icon-192.png",
@@ -19,7 +25,7 @@
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     },
     {
       "src": "/icon.svg",

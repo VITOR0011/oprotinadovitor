@@ -172,7 +172,7 @@ for (const [path, width, height] of [['public/icon-192.png', 192, 192], ['public
     throw new Error('PWA icon has incorrect dimensions: ' + path);
   }
 }
-for (const token of ['#142b24', '/icon.svg']) {
+for (const token of ['#102a22', '/icon.svg']) {
   if (!manifest.background_color.includes(token) && !manifest.theme_color.includes(token) && !JSON.stringify(manifest.icons).includes(token)) {
     throw new Error('PWA launch identity missing: ' + token);
   }

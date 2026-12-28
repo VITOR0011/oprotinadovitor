@@ -1079,6 +1079,11 @@ form.block {
 }
 .boot-screen {
   position: fixed;
+  width: 100vw;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
   z-index: 1000;
   inset: 0;
   display: grid;
@@ -7591,3 +7596,14 @@ dialog.treino-player::backdrop { background: var(--paper); }
   .nt-editor { padding: 12px; }
   .nt-body { min-height: 60vh; }
 }
+
+/* Instalação do aplicativo */
+.install-app-button {
+  position: fixed; z-index: 1200; right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom)); min-height: 46px; padding: 10px 16px;
+  border: 1px solid rgba(255,255,255,.18); border-radius: 999px;
+  background: #173c2d; color: #f4f6ef; font: 650 14px/1.2 inherit;
+  box-shadow: 0 8px 28px rgba(0,0,0,.22); cursor: pointer;
+}
+.install-app-button[hidden] { display: none; }
+@media (max-width: 600px) { .install-app-button { right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); } }
