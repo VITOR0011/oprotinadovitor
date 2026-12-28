@@ -486,7 +486,7 @@ store.onStatus(() => {
 
 const editing = () => {
   const a = document.activeElement;
-  return !!(a && main?.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  return !!(a && main?.contains(a) && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable));
 };
 
 function currentRoute() {
