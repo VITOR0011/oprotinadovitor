@@ -119,3 +119,29 @@ for (const token of [
   if (!css.includes(token)) throw new Error('Responsive design refinement missing: ' + token);
 }
 console.log('Central-to-task/study links and responsive component refinements are present.');
+
+const treino = fs.readFileSync('public/js/views/treino.js', 'utf8');
+for (const token of [
+  'function externalImageUrls(ex)',
+  'MAX_EXERCISE_IMAGES = 12',
+  'setInterval(() =>',
+  '}, 5000)',
+  'tr-image-rotator',
+  'fotos: cleanFotos',
+  'Imagens externas',
+]) {
+  if (!treino.includes(token)) throw new Error('External exercise image contract missing: ' + token);
+}
+for (const obsolete of [
+  'function shrink(file)',
+  'type: \\'file\\'',
+  'Link do vídeo',
+  'Ver vídeo ↗',
+  'Escolher foto',
+]) {
+  if (treino.includes(obsolete)) throw new Error('Exercise editor still exposes local upload/video UI: ' + obsolete);
+}
+for (const token of ['.tr-image-rotator', 'opacity 520ms ease-in-out', '.tr-thumb-rotator', '.tr-player-rotator']) {
+  if (!css.includes(token)) throw new Error('Exercise image carousel styling missing: ' + token);
+}
+console.log('External exercise images, 5-second fade carousel and video removal are present.');
