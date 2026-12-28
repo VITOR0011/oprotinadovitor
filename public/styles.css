@@ -7749,3 +7749,10 @@ dialog.treino-player::backdrop { background: var(--paper); }
   .nb-row[data-t="callout"] { padding-left: 46px; }
   .nb-row[data-t="callout"] .nb-gutter { left: 0; }
 }
+
+/* Alça de arrastar: fica sempre fora do texto, à esquerda do bloco */
+@media (min-width: 821px) {
+  .nb-gutter { left: auto; right: 100%; margin-right: 4px; width: 54px; justify-content: flex-end; }
+  .nb-row[data-t="callout"] .nb-gutter { left: auto; right: 100%; }
+  .nb-gutter .drag-handle { width: 26px; min-width: 0; height: 28px; padding: 0; flex: none; }
+}
