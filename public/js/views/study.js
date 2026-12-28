@@ -46,7 +46,7 @@ export function render(root) {
     perDay.map((m, i) =>
       h(
         'a',
-        { class: 'col' + (ymd(days[i]) === ymd() ? ' today' : ''), href: '#/hoje?data=' + ymd(days[i]), title: 'Abrir a folha do dia', 'aria-label': `Abrir a folha de ${DIAS[i]}, ${fmtDate(ymd(days[i]))}` },
+        { class: 'col' + (ymd(days[i]) === ymd() ? ' today' : ''), href: '#/hoje?data=' + ymd(days[i]), title: 'Abrir a folha do dia', 'aria-label': `Abrir a folha de ${studyDays[i]}, ${fmtDate(ymd(days[i]))}` },
         h('div', { class: 'col-bar' }, h('div', { class: 'col-fill' + (m / 60 > S.teto ? ' over' : m / 60 >= S.meta ? ' done' : ''), vars: { '--h': `${Math.min(100, (m / 60 / scale) * 100)}%` } })),
         h('b', {}, studyDays[i]),
         h('small', {}, m ? fmtH(m) : '–'),
@@ -60,7 +60,7 @@ export function render(root) {
   const perCat = CATS.map((c) => [c, days.map((d) => sum(sessions.filter((s) => s.cat === c.id && s.date === ymd(d)).map((s) => s.min)))]).filter(([, row]) => sum(row) > 0);
   const timeTable = perCat.length
     ? h('div', { class: 'time-table-wrap' }, h('table', { class: 'time-table' },
-        h('thead', {}, h('tr', {}, h('th', {}, 'Tipo'), days.map((d, i) => h('th', {}, h('a', { href: '#/hoje?data=' + ymd(d), title: 'Abrir a folha do dia' }, DIAS[i]))), h('th', {}, 'Total'))),
+        h('thead', {}, h('tr', {}, h('th', {}, 'Tipo'), days.map((d, i) => h('th', {}, h('a', { href: '#/hoje?data=' + ymd(d), title: 'Abrir a folha do dia' }, studyDays[i]))), h('th', {}, 'Total'))),
         h('tbody', {}, perCat.map(([c, row]) => h('tr', {}, h('th', { scope: 'row' }, h('a', { href: '#/central?area=' + c.id, title: 'Abrir ' + c.nome + ' na Central' }, chip(c.id))), row.map((m) => h('td', {}, m ? fmtH(m) : '–')), h('td', {}, h('strong', {}, fmtH(sum(row)))))))))
     : null;
 
