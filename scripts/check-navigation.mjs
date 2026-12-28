@@ -134,7 +134,7 @@ for (const token of [
 }
 for (const obsolete of [
   'function shrink(file)',
-  'type: \\'file\\'',
+  "type: 'file'",
   'Link do vídeo',
   'Ver vídeo ↗',
   'Escolher foto',
