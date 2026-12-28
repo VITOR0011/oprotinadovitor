@@ -560,3 +560,35 @@ setInterval(() => document.visibilityState === 'visible' && store.sync.status !=
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 boot().then(() => (started = true));
+
+
+// Instalação PWA: oferece o fluxo nativo do navegador quando disponível.
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  let button = document.getElementById('install-app-button');
+  if (!button) {
+    button = document.createElement('button');
+    button.id = 'install-app-button';
+    button.className = 'install-app-button';
+    button.type = 'button';
+    button.textContent = 'Instalar aplicativo';
+    document.body.append(button);
+    button.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      button.disabled = true;
+      try {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+      } finally {
+        deferredInstallPrompt = null;
+        button.remove();
+      }
+    });
+  }
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  document.getElementById('install-app-button')?.remove();
+});
