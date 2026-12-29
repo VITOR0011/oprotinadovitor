@@ -384,7 +384,7 @@ async function sendDueReminders(env) {
     if (row.type !== 'log') continue;
     let data;
     try { data = JSON.parse(row.data); } catch { continue; }
-    if (data.done && data.habitId && data.date) {
+    if ((data.done || data.skip || data.failed) && data.habitId && data.date) {
       if (!completedByDate.has(data.date)) completedByDate.set(data.date, new Set());
       completedByDate.get(data.date).add(data.habitId);
     }

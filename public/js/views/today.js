@@ -138,6 +138,38 @@ export function render(root) {
     if (!windowBox.hidden) showWindow();
   });
 
+  // Guarda o que foi preenchido (tipo, assunto, duração, horários) para não perder ao sair da aba ou do site.
+  const SETUP_KEY = 'rotinas:timer-setup';
+  const saveSetup = () => {
+    try {
+      localStorage.setItem(SETUP_KEY, JSON.stringify({
+        t: Date.now(), mode: modeSel.value, cat: catSel.value, label: labelIn.value, start: startSel.value,
+        startAt: startIn.value, endAt: endIn.value, dur: durationIn.value, last,
+      }));
+    } catch { /* sem espaço: segue sem guardar */ }
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETUP_KEY) || 'null');
+    if (saved && typeof saved === 'object' && !timer().active) {
+      const setSel = (sel, v) => { if (v && [...sel.options].some((o) => o.value === v)) { sel.value = v; sel.dispatchEvent(new Event('change')); } };
+      const fresh = Date.now() - (saved.t || 0) < 3600000;
+      setSel(catSel, saved.cat); setSel(modeSel, saved.mode);
+      setSel(startSel, fresh ? saved.start : 'now');
+      labelIn.value = String(saved.label || '').slice(0, 80);
+      if (Number(saved.dur) > 0) durationIn.value = Math.min(MAX_MIN, Number(saved.dur));
+      if (fresh && startSel.value === 'at' && saved.startAt) startIn.value = saved.startAt;
+      if (fresh && saved.endAt) endIn.value = saved.endAt;
+      last = saved.last === 'end' && fresh ? 'end' : 'dur';
+      windowBox.hidden = modeSel.value !== 'countdown';
+      startIn.disabled = startSel.value === 'now';
+      if (!windowBox.hidden) showWindow();
+    }
+  } catch { /* guardado inválido: ignora */ }
+  [catSel, modeSel, startSel, labelIn, durationIn, startIn, endIn].forEach((el) => {
+    el.addEventListener('input', saveSetup); el.addEventListener('change', saveSetup);
+  });
+  windowBox.addEventListener('click', () => setTimeout(saveSetup, 0));
+
   const saveSession = (activeTimer, elapsedMs, endedAt = Date.now()) => {
     const minutes = Math.max(0, elapsedMs / 60000);
     store.save('settings', { active: false, running: false }, 'settings:timer');
