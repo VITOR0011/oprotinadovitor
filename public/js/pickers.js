@@ -2,7 +2,7 @@
 // pickerField() devolve um botão com .value no mesmo formato dos inputs nativos
 // ("HH:MM" e "AAAA-MM-DD"), e dispara "input" e "change" ao mudar.
 import { h } from './ui.js';
-import { ymd, parseYmd, pad, addDays, dow, DIAS } from './util.js';
+import { ymd, parseYmd, pad, addDays, dow, DIAS, SEMANA_DIAS } from './util.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -57,9 +57,9 @@ function pickDate(current, onPick, canClear) {
   const grid = h('div', { class: 'picker-cal' });
   const paint = () => {
     title.textContent = `${MESES[cur.getMonth()]} de ${cur.getFullYear()}`;
-    const start = addDays(cur, -dow(cur));
+    const start = addDays(cur, -cur.getDay());
     grid.replaceChildren(
-      ...DIAS.map((d) => h('span', { class: 'picker-dow' }, d[0])),
+      ...SEMANA_DIAS.map((d) => h('span', { class: 'picker-dow' }, d[0])),
       ...Array.from({ length: 42 }, (_, i) => {
         const d = addDays(start, i);
         const s = ymd(d);
@@ -136,8 +136,8 @@ function openReminder(current, onOk) {
     modoBox.replaceChildren(...MODOS.map(([v, t]) => h('label', { class: 'rem-radio' },
       h('input', { type: 'radio', name: 'rem-modo', checked: r.modo === v, onchange: () => { r.modo = v; paint(); } }), h('span', {}, t))));
     if (r.modo === 'dias') {
-      extra.replaceChildren(h('div', { class: 'days' }, DIAS.map((d, i) => h('label', { class: 'day-pick' },
-        h('input', { type: 'checkbox', checked: r.dias.includes(i), onchange: (e) => { r.dias = e.target.checked ? [...new Set([...r.dias, i])] : r.dias.filter((x) => x !== i); } }), h('span', {}, d)))));
+      extra.replaceChildren(h('div', { class: 'days' }, [6, 0, 1, 2, 3, 4, 5].map((i) => { const d = DIAS[i]; return h('label', { class: 'day-pick' },
+        h('input', { type: 'checkbox', checked: r.dias.includes(i), onchange: (e) => { r.dias = e.target.checked ? [...new Set([...r.dias, i])] : r.dias.filter((x) => x !== i); } }), h('span', {}, d)); })));
     } else if (r.modo === 'antes') {
       extra.replaceChildren(h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Quantos dias antes'),
         h('input', { type: 'number', min: 1, max: 30, value: r.antes, onchange: (e) => { r.antes = Math.max(1, Math.min(30, Number(e.target.value) || 1)); e.target.value = r.antes; } })));

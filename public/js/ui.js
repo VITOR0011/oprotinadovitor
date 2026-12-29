@@ -365,7 +365,7 @@ export function form({ title, fields, values = {}, submit = 'Salvar', onSubmit, 
       input = h('textarea', { rows: f.rows || 3, value: v ?? '', placeholder: f.placeholder });
     } else if (f.type === 'days') {
       const on = new Set(v ?? [0, 1, 2, 3, 4, 5, 6]);
-      const boxes = DIAS.map((d, i) => h('label', { class: 'day-pick' }, h('input', { type: 'checkbox', value: i, checked: on.has(i) }), h('span', {}, d)));
+      const boxes = [6, 0, 1, 2, 3, 4, 5].map((i) => h('label', { class: 'day-pick' }, h('input', { type: 'checkbox', value: i, checked: on.has(i) }), h('span', {}, DIAS[i])));
       input = h('div', { class: 'days' }, boxes);
     } else if (f.type === 'check') {
       input = h('input', { type: 'checkbox', checked: !!v });

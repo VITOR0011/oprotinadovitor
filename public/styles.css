@@ -7778,3 +7778,53 @@ dialog.treino-player::backdrop { background: var(--paper); }
 .tr-evo-head select { max-width: 240px; }
 .tr-evo-bar { display: inline-block; width: 70px; height: 6px; border-radius: 99px; background: var(--line); vertical-align: middle; overflow: hidden; }
 .tr-evo-bar i { display: block; height: 100%; background: var(--accent); }
+
+/* ====== Caderno v2 ====== */
+.cd-block { margin: 0 0 18px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.cd-step { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 1.1rem; }
+.cd-step > span { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 0.8rem; font-weight: 800; }
+.cd-drop { display: grid; justify-items: center; gap: 6px; padding: 26px 16px; text-align: center; border: 2px dashed var(--line); border-radius: 14px; background: var(--paper); cursor: pointer; transition: border-color 120ms, background 120ms; }
+.cd-drop:hover, .cd-drop:focus-visible, .cd-drop.over { border-color: var(--accent); background: var(--accent-soft); outline: none; }
+.cd-drop.full { cursor: default; opacity: 0.8; }
+.cd-drop-ico { font-size: 2rem; color: var(--accent); line-height: 1; }
+.cd-drop-btns { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
+.cd-camera { display: none; }
+@media (pointer: coarse) { .cd-camera { display: inline-flex; } .cd-drop > .muted { display: none; } }
+.cd-photos { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.cd-photos[hidden] { display: none; }
+.cd-photo { display: grid; grid-template-columns: auto 84px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.cd-photo img { width: 84px; height: 64px; object-fit: cover; border-radius: 8px; background: var(--paper); }
+.cd-photo-info { display: grid; gap: 2px; min-width: 0; }
+.cd-photo-tools { display: flex; gap: 6px; }
+.cd-action { display: grid; gap: 10px; }
+.cd-action-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.cd-ref { display: grid; gap: 2px; margin-left: auto; }
+.cd-status { margin: 0; min-height: 1.4em; }
+.cd-progress { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.cd-progress i { display: block; width: 35%; height: 100%; border-radius: 99px; background: var(--accent); animation: cd-slide 1.3s ease-in-out infinite; }
+@keyframes cd-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .cd-progress i { animation: none; width: 60%; } }
+.cd-review { display: grid; gap: 14px; margin-bottom: 18px; }
+.cd-review > h2 { margin: 0; }
+.cd-card { padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.cd-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.cd-count { padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); font-size: 0.78rem; font-weight: 700; }
+.cd-chips { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.cd-chips li { display: grid; padding: 6px 12px; border-radius: 12px; background: var(--paper); }
+.cd-tasks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.cd-task { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.cd-task.off { opacity: 0.5; }
+.cd-task-on input { width: 22px; height: 22px; margin-top: 8px; }
+.cd-task-fields { display: grid; gap: 8px; min-width: 0; }
+.cd-task-title { font-weight: 650; }
+.cd-task-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 720px) {
+  .cd-block { padding: 14px; }
+  .cd-task-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cd-photo { grid-template-columns: auto 64px minmax(0, 1fr); }
+  .cd-photo img { width: 64px; height: 52px; }
+  .cd-photo-tools { grid-column: 1 / -1; justify-content: flex-end; }
+  .cd-ref { margin-left: 0; width: 100%; }
+}
+.cd-text summary { cursor: pointer; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.cd-text textarea { margin: 12px 0; width: 100%; }

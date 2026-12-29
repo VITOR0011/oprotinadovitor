@@ -1,7 +1,7 @@
 import { catVar } from '../cats.js';
 import { h, mount, info } from '../ui.js';
 import * as store from '../store.js';
-import { ymd, parseYmd, pad, addDays, dow, DIAS } from '../util.js';
+import { ymd, parseYmd, pad, addDays, dow, DIAS, SEMANA_DIAS } from '../util.js';
 import { eventoForm, taskForm } from '../forms.js';
 import { dayPlan } from '../plan.js';
 import { isDone } from '../stats.js';
@@ -40,7 +40,7 @@ function openDay(ds, list, root) {
 
 export function render(root) {
   const first = new Date(cursor);
-  const gridStart = addDays(first, -dow(first));
+  const gridStart = addDays(first, -first.getDay());
   const todayStr = ymd();
   const monthRaw = cursor.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
   const month = monthRaw.charAt(0).toUpperCase() + monthRaw.slice(1);
@@ -92,6 +92,6 @@ export function render(root) {
         h('button', { class: 'btn', onclick: () => ((cursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1)), render(root)) }, 'Hoje'),
       ),
     ),
-    h('div', { class: 'calendar' }, DIAS.map((d) => h('div', { class: 'cal-head' }, d)), cells),
+    h('div', { class: 'calendar' }, SEMANA_DIAS.map((d) => h('div', { class: 'cal-head' }, d)), cells),
   );
 }
