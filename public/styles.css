@@ -7756,3 +7756,25 @@ dialog.treino-player::backdrop { background: var(--paper); }
   .nb-row[data-t="callout"] .nb-gutter { left: auto; right: 100%; }
   .nb-gutter .drag-handle { width: 26px; min-width: 0; height: 28px; padding: 0; flex: none; }
 }
+
+/* Histórico de treinos */
+.tr-hist { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.tr-hist-card { display: grid; gap: 6px; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.tr-hist-card:hover { border-color: var(--accent); }
+.tr-hist-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.tr-hist-body { display: grid; gap: 2px; font-size: 0.88rem; }
+.tr-hist-line { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.tr-delta { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; white-space: nowrap; }
+.tr-delta.up { background: color-mix(in srgb, #2e8b57 16%, transparent); color: #1f6b41; }
+.tr-delta.down { background: color-mix(in srgb, #c0392b 14%, transparent); color: #c0392b; }
+.tr-delta.same { background: var(--paper); color: var(--ink-2); }
+.tr-hist-dialog { width: min(560px, calc(100vw - 24px)); }
+.tr-hist-list { display: grid; gap: 12px; margin: 10px 0; max-height: 60vh; overflow-y: auto; }
+.tr-hist-ex { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.tr-hist-ex h3 { margin: 0 0 4px; font-size: 1rem; }
+.tr-hist-ex p { margin: 2px 0; }
+.tr-hist-sets { font-weight: 650; }
+.tr-evo-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 10px 0; }
+.tr-evo-head select { max-width: 240px; }
+.tr-evo-bar { display: inline-block; width: 70px; height: 6px; border-radius: 99px; background: var(--line); vertical-align: middle; overflow: hidden; }
+.tr-evo-bar i { display: block; height: 100%; background: var(--accent); }

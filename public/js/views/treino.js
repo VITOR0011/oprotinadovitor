@@ -373,7 +373,8 @@ function player(t) {
   const blocks = blocksOf(t);
   if (!blocks.length) { toast('Este treino não tem exercícios válidos.'); return; }
   const totalSets = blocks.reduce((n, b) => n + b.list.reduce((m, x) => m + x.series, 0), 0);
-  let st = { b: 0, r: 1, e: 0, phase: 'work', restLeft: 0, restTotal: 0, next: null, setsDone: 0 };
+  let st = { b: 0, r: 1, e: 0, phase: 'work', restLeft: 0, restTotal: 0, next: null, setsDone: 0, logLen: 0 };
+  const log = []; let inputs = null;
   const stack = [];
   let paused = false; let pausedAt = 0; let pausedTotal = 0;
   const startedAt = Date.now();
@@ -390,28 +391,40 @@ function player(t) {
     const b = blocks[st.b];
     const here = b.list.filter((x) => x.series >= st.r);
     const setsDone = st.setsDone + 1;
-    if (st.e < here.length - 1) return commit({ ...st, e: st.e + 1, setsDone, phase: 'work' });     // superset: segue sem descanso
-    if (st.r < b.rounds) return commit({ ...st, r: st.r + 1, e: 0, setsDone, phase: b.rest > 0 ? 'rest' : 'work', restLeft: b.rest, restTotal: b.rest });
-    commit({ ...st, setsDone, phase: b.rest > 0 ? 'rest-last' : 'between', restLeft: b.rest, restTotal: b.rest });
+    if (inputs) {
+      const planned = String(inputs.entry.it.reps || '');
+      const typed = inputs.reps.value.trim();
+      const reps = typed !== '' ? Number(typed) : /^\d+$/.test(planned) ? Number(planned) : null;
+      log.length = st.logLen;
+      log.push({ ex: inputs.entry.ex.id, nome: inputs.entry.ex.nome, item: inputs.entry.idx, serie: st.r, planReps: planned, reps, carga: inputs.carga.value.trim(), planCarga: String(inputs.entry.it.carga || ''), ss: b.list.length > 1 });
+    }
+    if (st.e < here.length - 1) return commit({ ...st, e: st.e + 1, setsDone, logLen: log.length, phase: 'work' });     // superset: segue sem descanso
+    if (st.r < b.rounds) return commit({ ...st, r: st.r + 1, e: 0, setsDone, logLen: log.length, phase: b.rest > 0 ? 'rest' : 'work', restLeft: b.rest, restTotal: b.rest });
+    commit({ ...st, setsDone, logLen: log.length, phase: b.rest > 0 ? 'rest-last' : 'between', restLeft: b.rest, restTotal: b.rest });
   };
   const nextExercise = () => {
     if (st.b >= blocks.length - 1) return finish();
-    commit({ b: st.b + 1, r: 1, e: 0, phase: 'work', restLeft: 0, restTotal: 0, setsDone: st.setsDone });
+    commit({ b: st.b + 1, r: 1, e: 0, phase: 'work', restLeft: 0, restTotal: 0, setsDone: st.setsDone, logLen: log.length });
   };
   const restOver = () => {
     chime(); try { navigator.vibrate?.([300, 120, 300]); } catch { /* sem vibração */ }
     if (st.phase === 'rest-last') { st = { ...st, phase: 'between', restLeft: 0 }; } else { st = { ...st, phase: 'work', restLeft: 0 }; }
     paint();
   };
+  const saveLog = (parcial) => {
+    if (!log.length) return;
+    store.save('treinolog', { treinoId: t.id, nome: t.nome, date: ymd(new Date(startedAt)), start: startedAt, end: Date.now(), min: Math.max(1, Math.round(elapsed() / 60)), parcial: !!parcial, sets: log.slice() });
+  };
   const finish = () => {
     finished = true; clearInterval(tick);
     const secs = elapsed();
     const min = Math.max(1, Math.round(secs / 60));
+    saveLog(false);
     store.save('session', { date: ymd(new Date(startedAt)), start: startedAt, end: Date.now(), min, cat: 'corpo', label: 'Treino: ' + t.nome });
     body.replaceChildren(
       h('div', { class: 'tp-center' },
         h('h1', {}, 'Treino concluído'), h('p', { class: 'tp-big' }, mmss(secs)),
-        h('p', { class: 'muted' }, `${st.setsDone} séries · registrado em Corpo (${min} min).`),
+        h('p', { class: 'muted' }, `${st.setsDone} séries · registrado em Corpo (${min} min) e no histórico.`),
         btn('Fechar', () => dlg.close(), 'btn primary big')));
   };
   const stop = () => {
@@ -430,6 +443,7 @@ function player(t) {
     if (save && st.setsDone > 0) {
       const min = Math.max(1, Math.round(elapsed() / 60));
       store.save('session', { date: ymd(new Date(startedAt)), start: startedAt, end: Date.now(), min, cat: 'corpo', label: 'Treino: ' + t.nome + ' (parcial)' });
+      saveLog(true);
       toast('Treino parcial registrado.');
     }
     dlg.close();
@@ -438,7 +452,7 @@ function player(t) {
     if (paused) { pausedTotal += Date.now() - pausedAt; paused = false; } else { paused = true; pausedAt = Date.now(); }
     paint();
   }
-  const back = () => { if (stack.length) { st = stack.pop(); if (st.phase === 'rest' || st.phase === 'rest-last') st.restLeft = st.restTotal; paint(); } };
+  const back = () => { if (stack.length) { st = stack.pop(); log.length = st.logLen; if (st.phase === 'rest' || st.phase === 'rest-last') st.restLeft = st.restTotal; paint(); } };
   const skipRest = () => { st = { ...st, restLeft: 0 }; restOver(); };
 
   function paint() {
@@ -477,11 +491,15 @@ function player(t) {
         store.patch(t.id, { itens });
         cur.it.carga = carga.value.trim();
       });
+      const planned = String(cur.it.reps || '');
+      const repsIn = h('input', { type: 'number', min: '0', max: '999', inputmode: 'numeric', value: /^\d+$/.test(planned) ? planned : '', placeholder: planned || 'Reps', 'aria-label': 'Repetições feitas', class: 'tp-carga' });
+      inputs = { entry: cur, reps: repsIn, carga };
       main = h('div', { class: 'tp-work' },
         exerciseImage(cur.ex, 'tp-img'),
         h('div', { class: 'tp-info' },
           h('p', { class: 'tp-label' }, label), h('h1', {}, cur.ex.nome),
           h('p', { class: 'tp-reps' }, (cur.it.reps ? cur.it.reps + ' repetições' : 'Sem repetições definidas')),
+          h('label', { class: 'tp-carga-row' }, h('span', {}, 'Repetições feitas'), repsIn),
           h('label', { class: 'tp-carga-row' }, h('span', {}, 'Carga'), carga),
           cur.ex.obs ? h('p', { class: 'muted' }, cur.ex.obs) : null,
           b.list.length > 1 && st.e < here.length - 1 ? h('p', { class: 'muted small-text' }, 'Depois: ' + here[st.e + 1].ex.nome + ' (sem descanso)') : null),
@@ -514,6 +532,91 @@ function player(t) {
   paint();
 }
 
+// ---------- histórico ----------
+const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : null; };
+const fmtN = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+const logs = () => store.list('treinolog').sort((a, b) => (b.start || 0) - (a.start || 0));
+const logDate = (l, withTime) => new Date(l.start || Date.now()).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + (withTime ? ' às ' + new Date(l.start || Date.now()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+// Resume as séries de um exercício dentro de um registro.
+function exSummary(l, exId) {
+  const sets = (l.sets || []).filter((x) => x.ex === exId);
+  if (!sets.length) return null;
+  const known = sets.some((x) => x.reps != null);
+  const reps = known ? sets.reduce((n, x) => n + (Number(x.reps) || 0), 0) : null;
+  const cargas = sets.map((x) => num(x.carga)).filter((x) => x != null);
+  const max = cargas.length ? Math.max(...cargas) : null;
+  const volume = sets.reduce((n, x) => n + (Number(x.reps) || 0) * (num(x.carga) || 0), 0);
+  const plan = sets.reduce((n, x) => n + (/^\d+$/.test(x.planReps || '') ? Number(x.planReps) : 0), 0);
+  return { sets, n: sets.length, reps, max, volume, plan, nome: sets[0].nome };
+}
+const previousLog = (l, exId) => logs().find((x) => x.id !== l.id && (x.start || 0) < (l.start || 0) && exSummary(x, exId));
+function delta(now, before, unit = '') {
+  if (before == null || now == null) return null;
+  const d = Math.round((now - before) * 100) / 100;
+  const txt = d === 0 ? 'igual' : (d > 0 ? '+' : '−') + fmtN(Math.abs(d)) + unit;
+  return h('span', { class: 'tr-delta ' + (d > 0 ? 'up' : d < 0 ? 'down' : 'same') }, txt);
+}
+function repsLine(sets) {
+  return sets.map((x) => (x.reps ?? '?') + (num(x.carga) != null || x.carga ? '×' + x.carga : '')).join(' · ');
+}
+function logDetail(l) {
+  const ids = [...new Set((l.sets || []).map((x) => x.ex))];
+  const sh = modal('treino-dialog tr-hist-dialog',
+    h('h2', {}, l.nome + (l.parcial ? ' (parcial)' : '')),
+    h('p', { class: 'muted small-text' }, `${logDate(l)} · ${l.min} min · ${(l.sets || []).length} séries`),
+    h('div', { class: 'tr-hist-list' }, ids.map((id) => {
+      const cur = exSummary(l, id); const prev = previousLog(l, id); const was = prev ? exSummary(prev, id) : null;
+      return h('section', { class: 'tr-hist-ex' },
+        h('h3', {}, cur.nome),
+        h('p', { class: 'tr-hist-sets' }, repsLine(cur.sets)),
+        h('p', { class: 'muted small-text' }, cur.plan ? `Planejado: ${cur.plan} repetições no total. ` : '', 'Feito: ', cur.reps == null ? 'repetições não informadas' : [h('b', {}, String(cur.reps)), ' repetições'], cur.max != null ? `, carga máxima ${fmtN(cur.max)}` : ''),
+        was ? h('p', { class: 'small-text tr-hist-cmp' }, 'Em relação a ' + logDate(prev, true) + ': ', 'repetições ', delta(cur.reps, was.reps), cur.max != null && was.max != null ? [' · carga ', delta(cur.max, was.max)] : null, cur.volume && was.volume ? [' · volume ', delta(cur.volume, was.volume)] : null)
+          : h('p', { class: 'muted small-text' }, 'Primeiro registro deste exercício.'));
+    })),
+    h('div', { class: 'actions' },
+      btn('Apagar registro', () => { if (confirm('Apagar este registro do histórico?')) { store.remove(l.id); sh.close(); } }, 'btn danger'),
+      h('span', { class: 'grow' }), btn('Fechar', () => sh.close(), 'btn primary')));
+}
+let histExercise = ''; let histMore = false;
+function historySection(redraw) {
+  const all = logs();
+  const shown = histMore ? all : all.slice(0, 8);
+  const used = [...new Map(all.flatMap((l) => (l.sets || []).map((x) => [x.ex, x.nome]))).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'pt-BR'));
+  const card = (l) => {
+    const ids = [...new Set((l.sets || []).map((x) => x.ex))];
+    return h('li', {}, h('button', { type: 'button', class: 'tr-hist-card', onclick: () => logDetail(l) },
+      h('span', { class: 'tr-hist-head' }, h('strong', {}, l.nome + (l.parcial ? ' (parcial)' : '')), h('small', { class: 'muted' }, `${logDate(l)} · ${l.min} min`)),
+      h('span', { class: 'tr-hist-body' }, ids.slice(0, 4).map((id) => {
+        const c = exSummary(l, id); const p = previousLog(l, id); const w = p ? exSummary(p, id) : null;
+        return h('span', { class: 'tr-hist-line' }, h('span', {}, `${c.nome}: ${c.n}× · ${c.reps ?? '–'} reps` + (c.max != null ? ` · ${fmtN(c.max)}` : '')), w ? delta(c.reps, w.reps, ' reps') : null);
+      }), ids.length > 4 ? h('small', { class: 'muted' }, `+${ids.length - 4} exercício(s)`) : null)));
+  };
+  const sel = h('select', { 'aria-label': 'Exercício' }, h('option', { value: '' }, 'Escolha um exercício'), used.map(([id, nome]) => h('option', { value: id }, nome)));
+  sel.value = histExercise;
+  const evo = h('div', { class: 'tr-evo' });
+  const paintEvo = () => {
+    histExercise = sel.value;
+    if (!histExercise) { evo.replaceChildren(); return; }
+    const rows = all.filter((l) => exSummary(l, histExercise)).reverse();
+    const maxReps = Math.max(1, ...rows.map((l) => exSummary(l, histExercise).reps || 0));
+    evo.replaceChildren(h('div', { class: 'time-table-wrap' }, h('table', { class: 'time-table tr-evo-table' },
+      h('thead', {}, h('tr', {}, ['Data', 'Séries', 'Repetições', 'Carga máx.', 'Por série'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, rows.map((l) => { const c = exSummary(l, histExercise); return h('tr', {},
+        h('td', {}, logDate(l)), h('td', {}, String(c.n)),
+        h('td', {}, h('span', { class: 'tr-evo-bar' }, h('i', { style: `width:${Math.round((c.reps || 0) / maxReps * 100)}%` })), ' ' + (c.reps ?? '–')),
+        h('td', {}, c.max != null ? fmtN(c.max) : '–'), h('td', { class: 'small-text' }, repsLine(c.sets))); })))));
+  };
+  sel.addEventListener('change', paintEvo);
+  paintEvo();
+  return h('section', { class: 'home-panel' },
+    h('div', { class: 'block-head' }, h('h2', {}, 'Histórico', info('Cada treino feito no modo tela cheia fica registrado com as repetições e a carga de cada série. Toque em um registro para comparar com a última vez.')), h('span', { class: 'muted' }, String(all.length))),
+    all.length
+      ? [h('ul', { class: 'tr-hist' }, shown.map(card)),
+         all.length > 8 ? btn(histMore ? 'Mostrar menos' : `Ver todos (${all.length})`, () => { histMore = !histMore; redraw(); }, 'btn small ghost') : null,
+         used.length ? h('div', { class: 'tr-evo-head' }, h('strong', {}, 'Evolução por exercício'), sel) : null, evo]
+      : empty('Nenhum treino registrado ainda.', h('span', { class: 'muted small-text' }, 'Ao concluir um treino no modo tela cheia, ele aparece aqui.')));
+}
+
 // ---------- tela ----------
 export function render(root) {
   const todayDow = dow(new Date());
@@ -540,5 +643,6 @@ export function render(root) {
     h('section', { class: 'home-panel' },
       h('div', { class: 'block-head' }, h('h2', {}, 'Exercícios'), h('span', { class: 'muted' }, String(lib.length))),
       lib.length ? h('div', { class: 'tr-lib' }, lib.map((e) => h('button', { type: 'button', class: 'tr-ex', onclick: () => exerciseForm(e) }, exerciseImage(e, 'tr-thumb'), h('strong', {}, e.nome), h('small', { class: 'muted' }, e.grupo || '')))) : empty('Nenhum exercício. Adicione links de imagens externas.', btn('Novo exercício', () => exerciseForm(null), 'btn primary'))),
+    historySection(() => render(root))
   );
 }
