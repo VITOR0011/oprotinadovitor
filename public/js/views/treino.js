@@ -1,7 +1,7 @@
 import { h, mount, empty, toast, info, sortable, dragHandle } from '../ui.js';
 import * as store from '../store.js';
 import { chime } from '../notifications.js';
-import { ymd, dow, DIAS } from '../util.js';
+import { ymd, dow, DIAS, SEMANA_DIAS, SEMANA_LONGOS, weekStart, addDays } from '../util.js';
 
 const GRUPOS = ['Peito', 'Costas', 'Ombros', 'Bíceps', 'Tríceps', 'Pernas', 'Glúteos', 'Abdômen', 'Cardio', 'Corpo todo', 'Outro'];
 const byName = (a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR');
@@ -618,31 +618,115 @@ function historySection(redraw) {
 }
 
 // ---------- tela ----------
+let libGroup = '';
+const itemLine = (it, ex) => {
+  const parts = [`${Math.max(1, Number(it.series) || 1)}×${it.reps || '—'}`];
+  if (it.carga) parts.push(String(it.carga));
+  return parts.join(' · ');
+};
+const estimateMin = (t) => Math.max(1, Math.round((t.itens || []).reduce((n, it) => n + (Math.max(1, Number(it.series) || 1)) * (45 + (Number(it.descanso) || 0)), 0) / 60));
+
 export function render(root) {
-  const todayDow = dow(new Date());
+  const now = new Date();
+  const todayDow = dow(now);
   const all = workouts();
-  const todays = all.filter((t) => (t.dias || []).includes(todayDow));
   const lib = exercises();
-  const countEx = (t) => (t.itens || []).length;
-  const card = (t, highlight) => h('article', { class: 'tr-card' + (highlight ? ' is-today' : '') },
+  const libById = new Map(lib.map((e) => [e.id, e]));
+  const history = logs();
+  const todays = all.filter((t) => (t.dias || []).includes(todayDow));
+  const doneToday = history.some((l) => l.date === ymd(now));
+
+  // próximo treino marcado (a partir de amanhã)
+  let next = null;
+  for (let k = 1; k <= 7 && !next; k++) {
+    const d = (todayDow + k) % 7;
+    const t = all.find((x) => (x.dias || []).includes(d));
+    if (t) next = { t, k, d };
+  }
+
+  // ----- semana (domingo a sábado) -----
+  const start = weekStart(now);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const weekLogs = history.filter((l) => weekDays.some((d) => ymd(d) === l.date));
+  const weekSets = weekLogs.reduce((n, l) => n + (l.sets || []).length, 0);
+  const strip = h('div', { class: 'tr-week', role: 'list' }, weekDays.map((d, i) => {
+    const wd = dow(d);
+    const planned = all.filter((t) => (t.dias || []).includes(wd));
+    const done = history.some((l) => l.date === ymd(d));
+    const isToday = ymd(d) === ymd(now);
+    return h('div', { class: 'tr-day' + (isToday ? ' now' : '') + (done ? ' done' : ''), role: 'listitem' },
+      h('b', {}, SEMANA_DIAS[i]), h('span', { class: 'tr-day-n' }, String(d.getDate())),
+      h('small', {}, done ? '✓ feito' : planned.length ? planned.map((t) => t.nome.split(/[—–-]/)[0].trim()).join(', ') : 'descanso'));
+  }));
+
+  // ----- destaque do dia -----
+  const exerciseRows = (t) => h('ul', { class: 'tr-hero-list' }, (t.itens || []).map((it) => {
+    const ex = libById.get(it.ex);
+    if (!ex) return null;
+    return h('li', {}, h('span', { class: 'tr-mini' }, exerciseImage(ex, 'tr-thumb')),
+      h('span', { class: 'tr-hero-name' }, h('strong', {}, ex.nome), h('small', { class: 'muted' }, ex.grupo || '')),
+      h('span', { class: 'tr-hero-sets' }, itemLine(it), it.ss ? h('em', {}, 'superset') : null));
+  }).filter(Boolean));
+  let hero;
+  if (todays.length) {
+    hero = h('section', { class: 'tr-hero' }, todays.map((t) => h('article', { class: 'tr-hero-card' },
+      h('div', { class: 'tr-hero-head' },
+        h('div', {}, h('p', { class: 'tr-hero-kicker' }, doneToday ? 'Treino de hoje · já registrado' : 'Treino de hoje'), h('h2', {}, t.nome),
+          h('p', { class: 'muted' }, `${(t.itens || []).length} exercício${(t.itens || []).length === 1 ? '' : 's'} · cerca de ${estimateMin(t)} min`)),
+        h('div', { class: 'tr-hero-actions' }, btn('▶ Iniciar treino', () => player(t), 'btn primary big'), btn('Editar', () => workoutForm(t), 'btn'))),
+      exerciseRows(t))));
+  } else {
+    hero = h('section', { class: 'tr-hero' }, h('article', { class: 'tr-hero-card tr-rest' },
+      h('p', { class: 'tr-hero-kicker' }, 'Hoje'), h('h2', {}, 'Dia de descanso'),
+      next ? h('p', { class: 'muted' }, `Próximo: ${next.t.nome} · ${next.k === 1 ? 'amanhã' : SEMANA_LONGOS[(next.d + 1) % 7]}.`) : h('p', { class: 'muted' }, all.length ? 'Nenhum treino tem dias marcados.' : 'Crie seu primeiro treino para começar.'),
+      all.length ? h('div', { class: 'tr-hero-actions' }, btn('Fazer um treino mesmo assim', () => { const t = next?.t || all[0]; player(t); }, 'btn')) : btn('Criar treino', () => workoutForm(null), 'btn primary')));
+  }
+
+  // ----- meus treinos -----
+  const card = (t) => h('article', { class: 'tr-card' + ((t.dias || []).includes(todayDow) ? ' is-today' : '') },
     h('div', { class: 'tr-card-main' },
       h('h3', {}, t.nome),
-      h('p', { class: 'muted small-text' }, `${countEx(t)} exercício${countEx(t) === 1 ? '' : 's'}`),
-      h('div', { class: 'tr-chips' }, (t.dias || []).length ? (t.dias || []).map((d) => h('span', { class: 'tr-chip' + (d === todayDow ? ' now' : '') }, DIAS[d])) : h('span', { class: 'muted small-text' }, 'Sem dias definidos'))),
+      h('p', { class: 'muted small-text' }, (t.itens || []).map((it) => libById.get(it.ex)?.nome).filter(Boolean).slice(0, 4).join(', ') || 'Sem exercícios'),
+      h('div', { class: 'tr-chips' }, (t.dias || []).length
+        ? [6, 0, 1, 2, 3, 4, 5].filter((d) => t.dias.includes(d)).map((d) => h('span', { class: 'tr-chip' + (d === todayDow ? ' now' : '') }, DIAS[d]))
+        : h('span', { class: 'muted small-text' }, 'Sem dias definidos'))),
     h('div', { class: 'tr-card-actions' },
       btn('▶ Iniciar', () => player(t), 'btn primary'), btn('Editar', () => workoutForm(t), 'btn small')));
 
+  // ----- exercícios (busca + grupos) -----
+  const groups = [...new Set(lib.map((e) => e.grupo || 'Outro'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const grid = h('div', { class: 'tr-lib' });
+  const search = h('input', { type: 'search', placeholder: 'Buscar exercício', 'aria-label': 'Buscar exercício', class: 'tr-search' });
+  const chipsBox = h('div', { class: 'tr-groups' });
+  const applyFilter = () => {
+    const q = search.value.trim().toLowerCase();
+    [...grid.children].forEach((el) => {
+      const okG = !libGroup || el.dataset.group === libGroup;
+      el.hidden = !(okG && (!q || el.dataset.name.includes(q)));
+    });
+    [...chipsBox.children].forEach((c) => c.classList.toggle('on', (c.dataset.g || '') === libGroup));
+  };
+  chipsBox.append(...['', ...groups].map((g) => h('button', { type: 'button', class: 'tr-group-chip', 'data-g': g, onclick: () => { libGroup = g; applyFilter(); } }, g || 'Todos')));
+  grid.append(...lib.map((e) => h('button', { type: 'button', class: 'tr-ex', 'data-group': e.grupo || 'Outro', 'data-name': e.nome.toLowerCase(), onclick: () => exerciseForm(e) },
+    exerciseImage(e, 'tr-thumb'), h('strong', {}, e.nome), h('small', { class: 'muted' }, e.grupo || ''))));
+  search.addEventListener('input', applyFilter);
+  applyFilter();
+
   mount(root,
     h('header', { class: 'page-head row-head' },
-      h('div', {}, h('h1', {}, 'Treino', info('Crie treinos com exercícios, escolha os dias da semana e use o modo treino em tela cheia.')), h('p', { class: 'muted' }, todays.length ? 'Hoje: ' + todays.map((t) => t.nome).join(', ') : 'Sem treino marcado para hoje.')),
+      h('div', {}, h('h1', {}, 'Treino', info('Crie treinos com exercícios, escolha os dias da semana e use o modo treino em tela cheia. Cada série fica registrada no histórico.')),
+        h('p', { class: 'muted' }, weekLogs.length ? `${weekLogs.length} treino${weekLogs.length === 1 ? '' : 's'} nesta semana · ${weekSets} séries` : 'Nenhum treino registrado nesta semana.')),
       h('div', { class: 'head-actions' }, btn('Novo treino', () => workoutForm(null), 'btn primary'), btn('Novo exercício', () => exerciseForm(null), 'btn'))),
-    todays.length ? h('section', { class: 'home-panel' }, h('div', { class: 'block-head' }, h('h2', {}, 'Treino de hoje')), h('div', { class: 'tr-list' }, todays.map((t) => card(t, true)))) : null,
-    h('section', { class: 'home-panel' },
-      h('div', { class: 'block-head' }, h('h2', {}, 'Meus treinos')),
-      all.length ? h('div', { class: 'tr-list' }, all.map((t) => card(t, false))) : empty('Você ainda não criou nenhum treino.', btn('Criar treino', () => workoutForm(null), 'btn primary'))),
-    h('section', { class: 'home-panel' },
+    hero,
+    strip,
+    h('section', { class: 'tr-section' },
+      h('div', { class: 'block-head' }, h('h2', {}, 'Meus treinos'), h('span', { class: 'muted' }, String(all.length))),
+      all.length ? h('div', { class: 'tr-list' }, all.map(card)) : empty('Você ainda não criou nenhum treino.', btn('Criar treino', () => workoutForm(null), 'btn primary'))),
+    h('section', { class: 'tr-section' },
       h('div', { class: 'block-head' }, h('h2', {}, 'Exercícios'), h('span', { class: 'muted' }, String(lib.length))),
-      lib.length ? h('div', { class: 'tr-lib' }, lib.map((e) => h('button', { type: 'button', class: 'tr-ex', onclick: () => exerciseForm(e) }, exerciseImage(e, 'tr-thumb'), h('strong', {}, e.nome), h('small', { class: 'muted' }, e.grupo || '')))) : empty('Nenhum exercício. Adicione links de imagens externas.', btn('Novo exercício', () => exerciseForm(null), 'btn primary'))),
-    historySection(() => render(root))
+      lib.length
+        ? [h('div', { class: 'tr-lib-tools' }, search, chipsBox), grid]
+        : empty('Nenhum exercício. Adicione um com foto ou links de imagem.', btn('Novo exercício', () => exerciseForm(null), 'btn primary'))),
+    historySection(() => render(root)),
   );
 }
