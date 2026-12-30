@@ -165,3 +165,16 @@ export function redoHabits(today = new Date()) {
 export function redoHabit(habitId, date) {
   store.save('log', { habitId, date, done: false, failed: false, redo: true }, habitLogId(habitId, date));
 }
+
+// Horário de um hábito só em um dia específico (sem mudar o hábito).
+export const habitDayId = (habitId, date) => `habitday:${habitId}:${date}`;
+export function habitTime(x, date) {
+  const o = store.get(habitDayId(x.id, date));
+  return o ? { hora: o.hora || '', fim: o.fim || '', custom: true } : { hora: x.hora, fim: x.fim, custom: false };
+}
+export function setHabitTime(habitId, date, hora, fim) {
+  store.save('habitday', { habitId, date, hora: hora || '', fim: fim || '' }, habitDayId(habitId, date));
+}
+export function clearHabitTime(habitId, date) {
+  if (store.get(habitDayId(habitId, date))) store.remove(habitDayId(habitId, date));
+}

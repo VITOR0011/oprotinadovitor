@@ -1,6 +1,6 @@
 import * as store from './store.js';
 import { ymd, dow } from './util.js';
-import { habitsOn, isDone, timer as readTimer, timerRemainingMs } from './stats.js';
+import { habitsOn, habitTime, isDone, timer as readTimer, timerRemainingMs } from './stats.js';
 import { toast } from './ui.js';
 
 let timer = null;
@@ -53,6 +53,7 @@ function reminders(now = new Date()) {
 
   for (const scheduledDate of [date, tomorrow]) {
     habitsOn(scheduledDate)
+      .map((x) => { const t = habitTime(x, scheduledDate); return { ...x, hora: t.hora, fim: t.fim }; })
       .filter((x) => !Array.isArray(x.lembretes) && !isDone(x.id, scheduledDate) && x.hora && x.notificar !== false)
       .forEach((x) => add(x.id, x.nome, x.hora, sheetUrl(scheduledDate), x.fim ? 'Duração prevista até ' + x.fim + '.' : 'Hábito previsto para agora.', x, scheduledDate));
     store.list('task')

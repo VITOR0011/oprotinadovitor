@@ -61,17 +61,15 @@ function shrink(file) {
   });
 }
 // Editor de recorte: mover (arrastar) e ampliar/reduzir (pinça, scroll ou controle) antes de guardar.
-function cropImage(file) {
+function cropImage(file, initial) {
   return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onerror = () => resolve(null);
-    reader.onload = () => {
+    const start = (srcUrl) => {
       const img = new Image();
-      img.onerror = () => resolve(null);
+      img.onerror = () => { toast('Não consegui abrir essa imagem.'); resolve(null); };
       img.onload = () => {
         const W = 800; const H = 600;
         const fit = Math.min(W / img.width, H / img.height);
-        let sc = fit; let tx = 0; let ty = 0;
+        let sc = initial ? fit * initial[0] : fit; let tx = initial ? initial[1] * W : 0; let ty = initial ? initial[2] * H : 0;
         const canvas = h('canvas', { width: W, height: H, class: 'crop-canvas', 'aria-label': 'Área da imagem: arraste para mover' });
         const ctx = canvas.getContext('2d');
         const zoom = h('input', { type: 'range', min: String(fit * 0.5), max: String(fit * 6), step: 'any', value: String(sc), 'aria-label': 'Zoom' });
@@ -109,7 +107,8 @@ function cropImage(file) {
         zoom.addEventListener('input', () => zoomAt(W / 2, H / 2, Number(zoom.value)));
         const finish = (ok) => {
           let out = null;
-          if (ok) {
+          if (ok && typeof file === 'string') out = [Math.round(sc / fit * 1000) / 1000, Math.round(tx / W * 1000) / 1000, Math.round(ty / H * 1000) / 1000];
+          else if (ok) {
             for (const [w, q] of [[800, 0.74], [640, 0.7], [520, 0.64], [400, 0.58], [320, 0.5]]) {
               const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * 3 / 4);
               c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
@@ -133,11 +132,14 @@ function cropImage(file) {
         dlg.addEventListener('close', () => resolve(null));
         draw();
       };
-      img.src = reader.result;
+      img.src = srcUrl;
     };
-    reader.readAsDataURL(file);
+    if (typeof file === 'string') start(file);
+    else { const reader = new FileReader(); reader.onerror = () => resolve(null); reader.onload = () => start(reader.result); reader.readAsDataURL(file); }
   });
 }
+// Ajuste de enquadramento (zoom e posição) guardado por link: [zoom, x, y].
+const cropTf = (ex, url) => { const a = ex?.ajustes?.[url]; return Array.isArray(a) ? `translate(${a[1] * 100}%, ${a[2] * 100}%) scale(${a[0]})` : ''; };
 
 // Observações de execução em cartões (posição, movimento, respiração e extras).
 const OBS_PARTS = [['pos', 'Posição do corpo', '🧍'], ['mov', 'Movimento', '↕'], ['resp', 'Respiração', '🌬'], ['obs', 'Outras observações', '📝']];
@@ -190,6 +192,7 @@ function showNextImage(state) {
     state.loading = false;
     failRotatorImage(state, nextIndex, incoming);
   };
+  if (state.ex) incoming.style.transform = cropTf(state.ex, state.urls[nextIndex]);
   incoming.src = state.urls[nextIndex];
 }
 function registerImageRotator(state) {
@@ -219,10 +222,18 @@ export function exerciseImage(ex, cls = 'tr-img') {
       referrerpolicy: 'no-referrer',
     };
     if (url) attrs.src = url;
-    return h('img', attrs);
+    const el = h('img', attrs);
+    if (url) el.style.transform = cropTf(ex, url);
+    return el;
   };
   if (urls.length === 1) {
     const img = makeLayer(urls[0], true);
+    if (ex?.ajustes?.[urls[0]]) {
+      img.className = 'tr-crop-img';
+      const frame = h('div', { class: 'tr-crop-frame tr-crop-' + cls }, img);
+      img.addEventListener('error', () => frame.replaceWith(imagePlaceholder(cls)), { once: true });
+      return frame;
+    }
     img.addEventListener('error', () => img.replaceWith(imagePlaceholder(cls)), { once: true });
     return img;
   }
@@ -235,8 +246,9 @@ export function exerciseImage(ex, cls = 'tr-img') {
   });
   const first = makeLayer(urls[0], true);
   const second = makeLayer('', false);
+  if (urls.some((u) => ex?.ajustes?.[u])) root.classList.add('tr-crop-frame');
   root.append(first, second);
-  const state = { root, cls, urls, every: Math.min(60, Math.max(2, Number(ex?.intervalo) || 5)) * 1000, last: Date.now(), layers: [first, second], active: 0, index: 0, broken: new Set(), loading: false };
+  const state = { ex, root, cls, urls, every: Math.min(60, Math.max(2, Number(ex?.intervalo) || 5)) * 1000, last: Date.now(), layers: [first, second], active: 0, index: 0, broken: new Set(), loading: false };
   first.addEventListener('error', () => failRotatorImage(state, 0, first), { once: true });
   registerImageRotator(state);
   return root;
@@ -257,6 +269,7 @@ function exerciseForm(item, after) {
     ? item.fotos.map(externalImageUrl).filter(Boolean).slice(0, MAX_EXERCISE_IMAGES)
     : [externalImageUrl(item?.foto)].filter(Boolean);
   let foto = localPhoto(item?.foto);
+  let ajustes = { ...(item?.ajustes || {}) };
   const intervalo = h('input', { type: 'number', min: '2', max: '60', step: '1', value: String(item?.intervalo || 5), inputmode: 'numeric', 'aria-label': 'Segundos por imagem' });
   let imageSequence = 0;
   let photoItems = fotos.map((url) => ({ id: 'photo-' + imageSequence++, url }));
@@ -268,7 +281,7 @@ function exerciseForm(item, after) {
   const paintPreview = () => {
     const urls = externalImageUrls({ foto, fotos });
     prev.replaceChildren(urls.length
-      ? exerciseImage({ nome: nome.value, foto, fotos, intervalo: Number(intervalo.value) || 5 }, 'tr-img')
+      ? exerciseImage({ nome: nome.value, foto, fotos, ajustes, intervalo: Number(intervalo.value) || 5 }, 'tr-img')
       : h('p', { class: 'muted small-text' }, 'Sem imagem.'));
   };
   const paintPhotoFields = () => {
@@ -295,6 +308,12 @@ function exerciseForm(item, after) {
       },
         dragHandle('Arrastar para reordenar imagem ' + (index + 1)),
         input,
+        btn('Ajustar', async () => {
+          const url = externalImageUrl(entry.url);
+          if (!url) return toast('Cole um link https:// válido para ajustar.');
+          const r = await cropImage(url, ajustes[url]);
+          if (r) { ajustes[url] = r; paintPreview(); toast('Enquadramento salvo ao salvar o exercício.'); }
+        }, 'btn small'),
         btn('Remover', () => {
           photoItems.splice(index, 1);
           fotos.splice(index, 1);
@@ -349,6 +368,7 @@ function exerciseForm(item, after) {
         grupo: grupo.value,
         fotos: cleanFotos,
         foto,
+        ajustes: Object.fromEntries(Object.entries(ajustes).filter(([u]) => cleanFotos.includes(u))),
         intervalo: seg,
         obs: obsIn.obs.value.trim(),
         pos: obsIn.pos.value.trim(),
@@ -486,6 +506,7 @@ function player(t) {
   const log = []; let inputs = null;
   const stack = [];
   let paused = false; let pausedAt = 0; let pausedTotal = 0;
+  let rating = 0;
   let startedAt = Date.now(); let frozen = null; let endAt = 0;
   let tick = null; let lock = null; let finished = false;
   const dlg = h('dialog', { class: 'treino-player' });
@@ -520,7 +541,7 @@ function player(t) {
   };
   const saveLog = (parcial) => {
     if (!log.length) return;
-    store.save('treinolog', { treinoId: t.id, nome: t.nome, date: ymd(new Date(startedAt)), start: startedAt, end: Date.now(), min: Math.max(1, Math.round(elapsed() / 60)), parcial: !!parcial, sets: log.slice() });
+    store.save('treinolog', { treinoId: t.id, nome: t.nome, date: ymd(new Date(startedAt)), start: startedAt, end: Date.now(), min: Math.max(1, Math.round(elapsed() / 60)), parcial: !!parcial, sets: log.slice(), ...(rating ? { nota: rating } : {}) });
   };
   // Fim: confere o que foi diferente do planejado (reps e carga) e só então salva.
   const finish = () => {
@@ -606,6 +627,8 @@ function player(t) {
         h('div', { class: 'tp-head' }, h('div', { class: 'tp-title' }, h('strong', {}, 'Treino concluído'), h('small', { class: 'muted' }, ' ' + mmss(elapsed())))),
         h('div'),
         h('div', { class: 'tp-overview' },
+          h('p', { class: 'muted' }, 'Como foi o treino? (opcional)'),
+          (() => { const row = h('div', { class: 'tp-rate' }); [1, 2, 3, 4, 5].forEach((n) => row.append(h('button', { type: 'button', 'aria-label': n + ' de 5', onclick: () => { rating = rating === n ? 0 : n; [...row.children].forEach((c, i) => c.classList.toggle('on', i < rating)); } }, '★'))); return row; })(),
           h('p', { class: 'muted' }, 'Altere só o que foi diferente do planejado. O que ficar igual é salvo como planejado.'),
           fields.map(({ l, reps, carga }) => h('div', { class: 'tp-review-row' },
             h('div', { class: 'grow' }, h('strong', {}, l.nome), h('small', { class: 'muted' }, ` série ${l.serie} · plano: ${l.planReps || '—'}${l.planCarga ? ' · ' + l.planCarga : ''}`)),
@@ -714,7 +737,7 @@ function logDetail(l) {
   const ids = [...new Set((l.sets || []).map((x) => x.ex))];
   const sh = modal('treino-dialog tr-hist-dialog',
     h('h2', {}, l.nome + (l.parcial ? ' (parcial)' : '')),
-    h('p', { class: 'muted small-text' }, `${logDate(l)} · ${l.min} min · ${(l.sets || []).length} séries`),
+    h('p', { class: 'muted small-text' }, `${logDate(l)} · ${l.min} min · ${(l.sets || []).length} séries${l.nota ? ' · ' + '★'.repeat(l.nota) : ''}`),
     h('div', { class: 'tr-hist-list' }, ids.map((id) => {
       const cur = exSummary(l, id); const prev = previousLog(l, id); const was = prev ? exSummary(prev, id) : null;
       return h('section', { class: 'tr-hist-ex' },
@@ -736,7 +759,7 @@ function historySection(redraw) {
   const card = (l) => {
     const ids = [...new Set((l.sets || []).map((x) => x.ex))];
     return h('li', {}, h('button', { type: 'button', class: 'tr-hist-card', onclick: () => logDetail(l) },
-      h('span', { class: 'tr-hist-head' }, h('strong', {}, l.nome + (l.parcial ? ' (parcial)' : '')), h('small', { class: 'muted' }, `${logDate(l)} · ${l.min} min`)),
+      h('span', { class: 'tr-hist-head' }, h('strong', {}, l.nome + (l.parcial ? ' (parcial)' : '')), h('small', { class: 'muted' }, `${logDate(l)} · ${l.min} min${l.nota ? ' · ' + '★'.repeat(l.nota) : ''}`)),
       h('span', { class: 'tr-hist-body' }, ids.slice(0, 4).map((id) => {
         const c = exSummary(l, id); const p = previousLog(l, id); const w = p ? exSummary(p, id) : null;
         return h('span', { class: 'tr-hist-line' }, h('span', {}, `${c.nome}: ${c.n}× · ${c.reps ?? '–'} reps` + (c.max != null ? ` · ${fmtN(c.max)}` : '')), w ? delta(c.reps, w.reps, ' reps') : null);
@@ -842,7 +865,7 @@ export function render(root) {
         ? [6, 0, 1, 2, 3, 4, 5].filter((d) => t.dias.includes(d)).map((d) => h('span', { class: 'tr-chip' + (d === todayDow ? ' now' : '') }, DIAS[d]))
         : h('span', { class: 'muted small-text' }, 'Sem dias definidos'))),
     h('div', { class: 'tr-card-actions' },
-      btn('▶ Iniciar', () => player(t), 'btn primary'), btn('Editar', () => workoutForm(t), 'btn small')));
+      btn('▶ Iniciar', () => player(t), 'btn primary'), btn('Editar', () => workoutForm(t), 'btn small'), btn('Duplicar', () => { const { id, ...rest } = t; store.save('treino', { ...rest, nome: (t.nome || 'Treino') + ' (cópia)' }); toast('Treino duplicado.'); }, 'btn small ghost')));
 
   // ----- exercícios (busca + grupos) -----
   const groups = [...new Set(lib.map((e) => e.grupo || 'Outro'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
