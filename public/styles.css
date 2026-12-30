@@ -7897,3 +7897,34 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .timer-config-details[open]>summary::before{content:'▾ ';}
 .overdue-bulk{display:flex;justify-content:flex-end;margin:6px 0}
 main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+
+/* Treino v3: visão geral, rodapé com relógio, observações em cartões, recorte */
+.tp-body{grid-template-rows:auto auto 1fr auto}
+.tp-head{display:grid;gap:6px}
+.tp-title{display:flex;align-items:baseline;gap:6px}
+.tp-bottom{display:grid;gap:10px;justify-items:center}
+.tp-bottom .tp-clock{font-size:clamp(2.4rem,11vw,3.6rem);font-weight:800;line-height:1}
+.tp-overview{display:grid;gap:12px;overflow-y:auto;align-content:start;min-height:0}
+.tp-ov-block{display:grid;gap:8px}
+.tp-ov-item{border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px;background:var(--surface)}
+.tp-ov-top,.tp-next-card{display:flex;gap:12px;align-items:center;text-align:left}
+.tp-ov-top p,.tp-next-card p{margin:2px 0 0}
+.tp-thumb{width:84px;height:64px;object-fit:cover;border-radius:10px;flex:none;background:var(--paper)}
+.tp-rest .tp-img{max-height:26vh}
+.tp-review-row{display:grid;grid-template-columns:1fr 78px 96px;gap:8px;align-items:center}
+.tp-review-row input{min-width:0;width:100%}
+.obs-cards{display:grid;gap:8px;margin:8px 0;text-align:left}
+.obs-card{border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface));border-radius:10px;padding:8px 12px}
+.obs-card h4{margin:0 0 2px;font-size:.85rem;color:var(--accent-strong)}
+.obs-card p{margin:0;white-space:pre-wrap;line-height:1.45}
+.obs-resp{border-left-color:#3b82c4}.obs-mov{border-left-color:#c48a2c}
+.obs-editor{display:grid;gap:10px}
+.obs-field{display:grid;gap:4px}
+.obs-field span{font-weight:650;font-size:.9rem}
+.obs-field textarea{resize:vertical;min-height:64px;line-height:1.45}
+.crop-dialog .crop-canvas{width:100%;aspect-ratio:4/3;border-radius:12px;border:1px solid var(--line);touch-action:none;cursor:grab;background:#f2f2f2;display:block}
+.crop-zoom{display:flex;align-items:center;gap:10px;margin:10px 0}
+.crop-zoom input{flex:1}
+.tp-thumb.tr-img-empty{width:84px;height:64px;aspect-ratio:auto;font-size:1.2rem;flex:none;background:var(--paper);border-radius:10px}
+.tp-settimer{display:grid;gap:8px;justify-items:start;margin:8px 0}
+.tp-settimer .tp-big{font-size:clamp(2.6rem,12vw,3.6rem)}

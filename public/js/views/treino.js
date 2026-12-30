@@ -8,6 +8,15 @@ const byName = (a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR');
 const exercises = () => store.list('exercicio').sort(byName);
 const workouts = () => store.list('treino').sort(byName);
 const safeUrl = (v) => { try { const u = new URL(String(v || '').trim()); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
+// Série por tempo: "45s", "45 seg", "1min", "1:30" → segundos (ou null se for por repetições).
+function timeSecs(v) {
+  const t = String(v ?? '').trim().toLowerCase();
+  let m;
+  if ((m = t.match(/^(\d+)\s*(s|seg|segs|segundos?)$/))) return Number(m[1]);
+  if ((m = t.match(/^(\d+)\s*(min|m|minutos?)$/))) return Number(m[1]) * 60;
+  if ((m = t.match(/^(\d+):(\d{1,2})$/))) return Number(m[1]) * 60 + Number(m[2]);
+  return null;
+}
 const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, Math.round(s)) % 60).padStart(2, '0')}`;
 const btn = (label, onclick, cls = 'btn') => h('button', { type: 'button', class: cls, onclick }, label);
 
@@ -51,6 +60,95 @@ function shrink(file) {
     img.src = url;
   });
 }
+// Editor de recorte: mover (arrastar) e ampliar/reduzir (pinça, scroll ou controle) antes de guardar.
+function cropImage(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onerror = () => resolve(null);
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(null);
+      img.onload = () => {
+        const W = 800; const H = 600;
+        const fit = Math.min(W / img.width, H / img.height);
+        let sc = fit; let tx = 0; let ty = 0;
+        const canvas = h('canvas', { width: W, height: H, class: 'crop-canvas', 'aria-label': 'Área da imagem: arraste para mover' });
+        const ctx = canvas.getContext('2d');
+        const zoom = h('input', { type: 'range', min: String(fit * 0.5), max: String(fit * 6), step: 'any', value: String(sc), 'aria-label': 'Zoom' });
+        const draw = () => {
+          ctx.fillStyle = '#f2f2f2'; ctx.fillRect(0, 0, W, H);
+          const w = img.width * sc; const hh = img.height * sc;
+          ctx.drawImage(img, W / 2 + tx - w / 2, H / 2 + ty - hh / 2, w, hh);
+          zoom.value = String(sc);
+        };
+        const zoomAt = (px, py, ns) => {
+          ns = Math.min(fit * 6, Math.max(fit * 0.5, ns));
+          const k = ns / sc;
+          tx = px + (W / 2 + tx - px) * k - W / 2;
+          ty = py + (H / 2 + ty - py) * k - H / 2;
+          sc = ns; draw();
+        };
+        const toCanvas = (e) => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height, k: W / r.width }; };
+        const pts = new Map(); let lastDist = 0;
+        canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, toCanvas(e)); lastDist = 0; });
+        canvas.addEventListener('pointermove', (e) => {
+          if (!pts.has(e.pointerId)) return;
+          const prev = pts.get(e.pointerId); const cur = toCanvas(e);
+          pts.set(e.pointerId, cur);
+          if (pts.size === 1) { tx += cur.x - prev.x; ty += cur.y - prev.y; draw(); }
+          else if (pts.size === 2) {
+            const [a, b] = [...pts.values()];
+            const d = Math.hypot(a.x - b.x, a.y - b.y);
+            if (lastDist) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, sc * d / lastDist);
+            lastDist = d;
+          }
+        });
+        const up = (e) => { pts.delete(e.pointerId); lastDist = 0; };
+        canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+        canvas.addEventListener('wheel', (e) => { e.preventDefault(); const c = toCanvas(e); zoomAt(c.x, c.y, sc * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
+        zoom.addEventListener('input', () => zoomAt(W / 2, H / 2, Number(zoom.value)));
+        const finish = (ok) => {
+          let out = null;
+          if (ok) {
+            for (const [w, q] of [[800, 0.74], [640, 0.7], [520, 0.64], [400, 0.58], [320, 0.5]]) {
+              const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * 3 / 4);
+              c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+              const data = c.toDataURL('image/jpeg', q);
+              if (data.length <= 95000) { out = data; break; }
+            }
+            if (!out) toast('Imagem grande demais. Tente reduzir o zoom ou usar outra foto.');
+          }
+          dlg.close(); resolve(out);
+        };
+        const dlg = modal('treino-dialog crop-dialog',
+          h('h2', {}, 'Ajustar imagem'),
+          h('p', { class: 'muted small-text' }, 'Arraste para mover. Use pinça, scroll do mouse ou o controle para aumentar e reduzir.'),
+          canvas,
+          h('div', { class: 'crop-zoom' }, h('span', {}, '−'), zoom, h('span', {}, '+')),
+          h('div', { class: 'actions' },
+            btn('Caber inteira', () => { sc = fit; tx = 0; ty = 0; draw(); }, 'btn small ghost'),
+            h('span', { class: 'grow' }),
+            btn('Cancelar', () => finish(false)),
+            btn('Usar imagem', () => finish(true), 'btn primary')));
+        dlg.addEventListener('close', () => resolve(null));
+        draw();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// Observações de execução em cartões (posição, movimento, respiração e extras).
+const OBS_PARTS = [['pos', 'Posição do corpo', '🧍'], ['mov', 'Movimento', '↕'], ['resp', 'Respiração', '🌬'], ['obs', 'Outras observações', '📝']];
+function obsBlocks(ex) {
+  const parts = OBS_PARTS.filter(([k]) => String(ex?.[k] || '').trim());
+  if (!parts.length) return null;
+  return h('div', { class: 'obs-cards' }, parts.map(([k, label, icon]) => h('section', { class: 'obs-card obs-' + k },
+    h('h4', {}, h('span', { 'aria-hidden': 'true' }, icon), ' ' + label),
+    h('p', {}, String(ex[k])))));
+}
+
 function externalImageUrls(ex) {
   const list = [localPhoto(ex?.foto) || externalImageUrl(ex?.foto), ...(Array.isArray(ex?.fotos) ? ex.fotos.map(externalImageUrl) : [])].filter(Boolean);
   return [...new Set(list)].slice(0, MAX_EXERCISE_IMAGES);
@@ -148,7 +246,13 @@ export function exerciseImage(ex, cls = 'tr-img') {
 function exerciseForm(item, after) {
   const nome = h('input', { type: 'text', value: item?.nome || '', maxlength: 80, placeholder: 'Ex.: Agachamento livre' });
   const grupo = h('select', { value: item?.grupo || 'Outro', 'aria-label': 'Grupo muscular' }, GRUPOS.map((g) => h('option', { value: g }, g)));
-  const obs = h('textarea', { rows: 3, maxlength: 600, placeholder: 'Dicas de execução (opcional)' }, item?.obs || '');
+  const area = (v, ph) => { const t = h('textarea', { rows: 3, maxlength: 700, placeholder: ph }, v || ''); const grow = () => { t.style.height = 'auto'; t.style.height = Math.min(320, t.scrollHeight + 2) + 'px'; }; t.addEventListener('input', grow); setTimeout(grow, 0); return t; };
+  const obsIn = {
+    pos: area(item?.pos, 'Ex.: pés na largura dos ombros, coluna reta, abdômen firme, olhar à frente.'),
+    mov: area(item?.mov, 'Ex.: desça controlando por 2 s, pare com as coxas paralelas ao chão e suba empurrando o chão.'),
+    resp: area(item?.resp, 'Ex.: inspire na descida, expire na subida. Não prenda o ar.'),
+    obs: area(item?.obs, 'Erros comuns, cuidados, variações…'),
+  };
   let fotos = Array.isArray(item?.fotos)
     ? item.fotos.map(externalImageUrl).filter(Boolean).slice(0, MAX_EXERCISE_IMAGES)
     : [externalImageUrl(item?.foto)].filter(Boolean);
@@ -222,7 +326,7 @@ function exerciseForm(item, after) {
   const file = h('input', { type: 'file', accept: 'image/*', class: 'visually-hidden', onchange: async () => {
     const f = file.files?.[0];
     if (!f) return;
-    try { foto = await shrink(f); paintPreview(); removeFoto.hidden = false; } catch { toast('Não consegui ler essa imagem.'); }
+    const out = await cropImage(f); file.value = ''; if (out) { foto = out; paintPreview(); removeFoto.hidden = false; } else if (!out) { /* cancelado */ }
   } });
   const removeFoto = btn('Remover foto', () => { foto = ''; removeFoto.hidden = true; paintPreview(); }, 'btn small ghost');
   removeFoto.hidden = !foto;
@@ -246,7 +350,10 @@ function exerciseForm(item, after) {
         fotos: cleanFotos,
         foto,
         intervalo: seg,
-        obs: obs.value.trim(),
+        obs: obsIn.obs.value.trim(),
+        pos: obsIn.pos.value.trim(),
+        mov: obsIn.mov.value.trim(),
+        resp: obsIn.resp.value.trim(),
       }, item?.id);
       dlg.close();
       toast(item ? 'Exercício atualizado.' : 'Exercício criado.');
@@ -263,7 +370,9 @@ function exerciseForm(item, after) {
         prev,
         h('label', { class: 'tr-interval' }, h('span', {}, 'Segundos antes de trocar de imagem'), intervalo),
       ),
-      field('Observações', obs),
+      h('div', { class: 'field obs-editor' },
+        h('span', { class: 'field-label' }, 'Como executar', info('Aparece na visão geral do treino e durante cada série. Escreva do jeito que a pessoa precisa ler.')),
+        OBS_PARTS.map(([k, label, icon]) => h('label', { class: 'obs-field obs-' + k }, h('span', {}, icon + ' ' + label), obsIn[k]))),
       h('div', { class: 'actions' },
         item ? btn('Apagar', () => {
           const used = store.list('treino').filter((t) => (t.itens || []).some((i) => i.ex === item.id)).length;
@@ -317,7 +426,7 @@ function workoutForm(item) {
         h('div', { class: 'tr-item-top' }, dragHandle('Arrastar para reordenar'), sel, btn('✕', () => { itens = itens.filter((x) => x !== it); if (itens[0]) itens[0].ss = false; paint(); }, 'btn small ghost danger-text')),
         h('div', { class: 'tr-item-fields' },
           field('Séries', 'series', 'number', 'quantas vezes', { min: 1, max: 20 }),
-          field('Repetições', 'reps', 'text', 'por série'),
+          field('Repetições ou tempo', 'reps', 'text', '10 ou 45s'),
           field('Carga', 'carga', 'text', 'peso (opcional)'),
           field('Descanso (s)', 'descanso', 'number', 'após a série', { min: 0, max: 900 })),
         idx > 0 ? h('label', { class: 'check tr-ss' },
@@ -373,17 +482,17 @@ function player(t) {
   const blocks = blocksOf(t);
   if (!blocks.length) { toast('Este treino não tem exercícios válidos.'); return; }
   const totalSets = blocks.reduce((n, b) => n + b.list.reduce((m, x) => m + x.series, 0), 0);
-  let st = { b: 0, r: 1, e: 0, phase: 'work', restLeft: 0, restTotal: 0, next: null, setsDone: 0, logLen: 0 };
+  let st = { b: 0, r: 1, e: 0, phase: 'overview', restLeft: 0, restTotal: 0, next: null, setsDone: 0, logLen: 0 };
   const log = []; let inputs = null;
   const stack = [];
   let paused = false; let pausedAt = 0; let pausedTotal = 0;
-  const startedAt = Date.now();
+  let startedAt = Date.now(); let frozen = null; let endAt = 0;
   let tick = null; let lock = null; let finished = false;
   const dlg = h('dialog', { class: 'treino-player' });
   const body = h('div', { class: 'tp-body' });
   dlg.append(body);
 
-  const elapsed = () => Math.floor((Date.now() - startedAt - pausedTotal - (paused ? Date.now() - pausedAt : 0)) / 1000);
+  const elapsed = () => frozen != null ? frozen : Math.floor((Date.now() - startedAt - pausedTotal - (paused ? Date.now() - pausedAt : 0)) / 1000);
   const entryAt = (s) => blocks[s.b].list.filter((x) => x.series >= s.r)[s.e];
   const commit = (s) => { stack.push(st); st = s; paint(); };
 
@@ -391,13 +500,11 @@ function player(t) {
     const b = blocks[st.b];
     const here = b.list.filter((x) => x.series >= st.r);
     const setsDone = st.setsDone + 1;
-    if (inputs) {
-      const planned = String(inputs.entry.it.reps || '');
-      const typed = inputs.reps.value.trim();
-      const reps = typed !== '' ? Number(typed) : /^\d+$/.test(planned) ? Number(planned) : null;
-      log.length = st.logLen;
-      log.push({ ex: inputs.entry.ex.id, nome: inputs.entry.ex.nome, item: inputs.entry.idx, serie: st.r, planReps: planned, reps, carga: inputs.carga.value.trim(), planCarga: String(inputs.entry.it.carga || ''), ss: b.list.length > 1 });
-    }
+    st = { ...st, setRun: false, setLeft: 0 };
+    const cur0 = here[st.e];
+    const plannedReps = String(cur0.it.reps || '');
+    log.length = st.logLen;
+    log.push({ ex: cur0.ex.id, nome: cur0.ex.nome, item: cur0.idx, serie: st.r, planReps: plannedReps, reps: timeSecs(plannedReps) ?? (/^\d+$/.test(plannedReps) ? Number(plannedReps) : null), carga: String(cur0.it.carga || ''), planCarga: String(cur0.it.carga || ''), ss: b.list.length > 1 });
     if (st.e < here.length - 1) return commit({ ...st, e: st.e + 1, setsDone, logLen: log.length, phase: 'work' });     // superset: segue sem descanso
     if (st.r < b.rounds) return commit({ ...st, r: st.r + 1, e: 0, setsDone, logLen: log.length, phase: b.rest > 0 ? 'rest' : 'work', restLeft: b.rest, restTotal: b.rest });
     commit({ ...st, setsDone, logLen: log.length, phase: b.rest > 0 ? 'rest-last' : 'between', restLeft: b.rest, restTotal: b.rest });
@@ -415,12 +522,19 @@ function player(t) {
     if (!log.length) return;
     store.save('treinolog', { treinoId: t.id, nome: t.nome, date: ymd(new Date(startedAt)), start: startedAt, end: Date.now(), min: Math.max(1, Math.round(elapsed() / 60)), parcial: !!parcial, sets: log.slice() });
   };
+  // Fim: confere o que foi diferente do planejado (reps e carga) e só então salva.
   const finish = () => {
+    clearInterval(tick); frozen = elapsed(); endAt = Date.now();
+    if (!log.length) return complete();
+    st = { ...st, phase: 'review' };
+    paint();
+  };
+  const complete = () => {
     finished = true; clearInterval(tick);
     const secs = elapsed();
     const min = Math.max(1, Math.round(secs / 60));
     saveLog(false);
-    store.save('session', { date: ymd(new Date(startedAt)), start: startedAt, end: Date.now(), min, cat: 'corpo', label: 'Treino: ' + t.nome });
+    store.save('session', { date: ymd(new Date(startedAt)), start: startedAt, end: endAt || Date.now(), min, cat: 'corpo', label: 'Treino: ' + t.nome });
     body.replaceChildren(
       h('div', { class: 'tp-center' },
         h('h1', {}, 'Treino concluído'), h('p', { class: 'tp-big' }, mmss(secs)),
@@ -455,27 +569,69 @@ function player(t) {
   const back = () => { if (stack.length) { st = stack.pop(); log.length = st.logLen; if (st.phase === 'rest' || st.phase === 'rest-last') st.restLeft = st.restTotal; paint(); } };
   const skipRest = () => { st = { ...st, restLeft: 0 }; restOver(); };
 
+  const repsOf = (it) => (it.reps ? (timeSecs(it.reps) != null ? it.reps : it.reps + ' reps') : 'reps livres');
+  const entryCard = (x, big) => h('div', { class: 'tp-next-card' },
+    exerciseImage(x.ex, big ? 'tp-img' : 'tp-thumb'),
+    h('div', {}, h('strong', {}, x.ex.nome), h('p', { class: 'muted' }, `${x.series}× ${repsOf(x.it)}${x.it.carga ? ' · ' + x.it.carga : ''}`)));
+  const begin = () => { startedAt = Date.now(); pausedTotal = 0; st = { ...st, phase: 'work' }; stack.length = 0; paint(); };
+
   function paint() {
     if (finished) return;
+    if (st.phase === 'overview') {
+      body.replaceChildren(
+        h('div', { class: 'tp-head' }, h('div', { class: 'tp-controls' }, btn('✕ Fechar', () => dlg.close(), 'btn ghost')), h('div', { class: 'tp-title' }, h('strong', {}, t.nome), h('small', { class: 'muted' }, ` ${blocks.length} exercício${blocks.length > 1 ? 's' : ''} · ${totalSets} séries`))),
+        h('div'),
+        h('div', { class: 'tp-overview' }, blocks.map((b, n) => h('section', { class: 'tp-ov-block' },
+          b.list.length > 1 ? h('p', { class: 'tp-label' }, 'Superset · sem descanso entre os exercícios') : null,
+          b.list.map((x) => h('article', { class: 'tp-ov-item' },
+            h('div', { class: 'tp-ov-top' }, exerciseImage(x.ex, 'tp-thumb'),
+              h('div', {}, h('strong', {}, `${n + 1}. ${x.ex.nome}`),
+                h('p', { class: 'muted' }, `${x.series} séries × ${repsOf(x.it)}${x.it.carga ? ' · ' + x.it.carga : ''}${b.rest ? ' · descanso ' + mmss(b.rest) : ''}`))),
+            obsBlocks(x.ex)))))),
+        h('div', { class: 'tp-bottom' }, btn('Começar treino ▶', begin, 'btn primary big tp-done')));
+      return;
+    }
+    if (st.phase === 'review') {
+      const rows = log.map((l, n) => ({ l, n }));
+      const fields = rows.map(({ l }) => {
+        const reps = h('input', { type: 'number', min: '0', max: '999', inputmode: 'numeric', value: l.reps ?? '', placeholder: l.planReps || 'reps', 'aria-label': 'Repetições feitas' });
+        const carga = h('input', { type: 'text', value: l.carga || '', placeholder: 'carga', 'aria-label': 'Carga usada' });
+        return { l, reps, carga };
+      });
+      const save = () => {
+        fields.forEach(({ l, reps, carga }) => { const v = reps.value.trim(); l.reps = v !== '' ? Number(v) : null; l.carga = carga.value.trim(); });
+        complete();
+      };
+      body.replaceChildren(
+        h('div', { class: 'tp-head' }, h('div', { class: 'tp-title' }, h('strong', {}, 'Treino concluído'), h('small', { class: 'muted' }, ' ' + mmss(elapsed())))),
+        h('div'),
+        h('div', { class: 'tp-overview' },
+          h('p', { class: 'muted' }, 'Altere só o que foi diferente do planejado. O que ficar igual é salvo como planejado.'),
+          fields.map(({ l, reps, carga }) => h('div', { class: 'tp-review-row' },
+            h('div', { class: 'grow' }, h('strong', {}, l.nome), h('small', { class: 'muted' }, ` série ${l.serie} · plano: ${l.planReps || '—'}${l.planCarga ? ' · ' + l.planCarga : ''}`)),
+            reps, carga))),
+        h('div', { class: 'tp-bottom' }, btn('Salvar treino ✓', save, 'btn primary big tp-done')));
+      return;
+    }
     const b = blocks[st.b];
     const done = st.setsDone;
-    const top = h('div', { class: 'tp-top' },
-      h('div', {}, h('strong', {}, t.nome), h('small', { class: 'muted' }, ` Exercício ${st.b + 1}/${blocks.length}`)),
-      h('span', { class: 'tp-clock', id: 'tp-clock' }, mmss(elapsed())));
+    const head = h('div', { class: 'tp-head' },
+      h('div', { class: 'tp-controls' }, btn('‹ Voltar', back, 'btn ghost'), btn(paused ? '▶ Continuar' : '❚❚ Pausar', togglePause, 'btn'), btn('■ Parar', stop, 'btn danger')),
+      h('div', { class: 'tp-title' }, h('strong', {}, t.nome), h('small', { class: 'muted' }, ` Exercício ${st.b + 1}/${blocks.length}`)));
     const prog = h('div', { class: 'tp-prog', role: 'progressbar', 'aria-valuenow': String(done), 'aria-valuemax': String(totalSets) }, h('i', { style: `width:${Math.round(done / totalSets * 100)}%` }));
-    const controls = h('div', { class: 'tp-controls' },
-      btn('‹ Voltar', back, 'btn ghost'), btn(paused ? '▶ Continuar' : '❚❚ Pausar', togglePause, 'btn'), btn('■ Parar', stop, 'btn danger'));
-    let main;
+    const clock = h('span', { class: 'tp-clock', id: 'tp-clock' }, mmss(elapsed()));
+    let main; let action = null;
     if (paused) {
-      main = h('div', { class: 'tp-center' }, h('h1', {}, 'Treino pausado'), h('p', { class: 'tp-big' }, mmss(elapsed())), btn('▶ Continuar', togglePause, 'btn primary big'));
+      main = h('div', { class: 'tp-center' }, h('h1', {}, 'Treino pausado'), btn('▶ Continuar', togglePause, 'btn primary big'));
     } else if (st.phase === 'rest' || st.phase === 'rest-last') {
-      const upNext = st.phase === 'rest-last' ? (st.b < blocks.length - 1 ? blocks[st.b + 1].list.map((x) => x.ex.nome).join(' + ') : 'Fim do treino') : entryAt({ ...st, e: 0 })?.ex.nome;
-      main = h('div', { class: 'tp-center' },
+      const nextEntries = st.phase === 'rest-last' ? (st.b < blocks.length - 1 ? blocks[st.b + 1].list : []) : [entryAt({ ...st, e: 0 })].filter(Boolean);
+      main = h('div', { class: 'tp-center tp-rest' },
         h('p', { class: 'tp-label' }, 'Descanso'), h('p', { class: 'tp-big', id: 'tp-rest' }, mmss(st.restLeft)),
         h('div', { class: 'tp-ring' }, h('i', { id: 'tp-rest-bar', style: `width:${st.restTotal ? Math.round((1 - st.restLeft / st.restTotal) * 100) : 100}%` })),
-        h('p', { class: 'muted' }, (st.phase === 'rest-last' ? 'Depois: ' : 'Próxima série: ') + upNext),
+        h('p', { class: 'muted' }, st.phase === 'rest-last' ? 'Depois:' : `Próxima: série ${st.r}`),
+        nextEntries.length ? nextEntries.map((x) => entryCard(x, false)) : h('p', {}, 'Fim do treino'),
         h('div', { class: 'tp-actions' }, btn('+15 s', () => { st = { ...st, restLeft: st.restLeft + 15, restTotal: st.restTotal + 15 }; paint(); }, 'btn'),
-          st.phase === 'rest-last' ? btn(st.b >= blocks.length - 1 ? 'Finalizar treino' : 'Próximo exercício', nextExercise, 'btn primary big') : btn('Pular descanso', skipRest, 'btn primary big')));
+          st.phase === 'rest-last' ? btn(st.b >= blocks.length - 1 ? 'Finalizar treino' : 'Próximo exercício', nextExercise, 'btn primary') : btn('Pular descanso', skipRest, 'btn primary')));
     } else if (st.phase === 'between') {
       main = h('div', { class: 'tp-center' }, h('h1', {}, 'Exercício concluído'),
         btn(st.b >= blocks.length - 1 ? 'Finalizar treino' : 'Próximo exercício', nextExercise, 'btn primary big'));
@@ -483,35 +639,30 @@ function player(t) {
       const here = b.list.filter((x) => x.series >= st.r);
       const cur = here[st.e];
       const label = b.list.length > 1 ? `Superset · ${st.e + 1}/${here.length} · rodada ${st.r}/${b.rounds}` : `Série ${st.r} de ${cur.series}`;
-      const carga = h('input', { type: 'text', value: cur.it.carga || '', placeholder: 'Carga', 'aria-label': 'Carga usada', class: 'tp-carga' });
-      carga.addEventListener('change', () => {
-        const fresh = store.get(t.id);
-        if (!fresh) return;
-        const itens = (fresh.itens || []).map((x, n) => (n === cur.idx ? { ...x, carga: carga.value.trim() } : x));
-        store.patch(t.id, { itens });
-        cur.it.carga = carga.value.trim();
-      });
-      const planned = String(cur.it.reps || '');
-      const repsIn = h('input', { type: 'number', min: '0', max: '999', inputmode: 'numeric', value: /^\d+$/.test(planned) ? planned : '', placeholder: planned || 'Reps', 'aria-label': 'Repetições feitas', class: 'tp-carga' });
-      inputs = { entry: cur, reps: repsIn, carga };
       main = h('div', { class: 'tp-work' },
         exerciseImage(cur.ex, 'tp-img'),
         h('div', { class: 'tp-info' },
           h('p', { class: 'tp-label' }, label), h('h1', {}, cur.ex.nome),
-          h('p', { class: 'tp-reps' }, (cur.it.reps ? cur.it.reps + ' repetições' : 'Sem repetições definidas')),
-          h('label', { class: 'tp-carga-row' }, h('span', {}, 'Repetições feitas'), repsIn),
-          h('label', { class: 'tp-carga-row' }, h('span', {}, 'Carga'), carga),
-          cur.ex.obs ? h('p', { class: 'muted' }, cur.ex.obs) : null,
-          b.list.length > 1 && st.e < here.length - 1 ? h('p', { class: 'muted small-text' }, 'Depois: ' + here[st.e + 1].ex.nome + ' (sem descanso)') : null),
-        btn('Série concluída ✓', doneSet, 'btn primary big tp-done'));
+          h('p', { class: 'tp-reps' }, (cur.it.reps ? (timeSecs(cur.it.reps) != null ? 'Por ' + cur.it.reps : cur.it.reps + ' repetições') : 'Sem repetições definidas') + (cur.it.carga ? ' · ' + cur.it.carga : '')),
+          timeSecs(cur.it.reps) != null ? h('div', { class: 'tp-settimer' },
+            h('p', { class: 'tp-big', id: 'tp-set' }, mmss(st.setRun || st.setLeft ? st.setLeft : timeSecs(cur.it.reps))),
+            btn(st.setRun ? '❚❚ Pausar tempo' : (st.setLeft ? '▶ Continuar tempo' : '▶ Iniciar tempo'), () => { st = { ...st, setRun: !st.setRun, setLeft: st.setLeft || timeSecs(cur.it.reps) }; paint(); }, 'btn primary')) : null,
+          obsBlocks(cur.ex),
+          b.list.length > 1 && st.e < here.length - 1 ? h('p', { class: 'muted small-text' }, 'Depois: ' + here[st.e + 1].ex.nome + ' (sem descanso)') : null));
+      action = btn('Série concluída ✓', doneSet, 'btn primary big tp-done');
     }
-    body.replaceChildren(top, prog, main, controls);
+    body.replaceChildren(head, prog, main, h('div', { class: 'tp-bottom' }, clock, action));
   }
 
   // relógio e descanso (1 s)
   tick = setInterval(() => {
     if (paused || finished) return;
     const clock = body.querySelector('#tp-clock'); if (clock) clock.textContent = mmss(elapsed());
+    if (st.phase === 'work' && st.setRun) {
+      st.setLeft -= 1;
+      if (st.setLeft <= 0) { chime(); try { navigator.vibrate?.([300, 120, 300]); } catch { /* sem vibração */ } return doneSet(); }
+      const sl = body.querySelector('#tp-set'); if (sl) sl.textContent = mmss(st.setLeft);
+    }
     if (st.phase === 'rest' || st.phase === 'rest-last') {
       st.restLeft -= 1;
       if (st.restLeft <= 0) return restOver();
