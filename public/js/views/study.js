@@ -39,7 +39,7 @@ export function render(root) {
   // ---------- horas da semana ----------
   const perDay = days.map((d) => sum(sessions.filter((s) => s.date === ymd(d) && counts(s.cat)).map((s) => s.min)));
   const weekTotal = sum(perDay);
-  const weekMeta = S.meta * 60 * 6; // domingo é livre de olimpíada
+  const weekMeta = S.meta * 60 * 7; // meta semanal conta os 7 dias
   const bars = h(
     'div',
     { class: 'columns', role: 'img', vars: { '--meta': `${(S.meta / scale) * 100}%` }, 'aria-label': `Horas efetivas por dia: ${perDay.map((m, i) => `${studyDays[i]} ${fmtH(m)}`).join(', ')}` },
@@ -68,7 +68,7 @@ export function render(root) {
     'section',
     { class: 'block' },
     h('div', { class: 'block-head' }, h('h2', {}, 'Horas da semana'), h('span', { class: 'muted' }, `${fmtDate(ymd(days[0]))} a ${fmtDate(ymd(days[6]))}`)),
-    h('p', { class: 'lead' }, `${fmtH(weekTotal)} de ${fmtH(weekMeta)} de estudo. Toque em um dia para abrir a folha dele. `, info(`A meta semanal conta 6 dias: domingo é livre. Só os tipos marcados em Configurações contam como estudo. A linha tracejada marca a meta de ${S.meta}h por dia.`)),
+    h('p', { class: 'lead' }, `${fmtH(weekTotal)} de ${fmtH(weekMeta)} de estudo. Toque em um dia para abrir a folha dele. `, info(`A meta semanal conta os 7 dias (meta diária × 7). Só os tipos marcados em Configurações contam como estudo. A linha tracejada marca a meta de ${S.meta}h por dia.`)),
     bars,
     timeTable,
     byCat.length ? null : h('p', { class: 'muted' }, 'Nenhuma sessão cronometrada nesta semana.'),

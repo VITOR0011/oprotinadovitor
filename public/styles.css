@@ -7887,3 +7887,13 @@ dialog.treino-player::backdrop { background: var(--paper); }
 }
 
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+
+/* Vista compacta de Hábitos, resumo de Registrar tempo e respiro do botão + */
+.habits-table.is-compact .habit-actions,.habits-table.is-compact .habit-goal{display:none}
+.habits-table.is-compact .habit-card{padding-block:6px;box-shadow:none;border-radius:10px}
+.habits-table.is-compact .habit-name-info strong{cursor:pointer}
+.timer-config-details>summary{cursor:pointer;font-weight:600;padding:6px 0;list-style:none}
+.timer-config-details>summary::before{content:'▸ ';}
+.timer-config-details[open]>summary::before{content:'▾ ';}
+.overdue-bulk{display:flex;justify-content:flex-end;margin:6px 0}
+main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}

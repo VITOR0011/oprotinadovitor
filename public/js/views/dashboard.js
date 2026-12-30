@@ -19,6 +19,12 @@ function openOverdue() {
     dlg.replaceChildren(h('div', { class: 'day-sheet' },
       h('h2', {}, `${n} pendência${n > 1 ? 's' : ''}`),
       h('p', { class: 'muted small-text' }, '“Não concluída” é definitivo: o item fica registrado com o X vermelho e deixa de ser cobrado.'),
+      n > 1 ? h('div', { class: 'overdue-bulk' }, h('button', { class: 'btn small danger', onclick: () => {
+        if (!confirm(`Marcar as ${n} pendências como não concluídas? Isso é definitivo.`)) return;
+        habits.forEach((x) => setHabitState(x.id, yesterday, 'failed'));
+        list.forEach((t) => store.patch(t.id, { naoFeita: true }));
+        paint();
+      } }, 'Marcar tudo como não concluído')) : null,
       habits.length ? h('h3', { class: 'overdue-sub' }, 'Hábitos de ontem') : null,
       habits.length ? h('ul', { class: 'overdue-list' }, habits.map((x) => h('li', {},
         h('div', { class: 'grow' }, h('strong', {}, x.nome), h('small', { class: 'muted' }, ' ficou sem resposta ontem')),

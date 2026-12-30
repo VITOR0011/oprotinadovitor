@@ -6,6 +6,9 @@ import { habitLogId, isDone, isFailed, setHabitState, streak, weekDays } from '.
 import { habitForm } from '../forms.js';
 
 let offset = 0;
+const COMPACT_KEY = 'rotinas:habits-compact';
+const isCompact = () => { try { return localStorage.getItem(COMPACT_KEY) === '1'; } catch { return false; } };
+const setCompact = (v) => { try { localStorage.setItem(COMPACT_KEY, v ? '1' : '0'); } catch {} };
 
 function baseSort(a, b) {
   const categoryOrder = (id) => {
@@ -89,7 +92,7 @@ export function render(root) {
       h('div', { class: 'habit-name' },
         dragHandle('Reordenar hábito ' + item.nome),
         h('div', { class: 'habit-name-info' },
-          h('strong', {}, item.nome),
+          h('strong', { onclick: () => { if (isCompact()) habitForm(item); } }, item.nome),
           store.get(item.goalId)?.titulo ? h('a', { class: 'habit-goal', href: '#/metas', title: 'Meta associada' }, '◎ ' + store.get(item.goalId).titulo) : null,
           item.hora ? h('small', {}, item.fim ? item.hora + '–' + item.fim : item.hora) : item.fim ? h('small', {}, 'até ' + item.fim) : null,
         ),
@@ -114,11 +117,12 @@ export function render(root) {
         h('button', { class: 'btn', onclick: () => ((offset -= 1), render(root)) }, 'Anterior'),
         offset !== 0 ? h('button', { class: 'btn', onclick: () => ((offset = 0), render(root)) }, 'Esta semana') : null,
         h('button', { class: 'btn', onclick: () => ((offset += 1), render(root)) }, 'Próxima'),
+        h('button', { class: 'btn', title: 'Alterna entre lista completa e compacta', onclick: () => { setCompact(!isCompact()); render(root); } }, isCompact() ? 'Vista completa' : 'Vista compacta'),
         h('button', { class: 'btn primary', onclick: () => habitForm() }, 'Novo hábito'),
       ),
     ),
     habits.length
-      ? h('div', { class: 'sheet-wrap habits-table' },
+      ? h('div', { class: 'sheet-wrap habits-table' + (isCompact() ? ' is-compact' : '') },
           h('div', { class: 'habit-table-head' },
             h('span', { class: 'habit-head-label' }, 'Hábito'),
             dayHead,

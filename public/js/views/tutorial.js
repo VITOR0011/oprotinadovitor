@@ -7,6 +7,10 @@ const sections = [
   ['Estudo e Olimpíadas', 'A página Estudo acompanha as horas registradas e o caderno de erros. Em Mais → Competições e revisão você encontra a lista de olimpíadas e o balanço semanal.'],
   ['Central', 'Escolha uma área — Espiritual, OBMEP e OBM, outras olimpíadas, Escola, CTC, Corpo ou Pessoal. Dentro dela, guarde links e vídeos, faça anotações, organize planos e registre revisões.'],
   ['Caderno', 'Fotografe ou cole sua programação para transformar o conteúdo em tarefas. Confira cada item antes de salvar: a leitura automática pode interpretar algo errado.'],
+  ['Treino', 'Cadastre exercícios (com fotos e tempo de alternância) e monte treinos por dia da semana. O modo tela cheia guia série a série e registra repetições e carga; o histórico compara com a vez anterior e mostra a evolução.'],
+  ['Anotações', 'Editor em blocos: digite “/” para escolher o tipo, use atalhos de Markdown, pastas, etiquetas, capa e ícone. Salva sozinho; Ctrl+Z desfaz e Ctrl+Shift+Z refaz.'],
+  ['Hábito que não se aplica hoje', 'Na Folha do dia, toque no nome do hábito para marcá-lo como “não aplicado” e escolher o motivo. Ele sai da conta do dia, não quebra a sequência e não gera lembrete.'],
+  ['Hábitos ligados a metas', 'Ao editar um hábito, associe-o a uma meta. Os estados da bolinha são três: feito, não concluído e sem resposta. A semana começa no domingo, e a meta semanal de estudo conta os 7 dias.'],
   ['Sincronização e backup', 'Os dados ficam no aparelho e são sincronizados com o servidor quando há internet. Baixe um backup periodicamente; ele é uma cópia independente.'],
   ['Lembretes e configurações', 'Em Mais → Sistema → Configurações, ajuste metas, princípios e notificações. Ative os lembretes em cada aparelho. O push pode funcionar com o Rotinas fechado; notificações locais exigem que o site esteja aberto.'],
 ];
