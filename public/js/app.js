@@ -567,13 +567,24 @@ let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;
+  let dismissedAt = 0;
+  try { dismissedAt = Number(localStorage.getItem('rotinas:install-dismissed') || 0); } catch { /* sem armazenamento */ }
+  if (Date.now() - dismissedAt < 14 * 86400000) return; // dispensado: só reaparece depois de 14 dias
   let button = document.getElementById('install-app-button');
   if (!button) {
     button = document.createElement('button');
     button.id = 'install-app-button';
     button.className = 'install-app-button';
     button.type = 'button';
-    button.textContent = 'Instalar aplicativo';
+    button.append('Instalar aplicativo');
+    const x = document.createElement('span');
+    x.className = 'install-x'; x.textContent = '✕'; x.title = 'Dispensar'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Dispensar convite de instalação');
+    x.addEventListener('click', (e) => {
+      e.stopPropagation();
+      try { localStorage.setItem('rotinas:install-dismissed', String(Date.now())); } catch { /* ok */ }
+      button.remove();
+    });
+    button.append(x);
     document.body.append(button);
     button.addEventListener('click', async () => {
       if (!deferredInstallPrompt) return;

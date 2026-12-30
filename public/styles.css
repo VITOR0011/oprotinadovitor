@@ -5036,9 +5036,10 @@ main > .home-panel {
   color: inherit;
   font: inherit;
   text-align: left;
-  text-decoration: underline;
+  text-decoration: none;
   cursor: pointer;
 }
+.linklike:hover, .linklike:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Botão de informação */
 .info {
@@ -7872,3 +7873,17 @@ dialog.treino-player::backdrop { background: var(--paper); }
   .tr-day small { display: none; }
   .tr-hero-actions .btn.big { flex: 1; }
 }
+
+.install-app-button .install-x { margin-left: 10px; padding: 0 4px; opacity: 0.6; font-size: 1rem; line-height: 1; }
+.install-app-button .install-x:hover { opacity: 1; }
+
+/* Hábitos no celular: cartão compacto, ações na mesma linha do nome */
+@media (max-width: 720px) {
+  .habit-card > .habit-name { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto !important; grid-template-areas: "h i a" !important; align-items: center !important; gap: 8px !important; padding-bottom: 6px; }
+  .habit-card > .habit-name > .drag-handle { grid-column: 1 !important; grid-row: 1 !important; }
+  .habit-card > .habit-name > .habit-name-info { grid-column: 2 !important; grid-row: 1 !important; min-width: 0; }
+  .habit-card > .habit-name > .habit-actions { grid-column: 3 !important; grid-row: 1 !important; display: flex !important; flex-direction: row !important; gap: 2px; border: 0 !important; padding: 0 !important; margin: 0 !important; width: auto !important; }
+  .habit-card .habit-actions .btn { min-height: 32px; padding: 0 8px; font-size: 0.8rem; }
+}
+
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }

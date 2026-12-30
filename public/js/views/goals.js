@@ -141,17 +141,17 @@ function goalCard(goal) {
             h('span', { class: 'time', title: 'Sequência atual' }, streak(x) + ' seguidos'));
         }))
       : null,
-    h('div', { class: 'goal-task-heading' },
+    tasks.length ? h('div', { class: 'goal-task-heading' },
       h('strong', {}, 'Próximas ações'),
-      h('span', { class: 'muted small-text' }, tasks.length ? tasks.length + ' cadastradas' : 'Nenhuma tarefa ainda'),
-    ),
+      h('span', { class: 'muted small-text' }, tasks.length + ' cadastradas'),
+    ) : null,
     tasks.length
       ? h('ul', { class: 'rows tight sortable-tasks' }, tasks.map((task) => taskRow(task, goal.cat)))
       : null,
     h('button', {
       class: 'btn small goal-add-task',
       onclick: () => taskForm(null, { goalId: goal.id, cat: goal.cat }),
-    }, 'Adicionar próxima ação'),
+    }, tasks.length ? '＋ Próxima ação' : '＋ Adicionar a primeira ação'),
   );
 }
 
