@@ -215,7 +215,7 @@ function createQuestion(category, question, entry, data, onChangeSummary) {
   const current = entry.answers[id] || {};
   const status = makeSelect(current.status, prompt, STATUS_OPTIONS, (value) => {
     current.status = value;
-    if (['sim', 'duvida'].includes(value) && current.include == null) current.include = true;
+    current.include = ['sim', 'duvida'].includes(value);
     updateDetail();
     persist();
     onChangeSummary();
