@@ -10,6 +10,7 @@ import * as goals from './views/goals.js';
 import * as habits from './views/habits.js';
 import * as study from './views/study.js';
 import * as central from './views/central.js';
+import { enhanceCentralConscience } from './conscience.js';
 import * as treino from './views/treino.js';
 import * as notas from './views/notas.js';
 import * as olympiads from './views/olympiads.js';
@@ -498,7 +499,9 @@ function rerender() {
   if (!main) return;
   capture(main);
   dispose?.();
-  dispose = currentRoute()[2].render(main) || null;
+  const activeRoute = currentRoute();
+  dispose = activeRoute[2].render(main) || null;
+  if (activeRoute[0] === 'central') enhanceCentralConscience(main);
   enter(main, location.hash.split('#/')[1] || 'inicio');
 }
 
