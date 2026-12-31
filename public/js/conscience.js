@@ -330,6 +330,7 @@ function renderExam(root) {
   const modeTabs = h('nav', { class: 'ec-mode-tabs', 'aria-label': 'Etapas do exame de consciência' });
   const modeDefinitions = [
     ['daily', 'Exame diário'],
+    ['mass', 'Antes da Missa'],
     ['confession', 'Preparar Confissão'],
     ['history', 'Histórico'],
   ];
@@ -337,6 +338,7 @@ function renderExam(root) {
   const renderMode = () => {
     for (const [id, button] of modeButtons) button.setAttribute('aria-pressed', String(mode === id));
     if (mode === 'daily') renderDaily(content, data, selectedDate, (nextDate) => { selectedDate = nextDate; renderMode(); });
+    else if (mode === 'mass') renderMass(content, data, () => { mode = 'daily'; renderMode(); }, () => { mode = 'confession'; renderMode(); });
     else if (mode === 'confession') renderConfession(content, data);
     else renderHistory(content, data, (date) => { selectedDate = date; mode = 'daily'; renderMode(); });
   };
@@ -421,6 +423,78 @@ function renderDaily(root, data, date, onDateChange) {
     ),
     h('div', { class: 'ec-actions' }, finish, completed),
     h('p', { class: 'ec-small' }, 'Oração final: “Senhor Jesus, dai-me a graça de reconhecer meus pecados, arrepender-me sinceramente, reparar o mal que fiz e confiar sempre na vossa misericórdia. Amém.”'),
+  );
+}
+
+function renderMass(root, data, openDaily, openConfession) {
+  const today = todayKey();
+  const entry = data.entries[today] || { answers: {} };
+  const todayFlags = flaggedAnswers(entry);
+  const flaggedSinceConfession = [];
+  for (const [day, record] of Object.entries(data.entries).sort(([a], [b]) => a.localeCompare(b))) {
+    if (data.lastConfessionDate && day <= data.lastConfessionDate) continue;
+    for (const [id, answer] of flaggedAnswers(record)) {
+      const item = QUESTION_INDEX.get(id);
+      if (item) flaggedSinceConfession.push({ day, id, answer, ...item });
+    }
+  }
+  const choice = h('select', { 'aria-label': 'Minha consciência antes da Missa' }, optionNodes([
+    ['', 'Selecione uma opção'],
+    ['nao', 'Não tenho consciência de pecado mortal não confessado'],
+    ['sim', 'Tenho consciência clara de pecado mortal não confessado'],
+    ['duvida', 'Tenho uma dúvida séria sobre uma situação concreta'],
+  ]));
+  const answer = h('div', { class: 'ec-guidance', hidden: true, role: 'status' });
+  choice.addEventListener('change', () => {
+    answer.hidden = !choice.value;
+    if (choice.value === 'sim') {
+      answer.replaceChildren(
+        h('p', {}, 'Se você tem consciência clara de pecado mortal ainda não confessado, a orientação da Igreja é procurar a Confissão sacramental antes de receber a Comunhão. Você pode participar da Missa, rezar e fazer uma comunhão espiritual.'),
+        h('p', {}, 'Não esconda deliberadamente nenhum pecado mortal na Confissão. Procure confessar com simplicidade e confiança na misericórdia de Deus.'),
+      );
+    } else if (choice.value === 'duvida') {
+      answer.replaceChildren(
+        h('p', {}, 'Não transforme uma dúvida em certeza nem tente resolver tudo por uma pontuação. Considere os fatos, a gravidade, o conhecimento e a liberdade envolvidos. Converse com o sacerdote ou confessor; se a dúvida for concreta e não puder esclarecê-la antes da Comunhão, a atitude prudente é aguardar e pedir orientação.'),
+      );
+    } else if (choice.value === 'nao') {
+      answer.replaceChildren(
+        h('p', {}, 'Continue a preparação com recolhimento, arrependimento sincero e desejo de viver em amizade com Deus. A Confissão frequente também é recomendável para os pecados veniais, mas não é necessário confessar-se antes de cada Missa.'),
+      );
+    }
+  });
+  const recent = h('div', { class: 'ec-record-list' });
+  if (flaggedSinceConfession.length) {
+    const groups = new Map();
+    for (const item of flaggedSinceConfession) {
+      if (!groups.has(item.id)) groups.set(item.id, []);
+      groups.get(item.id).push(item);
+    }
+    recent.replaceChildren(...[...groups.values()].map((records) => h('article', { class: 'ec-record' },
+      h('strong', {}, records[0].category),
+      h('p', {}, records[0].prompt),
+      h('p', { class: 'ec-item-meta' }, 'Marcado em: ' + records.map((item) => dateLabel(item.day)).join('; ')),
+    )));
+  } else {
+    recent.append(h('p', { class: 'ec-small' }, 'Nenhum ponto está sinalizado no histórico depois da data da última Confissão. Isso não substitui um exame sincero.'));
+  }
+  mount(root,
+    h('div', { class: 'ec-row' }, h('h2', {}, 'Preparar o coração para a Eucaristia')),
+    h('div', { class: 'ec-guidance' },
+      h('p', {}, 'Antes da Missa, faça um breve exame com sinceridade e paz. O aplicativo é apenas um auxílio de memória e formação da consciência: não consegue julgar sua culpa nem declarar seu estado de graça.'),
+      h('p', {}, 'Para pecado mortal, a Igreja ensina três condições simultâneas: matéria grave, pleno conhecimento e consentimento deliberado. Tentações, pensamentos involuntários e sentimentos que surgem sem escolha não equivalem, por si, a consentimento.'),
+      h('p', {}, 'A Comunhão exige estar em estado de graça. Quem tem consciência de pecado mortal deve procurar a Confissão sacramental antes de comungar (Catecismo, 1385 e 1457).'),
+    ),
+    h('label', { class: 'ec-field' }, h('span', {}, 'Ao examinar minha consciência, reconheço:'), choice),
+    answer,
+    h('section', { class: 'ec-confession' },
+      h('div', { class: 'ec-row' }, h('h3', {}, 'Pontos sinalizados desde a última Confissão'), h('span', { class: 'ec-item-meta' }, String(flaggedSinceConfession.length))),
+      recent,
+    ),
+    h('div', { class: 'ec-actions' },
+      h('button', { type: 'button', class: 'btn primary', onclick: openDaily }, 'Fazer exame completo'),
+      h('button', { type: 'button', class: 'btn', onclick: openConfession }, 'Preparar Confissão'),
+    ),
+    h('p', { class: 'ec-small' }, 'A Missa continua sendo um encontro com Cristo mesmo quando, por prudência, você não recebe a Comunhão. Você pode participar plenamente da celebração e unir-se a Ele em oração.'),
   );
 }
 
