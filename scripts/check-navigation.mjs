@@ -221,6 +221,8 @@ for (const token of [
   "rotinas:exame-consciencia:v1",
   'lastConfessionDate',
   'Preparar a Confissão',
+  'Antes da Missa',
+  'function renderMass(root, data, openDaily, openConfession)',
   'matéria grave',
   'consentimento',
   'Mandamentos da Igreja',
