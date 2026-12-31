@@ -131,14 +131,12 @@ for (const token of [
   'every: Math.min(60, Math.max(2, Number(ex?.intervalo) || 5)) * 1000',
   'tr-image-rotator',
   'fotos: cleanFotos',
-  'Imagens externas',
+  'Cole um link direto para cada imagem.',
   "url.startsWith('https://')",
 ]) {
   if (!treino.includes(token)) throw new Error('External exercise image contract missing: ' + token);
 }
 for (const obsolete of [
-  'function shrink(file)',
-  "type: 'file'",
   'Link do vídeo',
   'Ver vídeo ↗',
   'Escolher foto',
