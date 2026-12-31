@@ -128,17 +128,15 @@ for (const token of [
   'function externalImageUrls(ex)',
   'MAX_EXERCISE_IMAGES = 12',
   'setInterval(() =>',
-  '}, 5000)',
+  'every: Math.min(60, Math.max(2, Number(ex?.intervalo) || 5)) * 1000',
   'tr-image-rotator',
   'fotos: cleanFotos',
-  'Imagens externas',
+  'Cole um link direto para cada imagem.',
   "url.startsWith('https://')",
 ]) {
   if (!treino.includes(token)) throw new Error('External exercise image contract missing: ' + token);
 }
 for (const obsolete of [
-  'function shrink(file)',
-  "type: 'file'",
   'Link do vídeo',
   'Ver vídeo ↗',
   'Escolher foto',
@@ -208,3 +206,34 @@ for (const source of [formsSource, todaySource]) {
 }
 if (!todaySource.includes('s.durationMinutes ?? s.min')) throw new Error('Session list must display the persisted duration with legacy fallback.');
 console.log('Study Sunday-first week, local file links, explicit dialog dismissal and session duration persistence are present.');
+
+
+const conscienceSource = fs.readFileSync('public/js/conscience.js', 'utf8');
+for (const token of [
+  "import { enhanceCentralConscience } from './conscience.js'",
+  "if (activeRoute[0] === 'central') enhanceCentralConscience(main)",
+]) {
+  if (!app.includes(token)) throw new Error('Conscience exam navigation integration is missing: ' + token);
+}
+for (const token of [
+  "rotinas:exame-consciencia:v1",
+  'lastConfessionDate',
+  'Preparar a Confissão',
+  'Antes da Missa',
+  'function renderMass(root, data, openDaily, openConfession)',
+  'matéria grave',
+  'consentimento',
+  'Mandamentos da Igreja',
+  'Não tenho certeza',
+  'localStorage.setItem(STORAGE_KEY',
+  'Não são enviados à conta, à sincronização ou ao backup',
+]) {
+  if (!conscienceSource.includes(token)) throw new Error('Conscience exam feature missing: ' + token);
+}
+if (conscienceSource.includes('fetch(') || conscienceSource.includes('store.save(') || conscienceSource.includes('/api/sync')) {
+  throw new Error('Conscience exam data must remain local and must not be synchronized.');
+}
+if (!conscienceSource.includes("params.get('area') !== 'espiritual'") || !conscienceSource.includes("tab=conscience")) {
+  throw new Error('Conscience exam must be available as a tab only in the Spiritual Central area.');
+}
+console.log('Private local conscience exam, discernment criteria, confession preparation and Spiritual tab are present.');
