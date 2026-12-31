@@ -427,8 +427,6 @@ function renderDaily(root, data, date, onDateChange) {
 }
 
 function renderMass(root, data, openDaily, openConfession) {
-  const today = todayKey();
-  const today = todayKey();
   const flaggedSinceConfession = [];
   for (const [day, record] of Object.entries(data.entries).sort(([a], [b]) => a.localeCompare(b))) {
     if (data.lastConfessionDate && day <= data.lastConfessionDate) continue;
