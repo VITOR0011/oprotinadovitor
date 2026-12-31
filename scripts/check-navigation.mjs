@@ -128,7 +128,7 @@ for (const token of [
   'function externalImageUrls(ex)',
   'MAX_EXERCISE_IMAGES = 12',
   'setInterval(() =>',
-  '}, 5000)',
+  'every: Math.min(60, Math.max(2, Number(ex?.intervalo) || 5)) * 1000',
   'tr-image-rotator',
   'fotos: cleanFotos',
   'Imagens externas',
