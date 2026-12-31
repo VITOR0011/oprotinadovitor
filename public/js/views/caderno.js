@@ -147,12 +147,13 @@ export function render(root) {
       dragHandle('Arrastar para reordenar a foto ' + (index + 1)),
       h('img', { src: photo.src, alt: 'Foto ' + (index + 1) + ' do caderno', loading: 'lazy' }),
       h('div', { class: 'cd-photo-info' },
-        h('strong', {}, 'Foto ' + (index + 1)),
-        h('small', { class: 'muted' }, kb(photo.src))),
-      h('div', { class: 'cd-photo-tools' },
-        h('button', { type: 'button', class: 'btn small', title: 'Girar para a esquerda', 'aria-label': 'Girar foto ' + (index + 1) + ' para a esquerda', onclick: () => rotate(photo.id, -90) }, '↶'),
-        h('button', { type: 'button', class: 'btn small', title: 'Girar para a direita', 'aria-label': 'Girar foto ' + (index + 1) + ' para a direita', onclick: () => rotate(photo.id, 90) }, '↷'),
-        h('button', { type: 'button', class: 'btn small danger-text', title: 'Remover', 'aria-label': 'Remover foto ' + (index + 1), onclick: () => removePhoto(photo.id) }, '✕')))));
+        h('strong', {}, 'Foto ' + (index + 1))),
+      h('div', { class: 'notebook-photo-actions' },
+        h('span', { class: 'muted' }, kb(photo.src)),
+        h('div', { class: 'notebook-photo-control-group' },
+          h('button', { type: 'button', class: 'btn small', title: 'Girar para a esquerda', 'aria-label': 'Girar foto ' + (index + 1) + ' para a esquerda', onclick: () => rotate(photo.id, -90) }, '↶'),
+          h('button', { type: 'button', class: 'btn small', title: 'Girar para a direita', 'aria-label': 'Girar foto ' + (index + 1) + ' para a direita', onclick: () => rotate(photo.id, 90) }, '↷')),
+        h('button', { type: 'button', class: 'btn small danger-text remove-photo', title: 'Remover', 'aria-label': 'Remover foto ' + (index + 1), onclick: () => removePhoto(photo.id) }, '✕')))));
     photoList.hidden = !state.photos.length;
   };
   sortable(photoList, (ids) => {
