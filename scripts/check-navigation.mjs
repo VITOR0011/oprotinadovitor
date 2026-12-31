@@ -170,10 +170,11 @@ for (const [path, width, height] of [['public/icon-192.png', 192, 192], ['public
     throw new Error('PWA icon has incorrect dimensions: ' + path);
   }
 }
-for (const token of ['#102a22', '/icon.svg']) {
-  if (!manifest.background_color.includes(token) && !manifest.theme_color.includes(token) && !JSON.stringify(manifest.icons).includes(token)) {
-    throw new Error('PWA launch identity missing: ' + token);
-  }
+if (manifest.background_color !== '#102a22' || manifest.theme_color !== '#102a22') {
+  throw new Error('PWA launch identity colors are missing or inconsistent.');
+}
+if (!splashHtml.includes('/icon.svg') && !JSON.stringify(manifest.icons).includes('/icon.svg')) {
+  throw new Error('PWA launch identity missing: /icon.svg');
 }
 if (!splashHtml.includes('class="boot-screen"') || !appSource.includes('function loadingScreen()')) {
   throw new Error('Branded loading screen is missing from initial HTML or app boot.');
