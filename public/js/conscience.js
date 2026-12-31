@@ -221,7 +221,7 @@ function createQuestion(category, question, entry, data, onChangeSummary) {
     onChangeSummary();
   }, 'ec-status');
   status.setAttribute('aria-label', prompt);
-  const detail = h('div', { class: 'ec-detail', hidden: current.status !== 'sim' });
+  const detail = h('div', { class: 'ec-detail', hidden: !['sim', 'duvida'].includes(current.status) });
   const uncertainty = h('p', { class: 'ec-small', hidden: current.status !== 'duvida' },
     'Marque este ponto para conversar com serenidade com o sacerdote, sem tentar forçar uma conclusão.',
   );
@@ -241,12 +241,13 @@ function createQuestion(category, question, entry, data, onChangeSummary) {
     });
     return h('label', { class: 'ec-field' }, h('span', {}, label), select);
   }
-  const criteria = h('div', { class: 'ec-criteria' },
+  const detailTitle = h('p', { class: 'ec-detail-title', hidden: current.status !== 'sim' }, 'Para examinar as três condições ensinadas pela Igreja:');
+  const criteria = h('div', { class: 'ec-criteria', hidden: current.status !== 'sim' },
     criteriaField('grave', '1. A matéria era grave?'),
     criteriaField('knowledge', '2. Eu sabia plenamente que era gravemente errado?'),
     criteriaField('consent', '3. Escolhi livre e deliberadamente?'),
   );
-  const assessment = h('p', { class: 'ec-small', role: 'status' });
+  const assessment = h('p', { class: 'ec-small', role: 'status', hidden: current.status !== 'sim' });
   const frequency = h('input', { type: 'number', min: 1, max: 9999, step: 1, value: current.frequency || '', placeholder: 'Ex.: 1, 3, várias', inputmode: 'numeric' });
   frequency.addEventListener('input', () => {
     current.frequency = frequency.value;
@@ -258,7 +259,7 @@ function createQuestion(category, question, entry, data, onChangeSummary) {
     persist();
   });
   detail.append(
-    h('p', { class: 'ec-detail-title' }, 'Para examinar as três condições ensinadas pela Igreja:'),
+    detailTitle,
     criteria,
     assessment,
     h('label', { class: 'ec-field' }, h('span', {}, 'Número aproximado de vezes (opcional)'), frequency),
@@ -276,7 +277,10 @@ function createQuestion(category, question, entry, data, onChangeSummary) {
     }
   }
   function updateDetail() {
-    detail.hidden = current.status !== 'sim';
+    detail.hidden = !['sim', 'duvida'].includes(current.status);
+    detailTitle.hidden = current.status !== 'sim';
+    criteria.hidden = current.status !== 'sim';
+    assessment.hidden = current.status !== 'sim';
     uncertainty.hidden = current.status !== 'duvida';
     includeLabel.hidden = !['sim', 'duvida'].includes(current.status);
     if (current.status !== 'sim' && current.status !== 'duvida') {
