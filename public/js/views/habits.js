@@ -52,7 +52,7 @@ export function render(root) {
     const scheduled = item.days ?? [0, 1, 2, 3, 4, 5, 6];
     const cells = days.map((date, i) => {
       const dateKey = ymd(date);
-      if (!scheduled.includes(i)) return h('span', { class: 'cell off', 'aria-hidden': 'true' }, '–');
+      if (!scheduled.includes((i + 6) % 7)) return h('span', { class: 'cell off', 'aria-hidden': 'true' }, '–');
       const future = dateKey > todayStr;
       const checked = isDone(item.id, dateKey);
       if (!future) {
