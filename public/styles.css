@@ -7946,3 +7946,18 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 .tr-ex>.tr-img-empty{display:grid}
 .tr-ex>strong,.tr-ex>b{line-height:1.25;overflow-wrap:anywhere}
 .tr-ex>:last-child:not(:first-child){align-self:end}
+
+/* Exame de consciência: respostas em botões */
+.ec-seg{display:flex;gap:6px;flex-wrap:wrap}
+.ec-seg button{flex:1;min-width:64px;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
+.ec-seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ec-seg button[data-k=sim].on{background:#a5453f;border-color:#a5453f}
+.ec-seg button[data-k=duvida].on{background:#b07d1f;border-color:#b07d1f}
+.ec-seg button[data-k=na].on{background:#6b7a72;border-color:#6b7a72}
+.ec-question-main{display:grid;gap:8px}
+.ec-badge{margin-left:auto;font-size:.75rem;font-weight:650;padding:2px 9px;border-radius:999px;background:var(--paper);color:var(--ink-2)}
+.ec-badge.full{background:#e1efe6;color:#1d5a37}
+.ec-category>summary{display:flex;align-items:center;gap:8px}
+.ec-progress-row{display:grid;gap:6px;margin:8px 0}
+.ec-progress{height:8px;border-radius:999px;background:var(--paper);overflow:hidden}
+.ec-progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}

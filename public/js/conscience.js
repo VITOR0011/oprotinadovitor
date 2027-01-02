@@ -78,6 +78,19 @@ const QUESTIONS = [
     ],
   },
   {
+    id: 'state', title: 'Deveres do meu estado e omissões',
+    intro: 'Estudo, tempo, vícios e o bem que deixei de fazer. Nem tudo aqui é grave, mas ajuda a crescer.',
+    items: [
+      ['state-study', 'Negligenciei por preguiça os estudos ou as obrigações que assumi?'],
+      ['state-time', 'Desperdicei muito tempo (redes, jogos, vídeos) deixando de fazer o que devia?'],
+      ['state-omission', 'Deixei de fazer um bem que podia e devia (ajudar, visitar, perdoar, pedir perdão)?'],
+      ['state-vice', 'Cedi a excessos (comida, bebida, telas) que me afastam de Deus ou dos outros?'],
+      ['state-occasion', 'Não evitei pessoas, lugares, sites ou redes que me levam ao pecado?'],
+      ['state-pride', 'Fui soberbo, vaidoso ou teimoso, buscando só o meu brilho?'],
+      ['state-defect', 'Deixei de lutar contra um defeito que já conheço bem?'],
+    ],
+  },
+  {
     id: 'church', title: 'Mandamentos da Igreja',
     intro: 'Deveres comuns dos fiéis, observados conforme a idade, as condições pessoais e as normas da Igreja.',
     items: [
@@ -144,6 +157,19 @@ function flaggedAnswers(entry) {
 function selectedCriteria(answer) {
   return answer?.grave === 'sim' && answer?.knowledge === 'sim' && answer?.consent === 'sim';
 }
+function segmented(value, label, options, onChange, className = '') {
+  const box = h('div', { class: 'ec-seg ' + className, role: 'group', 'aria-label': label });
+  const paint = (v) => [...box.children].forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  options.filter(([v]) => v !== '').forEach(([v, text]) => {
+    const b = h('button', { type: 'button', 'data-v': v, 'data-k': v }, text);
+    b.addEventListener('click', () => { const next = box.dataset.cur === v ? '' : v; box.dataset.cur = next; paint(next); onChange(next); });
+    box.append(b);
+  });
+  box.dataset.cur = value || ''; paint(value || '');
+  return box;
+}
+const STATUS_SHORT = [['nao', 'Não'], ['sim', 'Sim'], ['duvida', 'Dúvida'], ['na', 'N/A']];
+const CRIT_SHORT = [['sim', 'Sim'], ['nao', 'Não'], ['duvida', 'Não sei']];
 function makeSelect(value, label, options, onChange, className = '') {
   const select = h('select', { class: className, value: value || '', 'aria-label': label }, optionNodes(options));
   select.addEventListener('change', () => onChange(select.value));
@@ -213,14 +239,13 @@ function injectStyles() {
 function createQuestion(category, question, entry, data, onChangeSummary) {
   const [id, prompt] = question;
   const current = entry.answers[id] || {};
-  const status = makeSelect(current.status, prompt, STATUS_OPTIONS, (value) => {
+  const status = segmented(current.status, prompt, STATUS_SHORT, (value) => {
     current.status = value;
     current.include = ['sim', 'duvida'].includes(value);
     updateDetail();
     persist();
     onChangeSummary();
   }, 'ec-status');
-  status.setAttribute('aria-label', prompt);
   const detail = h('div', { class: 'ec-detail', hidden: !['sim', 'duvida'].includes(current.status) });
   const uncertainty = h('p', { class: 'ec-small', hidden: current.status !== 'duvida' },
     'Marque este ponto para conversar com serenidade com o sacerdote, sem tentar forçar uma conclusão.',
@@ -233,13 +258,13 @@ function createQuestion(category, question, entry, data, onChangeSummary) {
     onChangeSummary();
   });
   function criteriaField(key, label) {
-    const select = makeSelect(current[key], label, CRITERIA_OPTIONS, (value) => {
+    const select = segmented(current[key], label, CRIT_SHORT, (value) => {
       current[key] = value;
       persist();
       updateAssessment();
       onChangeSummary();
     });
-    return h('label', { class: 'ec-field' }, h('span', {}, label), select);
+    return h('div', { class: 'ec-field' }, h('span', {}, label), select);
   }
   const detailTitle = h('p', { class: 'ec-detail-title', hidden: current.status !== 'sim' }, 'Para examinar as três condições ensinadas pela Igreja:');
   const criteria = h('div', { class: 'ec-criteria', hidden: current.status !== 'sim' },
@@ -369,7 +394,23 @@ function renderDaily(root, data, date, onDateChange) {
   const summary = h('div', { class: 'ec-summary', role: 'status' });
   const guidance = h('div', { class: 'ec-guidance', hidden: true });
   const categories = h('div', { class: 'ec-categories' });
+  const badges = [];
+  const answered = (category) => category.items.filter(([id]) => entry.answers[id]?.status).length;
+  const total = QUESTIONS.reduce((n, c) => n + c.items.length, 0);
+  const progress = h('div', { class: 'ec-progress' }, h('i'));
+  const progressText = h('p', { class: 'ec-small' });
+  function updateBadges() {
+    badges.forEach(([badge, category]) => { const n = answered(category); badge.textContent = `${n}/${category.items.length}`; badge.classList.toggle('full', n === category.items.length); });
+    const all = QUESTIONS.reduce((n, c) => n + answered(c), 0);
+    progress.firstChild.style.width = Math.round(all / total * 100) + '%';
+    progressText.textContent = `${all} de ${total} perguntas respondidas`;
+  }
+  const fillNo = h('button', { type: 'button', class: 'btn small', onclick: () => {
+    for (const c of QUESTIONS) for (const [id] of c.items) if (!entry.answers[id]?.status) entry.answers[id] = { status: 'nao', include: false };
+    writeData(data); onDateChange(date);
+  } }, 'Responder “Não” ao que falta');
   function updateSummary() {
+    updateBadges();
     const flagged = flaggedAnswers(entry);
     const allThree = flagged.filter(([, answer]) => answer.status === 'sim' && selectedCriteria(answer)).length;
     summary.replaceChildren(
@@ -388,7 +429,7 @@ function renderDaily(root, data, date, onDateChange) {
   for (const category of QUESTIONS) {
     const details = h('details', { class: 'ec-category', open: category.id === 'god' });
     details.append(
-      h('summary', {}, category.title),
+      h('summary', {}, category.title, (() => { const b = h('span', { class: 'ec-badge' }); badges.push([b, category]); return b; })()),
       h('p', { class: 'ec-category-intro' }, category.intro),
       h('div', { class: 'ec-category-body' }, category.items.map((question) => createQuestion(category, question, entry, data, updateSummary))),
     );
@@ -415,6 +456,7 @@ function renderDaily(root, data, date, onDateChange) {
     h('div', { class: 'ec-row' }, h('h2', {}, 'Revisar o dia'), h('label', { class: 'ec-field' }, h('span', {}, 'Data'), dateInput)),
     h('p', { class: 'ec-small' }, 'Leia cada pergunta e escolha “Não”, “Sim”, “Não tenho certeza” ou “Não se aplica”. Ao marcar “Sim”, reflita também sobre as três condições do pecado mortal. Você não precisa registrar detalhes íntimos.'),
     summary,
+    h('div', { class: 'ec-progress-row' }, progress, progressText, fillNo),
     guidance,
     categories,
     h('section', { class: 'ec-resolution' },
